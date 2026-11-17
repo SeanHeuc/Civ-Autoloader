@@ -124,6 +124,27 @@ kaiHEN only arms for **Switch 2 games**: titles whose program ID has the `0x04`
 family prefix (`0x04xxxxxxxxxxxxxx`). A Switch 1 game (`0x0100...`) runs from its
 own process and is not a supported target for this chain.
 
+## Clean install: wipe Civ VII first
+
+A console that has played Civ VII before may fail the install no matter which
+entry you use. The state that breaks it lives in the game's own data, not on
+the SD card, and clearing the save alone is usually not enough. This sequence
+was verified on a **HK (Hong Kong) Switch 2 on 23.0.1** after repeated
+failures with other approaches:
+
+1. `System Settings -> Data Management -> Quick Delete` (under **Software
+   Data**) and delete the **Civ VII** software data.
+2. Still in Data Management, open **Save Data** and also delete the Civ VII
+   save data.
+3. Start the game and create a fresh wireless lobby.
+4. Run the install for your entry (ESP32 / Linux / NS1 NRO).
+5. Restart the game completely.
+6. Choose **Load Game** and load `XSTRIG.Civ7Save` — this runs the autoloader.
+
+Deleting the software data is the step people skip; deleting only the save
+leaves the game in a state where the install reports success but `Load Game`
+never reaches the autoloader.
+
 ## 3a. Install with the ESP32 (tested)
 
 ```sh

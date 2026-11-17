@@ -21,6 +21,8 @@ static const char *TAG = "civ7";
 
 #define CIV7_PORT 62056
 #define TX_RING 64
+/* Same spacing as the Switch 1 NRO (CHAT_DELAY_NS = 10 ms). */
+#define CHAT_INTERVAL_MS 10
 
 static uint8_t s_local_ip[4], s_host_ip[4], s_host_mac[6], s_sta_mac[6];
 static uint64_t s_next_seq = 1;      /* FireCONN uses sequence 0 */
@@ -322,17 +324,22 @@ void civ7_run(void) {
     }
     ESP_LOGI(TAG, "lobby joined, slot %u; sending 19 chat messages", s_slot);
 
-    vTaskDelay(pdMS_TO_TICKS(300));
+    /* Timing mirrors the Switch 1 NRO entry (game_probe.c), which is the same
+     * protocol and is known to work: REGISTER 100 ms, APP_REGISTER 200 ms,
+     * SNAPSHOT 400 ms, first chat 500 ms after NetWelcome, then one chat
+     * every 10 ms. The previous schedule used 300/300/400/1000 with a 200 ms
+     * chat interval, i.e. 20x slower than the console side needs. */
+    vTaskDelay(pdMS_TO_TICKS(100));
     send_net_register();
-    vTaskDelay(pdMS_TO_TICKS(300));
+    vTaskDelay(pdMS_TO_TICKS(200));
     send_net_app_register();
     vTaskDelay(pdMS_TO_TICKS(400));
     send_net_snapshot();
 
     uint64_t t0 = now_ms();
     for (int i = 0; i < CHAT_LINE_COUNT; i++) {
-        uint64_t due = t0 + 1000 + (uint64_t)(200 * i);
-        while (now_ms() < due) vTaskDelay(pdMS_TO_TICKS(20));
+        uint64_t due = t0 + 500 + (uint64_t)(CHAT_INTERVAL_MS * i);
+        while (now_ms() < due) vTaskDelay(pdMS_TO_TICKS(2));
         send_net_chat(CHAT_LINES[i]);
         ESP_LOGD(TAG, "NetChat %d/%d (%u bytes)", i + 1, CHAT_LINE_COUNT,
                  (unsigned)strlen(CHAT_LINES[i]));

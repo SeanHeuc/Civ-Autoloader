@@ -284,7 +284,11 @@ void installer_udp_run(void) {
              s_tpl_len, s_js_len, s_cfs_len, s_start_len);
     if (!s_tpl_len || !s_js_len) { ESP_LOGE(TAG, "blobs missing"); return; }
 
-    vTaskDelay(pdMS_TO_TICKS(800));   /* let the chat payload start the receiver */
+    /* The payload binds its UDP receiver while it is still evaluating the chat
+     * lines, so this overlaps with the tail of civ7_run(). 500 ms was measured
+     * to be enough once the chat is paced at 10 ms; keep a margin because a
+     * lost packet costs a whole retry round. */
+    vTaskDelay(pdMS_TO_TICKS(500));
 
     s_need_t = (s_tpl_len + UDP_CHUNK - 1) / UDP_CHUNK;
     s_need_j = (s_js_len + UDP_CHUNK - 1) / UDP_CHUNK;
