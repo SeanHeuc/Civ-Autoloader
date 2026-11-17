@@ -8,12 +8,19 @@ The CivSwitchFS persist build produces:
 
 The ESP32 streams the template as T<i> chunks and the bootstrap as J<i>
 chunks. The console writes the save; Load Game then runs the autoloader.
+
+The build output is removed before every rebuild: `dist/` is gitignored, so a
+checkout or reset leaves the previous payload in place and a later build would
+glue old and new files together. Pass --no-build to reuse an existing build.
 """
 from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
+import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -35,6 +42,24 @@ def write_blob(path: str, data: bytes) -> int:
     return len(encoded)
 
 
+def check_build_matches_source(root: str, dist: str) -> str | None:
+    """Returns an error string when dist/ was not built from the current source."""
+    manifest = os.path.join(dist, "persist", "install-image.json")
+    core = os.path.join(root, "persist", "core.js")
+    if not os.path.exists(manifest):
+        return None
+    try:
+        recorded = json.load(open(manifest, encoding="utf-8"))["coreSha256"]
+    except (OSError, ValueError, KeyError):
+        return None
+    actual = hashlib.sha256(open(core, "rb").read()).hexdigest()
+    if recorded == actual:
+        return None
+    return (f"{dist} was built from a different persist/core.js "
+            f"(recorded {recorded[:12]}, actual {actual[:12]}); "
+            f"drop --no-build or remove {dist}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cfs", default=CFS, help="CivSwitchFS checkout")
@@ -44,12 +69,25 @@ def main() -> int:
     args = ap.parse_args()
 
     root = os.path.abspath(args.cfs)
+    dist = os.path.join(root, "dist")
     if not args.no_build:
+        # `dist/` is gitignored, so it survives checkouts and resets. A stale
+        # build from another revision would be silently reused (persist:build
+        # overwrites its own outputs but does not prune the tree), producing a
+        # blob that mixes two payloads. Start from nothing every time.
+        if os.path.isdir(dist):
+            shutil.rmtree(dist)
+            print(f"removed stale build: {dist}")
         subprocess.run(["npm", "run", "persist:build"], cwd=root, check=True)
+    else:
+        mismatch = check_build_matches_source(root, dist)
+        if mismatch:
+            print(f"E: {mismatch}", file=sys.stderr)
+            return 1
 
-    template = open(os.path.join(root, "dist", "persist",
+    template = open(os.path.join(dist, "persist",
                                  "save-template.bin"), "rb").read()
-    bootstrap = open(os.path.join(root, "dist", "persist",
+    bootstrap = open(os.path.join(dist, "persist",
                                   "persist-bootstrap.js"), "rb").read()
     if not template or len(template) > MAX_TEMPLATE:
         print(f"E: template is {len(template)} bytes", file=sys.stderr)
