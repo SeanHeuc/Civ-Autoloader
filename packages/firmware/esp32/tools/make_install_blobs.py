@@ -19,7 +19,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(ROOT)))
-CIV = os.path.join(PROJECT, "third_party", "CivSwitch")
+CIV = os.path.join(PROJECT, "packages", "userland", "civswitch")
 INST_DIR = os.path.join(CIV, "installer-creator")
 
 

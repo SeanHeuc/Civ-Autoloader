@@ -1,0 +1,17 @@
+{
+  "name": "civ-autoloader-userland",
+  "private": true,
+  "type": "module",
+  "description": "Everything that runs on the console: the CivSwitch loader the chat payload evaluates, plus the shared log/UI library every stage draws with.",
+  "scripts": {
+    "compress": "node tools/compress.js",
+    "preview": "open lib/ui-preview.html"
+  },
+  "devDependencies": {
+    "terser": "^5.36.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

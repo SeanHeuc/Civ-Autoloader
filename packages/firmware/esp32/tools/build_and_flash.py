@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)                       # packages/firmware/esp32
 PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(ROOT)))
-CIV = os.path.join(PROJECT, "third_party", "CivSwitch")
+CIV = os.path.join(PROJECT, "packages", "userland", "civswitch")
 CFS = os.path.join(PROJECT, "third_party", "CivSwitchFS")
 BUILD = os.path.join(ROOT, "build")
 BLOBS = os.path.join(ROOT, "blobs")

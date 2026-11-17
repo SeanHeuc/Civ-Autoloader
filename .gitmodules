@@ -4,6 +4,3 @@
 [submodule "third_party/kaihen"]
 	path = third_party/kaihen
 	url = https://github.com/SeanHeuc/kaihen.git
-[submodule "third_party/CivSwitch"]
-	path = third_party/CivSwitch
-	url = https://github.com/SeanHeuc/CivSwitch.git

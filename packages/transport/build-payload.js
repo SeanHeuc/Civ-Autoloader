@@ -17,7 +17,7 @@ const path = require("path");
 
 const HERE = __dirname;
 const PROJECT = path.resolve(HERE, "..", "..");
-const DEFAULT_CORE = path.join(PROJECT, "third_party", "CivSwitch", "core.js");
+const DEFAULT_CORE = path.join(PROJECT, "packages", "userland", "civswitch", "core.js");
 const DEFAULT_LOADER = path.join(PROJECT, "packages", "firmware", "esp32",
     "tools", "udp_loader.js");
 const COMPRESS = path.join(HERE, "compress.js");

@@ -42,10 +42,21 @@
             return r;
         }
 
+        // Log helpers. A line's level decides whether the UI shows it:
+        //   info   shown, grey      stage  shown, amber (a step in progress)
+        //   ok     shown, green     err    shown, red
+        //   debug  only in debug mode
+        // The UI renders the text verbatim, so these strings are the screen.
+        const LOG_D = "debug:";
+        const LOG_I = "info:";
+        const LOG_S = "stage:";
+        const LOG_O = "ok:";
+        const LOG_E = "err:";
+
         async function core_udp_loader() {
             const UD = 9027;
             const fd = socket(AF_INET, SOCK_DGRAM, 0);
-            if (fd === -1n) { await log("udp socket failed"); return; }
+            if (fd === -1n) { await log(LOG_E + "UDP socket failed"); return; }
             const rcvbuf = malloc(4);
             write32(rcvbuf, 512 * 1024);
             setsockopt(fd, SOL_SOCKET, 0x1002, rcvbuf, 4);   /* SO_RCVBUF */
@@ -54,8 +65,8 @@
             write8(sockaddr_in + 1n, 2n);
             write16(sockaddr_in + 2n, BigInt(((UD & 0xff) << 8) | (UD >> 8)));
             write32(sockaddr_in + 4n, 0n);
-            if (bind(fd, sockaddr_in, 16) === -1n) { await log("udp bind failed"); return; }
-            await log("UDP PAYLOAD CHANNEL :9027");
+            if (bind(fd, sockaddr_in, 16) === -1n) { await log(LOG_E + "UDP bind failed (is the game lobby open?)"); return; }
+            await log(LOG_I + "UDP transmitting, port 9027");
 
             const buf = malloc(2048);
             const tx = malloc(512);
@@ -63,7 +74,7 @@
             let stages = ["persist"];
             let needT = 0, needJ = 0, needC = 0, needS = 0;
             let gotT = 0, gotJ = 0, gotC = 0, gotS = 0;
-            let rx = 0, connected = false, finished = false;
+            let rx = 0, connected = false, finished = false, headerLogged = false;
 
             function udp_tx(text) {
                 const len = text.length;
@@ -153,13 +164,14 @@
 
             async function eval_payload(label, base64) {
                 const src = b64d(base64);
-                await log("RUNNING " + label + " (" + src.length + " bytes)");
+                await log(LOG_S + "Downloading Autoloader Installer...");
                 let ok = false;
                 try { await eval(src); ok = true; } catch (e) {
-                    await log("E: " + e.message);
-                    await log(e.stack);
+                    await log(LOG_E + "Payload failed: " + e.message);
+                    await log(LOG_D + e.stack);
                 }
-                await log(label + " RETURNED");
+                await log(LOG_I + "file size " + src.length + " bytes");
+                await log(LOG_I + "Installer downloaded.");
                 return ok;
             }
 
@@ -183,7 +195,7 @@
                         if (needJ && gotJ >= needJ && needT && gotT >= needT) {
                             await eval_payload("PERSIST", js.slice(0, needJ).join(""));
                             if (!window.__cfsPersistInstaller) {
-                                await log("E: persist installer unavailable");
+                                await log(LOG_E + "Persist installer unavailable");
                                 report(false);
                                 continue;
                             }
@@ -196,14 +208,14 @@
                             }
                             try {
                                 await window.__cfsPersistInstaller.installFromTemplate();
-                                await log("PERSIST INSTALL DONE - restart the game, then Load Game");
+                                await log(LOG_S + "Installing Autoloader save...");
                                 report(true);
                             } catch (e) {
-                                await log("E: persist install failed: " + e.message);
+                                await log(LOG_E + "Persist install failed: " + e.message);
                                 report(false);
                             }
                         } else {
-                            await log("stage persist skipped (missing blobs)");
+                            await log(LOG_D + "stage persist skipped (missing blobs)");
                             report(false);
                         }
                     } else if (stage === "save") {
@@ -213,41 +225,42 @@
                             const ok = await eval_payload(
                                 "INSTALLER", js.slice(0, needJ).join(""));
                             if (ok && globalThis.__CIVCLASSIC_DONE) {
-                                await log("INSTALL DONE - restart the game, then Load Game");
+                                await log(LOG_S + "Installing Autoloader save...");
                                 report(true);
                             } else {
-                                await log("E: classic install failed");
+                                await log(LOG_E + "Classic install failed");
                                 report(false);
                             }
                         } else {
-                            await log("stage save skipped (missing blobs)");
+                            await log(LOG_D + "stage save skipped (missing blobs)");
                             report(false);
                         }
                     } else if (stage === "cfs") {
                         if (needC && gotC >= needC) {
-                            await log("SD card must contain hbmenu.nro, bootstrap.bin and kaihen/bin/...");
+                            await log(LOG_I + "SD card must contain hbmenu.nro, bootstrap.bin and kaihen/bin/...");
                             await eval_payload("CIVSWITCHFS", cfs.slice(0, needC).join(""));
                         } else {
-                            await log("stage cfs skipped (no blob)");
+                            await log(LOG_D + "stage cfs skipped (no blob)");
                         }
                     } else if (stage === "gate") {
                         const r = globalThis.__AUTOLOADER_RESULT;
-                        await log("stage gate " + JSON.stringify(r || null));
+                        await log(LOG_D + "stage gate " + JSON.stringify(r || null));
                     } else if (stage === "hen") {
                         if (needS && gotS >= needS) {
                             await eval_payload("START", start.slice(0, needS).join(""));
                         } else {
-                            await log("stage hen skipped (no blob)");
+                            await log(LOG_D + "stage hen skipped (no blob)");
                         }
                     } else if (stage === "tcp") {
-                        await log("leaving ldn network.");
-                        await log("switching to TCP loader :9026");
+                        await log(LOG_D + "leaving ldn network.");
+                        await log(LOG_D + "switching to TCP loader :9026");
                         await remote_js_loader();
                     } else {
-                        await log("unknown stage " + stage);
+                        await log(LOG_D + "unknown stage " + stage);
                     }
                 }
-                await log("pipeline complete");
+                await log(LOG_O + "Install finished");
+                await log(LOG_O + "Restart Civ7 then Load Game");
             }
 
             async function try_finish() {
@@ -285,7 +298,7 @@
                     const c = s[0], p = s.indexOf(':');
                     if (c === 'M') {
                         stages = s.slice(1).split(',').filter(Boolean);
-                        await log("stages " + stages.join(","));
+                        await log(LOG_D + "stages " + stages.join(","));
                         continue;
                     }
                     if (c === 'T' || c === 'J' || c === 'K' || c === 'S') {
@@ -327,22 +340,25 @@
                                 connected = connect(fd, sockaddr_in, 16) === 0n;
                             }
                         }
-                        await log("UDP header tpl=" + needT + " js=" + needJ +
-                                  " cfs=" + needC + " s=" + needS +
-                                  (connected ? " (nak)" : ""));
+                        if (!headerLogged) {
+                            headerLogged = true;
+                            await log(LOG_D + "UDP header tpl=" + needT +
+                                " js=" + needJ + " cfs=" + needC +
+                                " s=" + needS + (connected ? " (nak)" : ""));
+                        }
                     } else if (c === 'G') {
                         if (!connected) {
-                            await log("UDP no return path; cannot request missing chunks");
+                            await log(LOG_D + "UDP no return path; cannot request missing chunks");
                             continue;
                         }
                         const miss = request_missing();
                         if (miss) {
-                            await log("UDP repairing " + miss + " chunk(s) rx=" + rx);
+                            await log(LOG_D + "UDP repairing " + miss + " chunk(s) rx=" + rx);
                         } else {
                             await try_finish();
                         }
                     }
-                } catch (e) { await log("udp rx: " + e.message); }
+                } catch (e) { await log(LOG_D + "udp rx: " + e.message); }
             }
         }
         core_udp_loader();

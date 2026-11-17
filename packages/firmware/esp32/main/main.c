@@ -33,9 +33,14 @@
 static const char *TAG = "ldnpoc";
 
 #define BOOT_GPIO 0
-#define BOOT_POLL_MS 25
-#define BOOT_DEBOUNCE_MS 250    /* minimum press length that counts */
-#define BOOT_HOLD_MS 1500        /* kept for documentation/retry messages */
+/* One press starts a run. There is no hold requirement: a press counts once
+ * it lasts BOOT_DEBOUNCE_MS (50 ms: a short tap). The only purpose is to
+ * reject contact bounce and accidental brushes.
+ * BOOT_POLL_MS has to be well below that, otherwise the 25 ms poll can step
+ * over a short press entirely and never see the level change. */
+#define BOOT_POLL_MS 5
+#define BOOT_DEBOUNCE_MS 50
+#define BOOT_HOLD_MS 1500        /* only used by the retry message */
 #define SCAN_CHANNELS {1, 6, 11}
 #define DWELL_MS 600
 #define FRAME_MAX 1392
@@ -773,18 +778,25 @@ static bool button_take_request(void) {
 static void boot_task(void *argument) {
     (void)argument;
     int held = 0;
-    bool armed = true;               /* ready to fire on the next press */
+    bool down = false;
     for (;;) {
-        if (boot_pressed()) {
-            if (held < 1000) held += BOOT_POLL_MS;
-        } else {
-            if (armed && held >= BOOT_DEBOUNCE_MS) {
-                armed = false;
-                s_boot_request = true;
-                ESP_LOGI(TAG, "BOOT pressed");
-            }
+        bool pressed = boot_pressed();
+        if (pressed && !down) {
+            down = true;
             held = 0;
-            if (!armed) armed = true;  /* released: the next press fires again */
+            ESP_LOGI(TAG, "BOOT down (level %d)", gpio_get_level(BOOT_GPIO));
+        } else if (pressed) {
+            if (held < 1000) held += BOOT_POLL_MS;
+        } else if (down) {
+            down = false;
+            ESP_LOGI(TAG, "BOOT up after %d ms", held);
+            if (held >= BOOT_DEBOUNCE_MS) {
+                s_boot_request = true;
+                ESP_LOGI(TAG, "BOOT pressed (%d ms)", held);
+            } else {
+                ESP_LOGW(TAG, "BOOT press too short (%d ms, need %d)",
+                         held, BOOT_DEBOUNCE_MS);
+            }
         }
         vTaskDelay(pdMS_TO_TICKS(BOOT_POLL_MS));
     }
@@ -854,14 +866,14 @@ void app_main(void) {
             ESP_LOGE(TAG, "%s failed to start: %s", NHOLE_SSID, esp_err_to_name(err));
             nhole_stop();
             radio_restore_station();
-            ESP_LOGD(TAG, "hold BOOT for %d ms to retry", BOOT_HOLD_MS);
+            ESP_LOGD(TAG, "press BOOT once to retry");
             while (!button_take_request())
                 vTaskDelay(pdMS_TO_TICKS(100));
             continue;
         }
 
-        ESP_LOGI(TAG, "parked in %s; hold BOOT for %d ms to run one LDN install",
-                 NHOLE_SSID, BOOT_HOLD_MS);
+        ESP_LOGI(TAG, "parked in %s; press BOOT once to run one LDN install",
+                 NHOLE_SSID);
         while (!button_take_request())
             vTaskDelay(pdMS_TO_TICKS(100));
 
