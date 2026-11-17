@@ -288,11 +288,11 @@ static void send_arp(void) {
         esp_wifi_internal_tx(WIFI_IF_STA, f, sizeof(f));
         vTaskDelay(pdMS_TO_TICKS(100));
     }
-    ESP_LOGI(TAG, "ARP warmup sent");
+    ESP_LOGD(TAG, "ARP warmup sent");
 }
 
 void civ7_run(void) {
-    ESP_LOGI(TAG, "Civ7 handshake: host %u.%u.%u.%u -> %u.%u.%u.%u",
+    ESP_LOGD(TAG, "Civ7 handshake: host %u.%u.%u.%u -> %u.%u.%u.%u",
              s_host_ip[0],s_host_ip[1],s_host_ip[2],s_host_ip[3],
              s_local_ip[0],s_local_ip[1],s_local_ip[2],s_local_ip[3]);
 
@@ -345,9 +345,9 @@ void civ7_run(void) {
                  (unsigned)strlen(CHAT_LINES[i]));
     }
     s_done = true;
-    ESP_LOGI(TAG, ">>> ALL %d CHAT MESSAGES SENT", CHAT_LINE_COUNT);
+    ESP_LOGD(TAG, ">>> ALL %d CHAT MESSAGES SENT", CHAT_LINE_COUNT);
     vTaskDelay(pdMS_TO_TICKS(300));
-    ESP_LOGI(TAG, "LDN stays open for the UDP installer channel");
+    ESP_LOGD(TAG, "LDN stays open for the UDP installer channel");
 }
 
 bool civ7_done(void) { return s_done; }

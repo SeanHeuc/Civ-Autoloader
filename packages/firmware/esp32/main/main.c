@@ -33,8 +33,9 @@
 static const char *TAG = "ldnpoc";
 
 #define BOOT_GPIO 0
-#define BOOT_POLL_MS 50
-#define BOOT_HOLD_MS 1500
+#define BOOT_POLL_MS 25
+#define BOOT_DEBOUNCE_MS 250    /* minimum press length that counts */
+#define BOOT_HOLD_MS 1500        /* kept for documentation/retry messages */
 #define SCAN_CHANNELS {1, 6, 11}
 #define DWELL_MS 600
 #define FRAME_MAX 1392
@@ -272,7 +273,7 @@ static void ldn_authenticate(void) {
         int tx = eth_send(frame, flen);
         ESP_LOGD(TAG, "auth tx -> %d", tx);
         for (int i = 0; i < 14 && !s_auth_ok; i++) vTaskDelay(pdMS_TO_TICKS(50));
-        ESP_LOGI(TAG, "auth attempt %d -> %s status=%u", attempt,
+        ESP_LOGD(TAG, "auth attempt %d -> %s status=%u", attempt,
                  s_auth_ok ? "OK" : "retry", s_auth_status);
     }
     if (!s_auth_ok) {
@@ -356,7 +357,7 @@ static void sta_install_keys(void) {
     }
     esp_wifi_auth_done_internal();
     s_state = ST_ASSOCIATED;
-    ESP_LOGI(TAG, ">>> ASSOCIATED to %02x:%02x:%02x:%02x:%02x:%02x (ch %d)",
+    ESP_LOGD(TAG, ">>> ASSOCIATED to %02x:%02x:%02x:%02x:%02x:%02x (ch %d)",
              s_peer[0],s_peer[1],s_peer[2],s_peer[3],s_peer[4],s_peer[5], s_channel);
 
     ldn_authenticate();
@@ -388,21 +389,21 @@ static bool adv_find_ip(void) {
         if (pt[10] && memcmp(pt + 4, s_sta_mac, 6) == 0) {
             memcpy(s_local_ip, pt, 4);
             found = true;
-            ESP_LOGI(TAG, "our IP from advertisement slot %d: %u.%u.%u.%u", i,
+            ESP_LOGD(TAG, "our IP from advertisement slot %d: %u.%u.%u.%u", i,
                      pt[0], pt[1], pt[2], pt[3]);
             break;
         }
     }
     free(plain);
     if (!found) return false;
-    ESP_LOGI(TAG, "host IP: %u.%u.%u.%u", s_host_ip[0],s_host_ip[1],s_host_ip[2],s_host_ip[3]);
+    ESP_LOGD(TAG, "host IP: %u.%u.%u.%u", s_host_ip[0],s_host_ip[1],s_host_ip[2],s_host_ip[3]);
     s_have_ip = true;
     return true;
 }
 
 static void start_associate(void) {
     for (int attempt = 1; attempt <= 5 && s_state != ST_ASSOCIATED; attempt++) {
-        ESP_LOGI(TAG, "assoc attempt %d/5", attempt);
+        ESP_LOGD(TAG, "assoc attempt %d/5", attempt);
         esp_wifi_stop();
         esp_wifi_set_mac(WIFI_IF_STA, s_sta_mac);   /* fixed MAC (pokeldn uses a stable one) */
         esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N);
@@ -425,7 +426,7 @@ static void start_associate(void) {
         cfg.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
         esp_wifi_set_config(WIFI_IF_STA, &cfg);
 
-        ESP_LOGI(TAG, "associating: ssid=%s ch=%d mac=%02x:%02x:%02x:%02x:%02x:%02x",
+        ESP_LOGD(TAG, "associating: ssid=%s ch=%d mac=%02x:%02x:%02x:%02x:%02x:%02x",
                  s_ssid_hex, s_channel, s_sta_mac[0],s_sta_mac[1],s_sta_mac[2],
                  s_sta_mac[3],s_sta_mac[4],s_sta_mac[5]);
         s_state = ST_ASSOCIATING;
@@ -512,7 +513,7 @@ static void rx_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
                 s_frame_len = n;
                 s_channel = p->rx_ctrl.channel;
                 s_got_frame = true;
-                ESP_LOGI(TAG, "captured LDN frame ch=%d rssi=%d len=%d",
+                ESP_LOGD(TAG, "captured LDN frame ch=%d rssi=%d len=%d",
                          p->rx_ctrl.channel, (int8_t)p->rx_ctrl.rssi, n);
             }
         }
@@ -528,7 +529,7 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             case WIFI_EVENT_STA_CONNECTED:  ESP_LOGD(TAG, "EV STA_CONNECTED"); break;
             case WIFI_EVENT_STA_DISCONNECTED: {
                 wifi_event_sta_disconnected_t *d = (wifi_event_sta_disconnected_t *)data;
-                ESP_LOGI(TAG, "EV STA_DISCONNECTED reason=%d", d->reason);
+                ESP_LOGD(TAG, "EV STA_DISCONNECTED reason=%d", d->reason);
                 break;
             }
             case WIFI_EVENT_STA_AUTHMODE_CHANGE:
@@ -586,7 +587,7 @@ static void radio_restore_station(void) {
     esp_wifi_start();
     esp_wifi_set_promiscuous_rx_cb(&rx_cb);
     esp_wifi_set_promiscuous(true);
-    ESP_LOGI(TAG, "radio back in station mode");
+    ESP_LOGD(TAG, "radio back in station mode");
 }
 
 /* ---- scan + derive + associate ---- */
@@ -691,7 +692,7 @@ typedef enum { SCAN_FOUND, SCAN_NONE, SCAN_ABORTED } scan_result_t;
  * end the round while no frame has been seen, i.e. while there is no lobby. */
 static scan_result_t do_scan(void) {
     static const uint8_t chans[] = SCAN_CHANNELS;
-    ESP_LOGI(TAG, "=== scan start ===");
+    ESP_LOGD(TAG, "=== scan start ===");
     esp_wifi_disconnect();
     vTaskDelay(pdMS_TO_TICKS(200));
     s_got_frame = false;
@@ -705,16 +706,16 @@ static scan_result_t do_scan(void) {
         }
     }
     if (s_got_frame) {
-        ESP_LOGI(TAG, "frame captured; deriving + associating...");
+        ESP_LOGD(TAG, "frame captured; deriving + associating...");
         derive_and_associate();
         return SCAN_FOUND;
     }
     if (abort) {
-        ESP_LOGI(TAG, "scan interrupted by BOOT");
+        ESP_LOGD(TAG, "scan interrupted by BOOT");
         s_state = ST_IDLE;
         return SCAN_ABORTED;
     }
-    ESP_LOGI(TAG, "no LDN frame found; another round");
+    ESP_LOGD(TAG, "no LDN frame found; another round");
     s_state = ST_IDLE;
     return SCAN_NONE;
 }
@@ -764,23 +765,26 @@ static bool button_take_request(void) {
     return boot || serial;
 }
 
-/* Watches BOOT in the background. A hold of BOOT_HOLD_MS raises one request;
- * the button has to be released before another one can be raised. */
+/* Watches BOOT in the background. One press raises one request: the button
+ * fires on the falling edge (release) after BOOT_DEBOUNCE_MS, so a press that
+ * bounces does not queue several runs. A press shorter than that is ignored.
+ * BOOT_HOLD_MS is not a threshold any more -- it only stays for the retry
+ * messages. */
 static void boot_task(void *argument) {
     (void)argument;
     int held = 0;
-    bool latched = true;             /* require a release before the first fire */
+    bool armed = true;               /* ready to fire on the next press */
     for (;;) {
-        if (!boot_pressed()) {
-            held = 0;
-            latched = false;
-        } else if (!latched) {
-            if (held < BOOT_HOLD_MS) held += BOOT_POLL_MS;
-            if (held >= BOOT_HOLD_MS) {
-                latched = true;
+        if (boot_pressed()) {
+            if (held < 1000) held += BOOT_POLL_MS;
+        } else {
+            if (armed && held >= BOOT_DEBOUNCE_MS) {
+                armed = false;
                 s_boot_request = true;
-                ESP_LOGI(TAG, "BOOT held %d ms", BOOT_HOLD_MS);
+                ESP_LOGI(TAG, "BOOT pressed");
             }
+            held = 0;
+            if (!armed) armed = true;  /* released: the next press fires again */
         }
         vTaskDelay(pdMS_TO_TICKS(BOOT_POLL_MS));
     }
@@ -806,7 +810,7 @@ static bool ldn_pass(void) {
                 } else if (button_take_request()) {
                     /* The join failed and the button was pressed meanwhile:
                      * there is no lobby, so respect it and go back. */
-                    ESP_LOGI(TAG, "join failed and BOOT is held; back to the hotspot");
+                    ESP_LOGD(TAG, "join failed and BOOT is held; back to the hotspot");
                     drain_requests();
                     return false;
                 }
@@ -850,7 +854,7 @@ void app_main(void) {
             ESP_LOGE(TAG, "%s failed to start: %s", NHOLE_SSID, esp_err_to_name(err));
             nhole_stop();
             radio_restore_station();
-            ESP_LOGI(TAG, "hold BOOT for %d ms to retry", BOOT_HOLD_MS);
+            ESP_LOGD(TAG, "hold BOOT for %d ms to retry", BOOT_HOLD_MS);
             while (!button_take_request())
                 vTaskDelay(pdMS_TO_TICKS(100));
             continue;

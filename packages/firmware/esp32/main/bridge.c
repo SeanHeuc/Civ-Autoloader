@@ -82,7 +82,7 @@ void bridge_udp_rx(const uint8_t *data, size_t len, const uint8_t src_ip[4]) {  
     if (data[0] == 'R' && len == 1) {
         memcpy(s_peer, src_ip, 4);
         s_have_peer = true;
-        ESP_LOGI(TAG, "console ready at %u.%u.%u.%u",
+        ESP_LOGD(TAG, "console ready at %u.%u.%u.%u",
                  src_ip[0], src_ip[1], src_ip[2], src_ip[3]);
         return;
     }
@@ -92,7 +92,7 @@ void bridge_udp_rx(const uint8_t *data, size_t len, const uint8_t src_ip[4]) {  
         if (n > sizeof(line) - 1) n = sizeof(line) - 1;
         memcpy(line, data + 1, n);
         line[n] = 0;
-        ESP_LOGI(TAG, "reply %s", line);
+        ESP_LOGD(TAG, "reply %s", line);
         return;
     }
 }

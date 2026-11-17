@@ -56,7 +56,7 @@ static bool sta_connect(void) {
         ESP_LOGE(TAG, "no Wi-Fi credentials in NVS (netpad)");
         return false;
     }
-    ESP_LOGI(TAG, "joining '%s'", ssid);
+    ESP_LOGD(TAG, "joining '%s'", ssid);
     esp_netif_t *netif = esp_netif_create_default_wifi_sta();
     wifi_config_t cfg = {0};
     memcpy(cfg.sta.ssid, ssid, strlen(ssid));
@@ -70,7 +70,7 @@ static bool sta_connect(void) {
         esp_netif_ip_info_t ip;
         if (esp_netif_get_ip_info(netif, &ip) == ESP_OK && ip.ip.addr != 0) {
             snprintf(s_ip, sizeof(s_ip), IPSTR, IP2STR(&ip.ip));
-            ESP_LOGI(TAG, "ip %s", s_ip);
+            ESP_LOGD(TAG, "ip %s", s_ip);
             return true;
         }
         vTaskDelay(pdMS_TO_TICKS(100));
@@ -102,11 +102,11 @@ static int connect_to(const char *ip) {
 static int find_loader(void) {
     char buf[32];
     int fd;
-    ESP_LOGI(TAG, "probing /24 for :9026 ...");
+    ESP_LOGD(TAG, "probing /24 for :9026 ...");
     for (int i = 1; i < 255; i++) {
         snprintf(buf, sizeof(buf), "10.2.0.%d", i);
         fd = connect_to(buf);
-        if (fd >= 0) { snprintf(s_loader_ip, sizeof(s_loader_ip), "%s", buf); ESP_LOGI(TAG, "loader at %s", buf); return fd; }
+        if (fd >= 0) { snprintf(s_loader_ip, sizeof(s_loader_ip), "%s", buf); ESP_LOGD(TAG, "loader at %s", buf); return fd; }
         vTaskDelay(pdMS_TO_TICKS(5));
     }
     ESP_LOGE(TAG, "no loader found");
@@ -269,7 +269,7 @@ void installer_udp_rx(const uint8_t *data, size_t len) {
 void installer_set_stages(const char *value) {
     if (!value || !value[0]) return;
     snprintf(s_stages, sizeof(s_stages), "%s", value);
-    ESP_LOGI(TAG, "stages set to %s", s_stages);
+    ESP_LOGD(TAG, "stages set to %s", s_stages);
 }
 
 void installer_udp_run(void) {
@@ -280,7 +280,7 @@ void installer_udp_run(void) {
     s_cfs_len = strstr(s_stages, "cfs") ? blob_len(CFS_OFF) : 0;
     s_start_len = (strstr(s_stages, "hen") || strstr(s_stages, "tcp"))
         ? blob_len(LOADERJS_OFF) : 0;
-    ESP_LOGI(TAG, "UDP installer: tpl %u, js %u, cfs %u, start %u",
+    ESP_LOGD(TAG, "UDP installer: tpl %u, js %u, cfs %u, start %u",
              s_tpl_len, s_js_len, s_cfs_len, s_start_len);
     if (!s_tpl_len || !s_js_len) { ESP_LOGE(TAG, "blobs missing"); return; }
 
@@ -336,7 +336,7 @@ void installer_udp_run(void) {
         send_chunk(KIND_START, i);
         vTaskDelay(pdMS_TO_TICKS(1));
     }
-    ESP_LOGI(TAG, "pass done, waiting for NAKs");
+    ESP_LOGD(TAG, "pass done, waiting for NAKs");
 
     /* Repair window: poll G, drain the receiver's missing-chunk requests. */
     int rounds = 0;
@@ -350,7 +350,7 @@ void installer_udp_run(void) {
         }
         rounds++;
     }
-    ESP_LOGI(TAG, "UDP installer %s after %d repair rounds",
+    ESP_LOGD(TAG, "UDP installer %s after %d repair rounds",
              s_done ? "acknowledged" : "timed out", rounds);
 }
 
@@ -359,7 +359,7 @@ void installer_run(void) {
     if (!s_part) { ESP_LOGE(TAG, "no storage partition"); return; }
     uint32_t tpl_len = blob_len(TPL_OFF);
     uint32_t apply_len = blob_len(APPLY_OFF);
-    ESP_LOGI(TAG, "storage: template %u, apply %u", tpl_len, apply_len);
+    ESP_LOGD(TAG, "storage: template %u, apply %u", tpl_len, apply_len);
     if (!tpl_len || !apply_len) { ESP_LOGE(TAG, "blobs missing"); return; }
 
     if (!sta_connect()) return;
@@ -367,7 +367,7 @@ void installer_run(void) {
     int fd = find_loader();
     if (fd < 0) return;
 
-    ESP_LOGI(TAG, "reset loader state");
+    ESP_LOGD(TAG, "reset loader state");
     run_js(fd, "log('STARTING INSTALLER');window.__tpl=null;'reset'", 0, 0, NULL, NULL, 0);
 
     int n = (tpl_len + CHUNK - 1) / CHUNK;
@@ -393,12 +393,12 @@ void installer_run(void) {
         if (!ok) return;
     }
 
-    ESP_LOGI(TAG, "sending apply payload");
+    ESP_LOGD(TAG, "sending apply payload");
     fd = find_loader();
     if (fd < 0) return;
     char out[2048] = {0};
     run_js(fd, NULL, APPLY_OFF + 4, apply_len, NULL, out, sizeof(out));
-    ESP_LOGI(TAG, "apply result: %s", out);
+    ESP_LOGD(TAG, "apply result: %s", out);
 }
 
 
@@ -414,5 +414,5 @@ void installer_loaderjs_run(void) {
     static char out[4096];
     out[0] = 0;
     run_js(fd, NULL, LOADERJS_OFF + 4, len, NULL, out, sizeof(out));
-    ESP_LOGI(TAG, "loaderjs result: %s", out);
+    ESP_LOGD(TAG, "loaderjs result: %s", out);
 }
