@@ -37,15 +37,11 @@ COMPRESS = os.path.join(USERLAND, "tools", "compress.cjs")
 # call with the UDP channel.
 ENTRY = "        remote_js_loader();"
 
-# The stage titles the user see. "\u000f" below is a single control
-# character (info level), the same encoding log-levels.mjs defines.
+# core.js prints its own program name as its first action, before the exploit
+# runs, so the panel is never empty. This banner is only the upstream credit,
+# and it keeps its place in the original log order.
+
 INFO = "\u000f"
-
-
-def banner() -> str:
-    return ('await log("' + INFO + ':Civ-Autoloader v1.0 by sean");\n'
-            '        await log("' + INFO + ':CivSwitch by Gezine");')
-
 
 def flatten_module(path: str) -> str:
     """One .mjs -> statements that can live in an enclosing scope."""
@@ -69,10 +65,8 @@ def main() -> int:
         return 1
 
     original_banner = 'await log("' + INFO + ':CivSwitch by Gezine");'
-    if original_banner in core:
-        core = core.replace(original_banner, banner(), 1)
-    else:
-        print("W: banner line not found; leaving it", file=sys.stderr)
+    if original_banner not in core:
+        print("W: upstream credit line not found", file=sys.stderr)
 
     channel = open(UDP_CHANNEL, encoding="utf-8").read()
     combined = core.replace(ENTRY, channel)

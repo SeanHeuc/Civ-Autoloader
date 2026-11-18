@@ -745,6 +745,19 @@ static void reset_ldn_state(void) {
     s_state = ST_IDLE;
 }
 
+/* Human-readable state, for the serial command "state". */
+const char *main_state_name(void) {
+    switch (s_state) {
+    case ST_IDLE:        return "idle";
+    case ST_SCANNING:    return "scanning";
+    case ST_ASSOCIATING: return "associating";
+    case ST_ASSOCIATED:  return "associated";
+    }
+    return "?";
+}
+
+bool main_lobby_joined(void) { return s_auth_ok && s_have_ip; }
+
 /* BOOT is active low. Returns true when it is held down. */
 static bool boot_pressed(void) {
     return gpio_get_level(BOOT_GPIO) == 0;

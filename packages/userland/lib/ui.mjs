@@ -49,10 +49,21 @@ const COLORS = {
 // the other: install ends at 28, autoload starts at 32 and finishes at 100.
 // Stage one used to end at 100 itself, which made the second stage look like a
 // regression instead of a continuation.
+// The last line of stage one. It is green (the install worked) but the run is
+// not over: the user must restart the game and load the save. Treating it as a
+// finish would paint a green 100% bar for 28% of the job, and treating it as a
+// normal line leaves the panel reading "working" while it waits.
+const STAGE_ONE_DONE = "Restart Civ7 then Load Game";
+
 const MILESTONE_PERCENT = {
     "UDP transmitting, port 9027": 8,
     "Installer downloaded.": 20,
-    "Installing Autoloader save...": 24,
+    "Opening the save file system...": 21,
+    "Waiting for the save file system...": 22,
+    "Verifying save template...": 22,
+    "Writing the autoloader save...": 23,
+    "Committing the save...": 24,
+    "Installing Autoloader save...": 25,
     "Install finished": 26,
     "Restart Civ7 then Load Game": 28,
     "AUTOLOADER: starting the FS bridge": 32,
@@ -125,23 +136,35 @@ export function installAutoloaderUI() {
         background: COLORS.card, border: "1px solid " + COLORS.line,
         borderRadius: "16px", boxSizing: "border-box", overflow: "hidden"
     });
+    // Title on the left, current phase on the right, one rule between them.
+    // The phase used to sit at a fixed 240px, so it collided with the title as
+    // soon as the title changed length, and the two read as one run-on string.
+    // Anchoring the phase to the right edge keeps them apart at any length.
     const bar = el(document, "div", {
         position: "absolute", top: "0", left: "0", width: "100%",
-        height: HDR + "px", padding: "13px 20px",
-        boxSizing: "border-box", borderBottom: "1px solid " + COLORS.line,
+        height: HDR + "px", boxSizing: "border-box",
+        borderBottom: "1px solid " + COLORS.line,
         background: "rgba(0,0,0,.32)", color: COLORS.txt,
-        font: BOLD + " 14px/1.2 " + UI_FONT, letterSpacing: ".2px"
+        font: "13px/1.2 " + UI_FONT
     });
     const title = el(document, "span", {
-        position: "absolute", top: "13px", left: "20px"
-    }, "Civ-Autoloader v1.0");
+        position: "absolute", top: "0", left: "20px", height: HDR + "px",
+        lineHeight: HDR + "px", fontWeight: BOLD,
+        letterSpacing: ".2px", color: COLORS.txt
+    }, "Civ-Autoloader");
+    const version = el(document, "span", {
+        position: "absolute", top: "0", left: "152px", height: HDR + "px",
+        lineHeight: HDR + "px", fontWeight: REGULAR, color: COLORS.dim
+    }, "v1.0");
     // What the console is doing right now. Painted before the exploit runs, so
     // the screen is never a dark rectangle waiting for the first log line.
     const phase = el(document, "span", {
-        position: "absolute", top: "13px", left: "240px",
-        color: COLORS.muted, fontWeight: REGULAR
+        position: "absolute", top: "0", right: "20px", height: HDR + "px",
+        lineHeight: HDR + "px", maxWidth: (W - 320) + "px",
+        overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis",
+        textAlign: "right", color: COLORS.muted, fontWeight: REGULAR
     }, "starting");
-    bar.append(title, phase);
+    bar.append(title, version, phase);
     const term = el(document, "div", {
         position: "absolute", top: HDR + "px", left: "0",
         width: "100%", height: (H - PROG - GAP - HDR) + "px",
@@ -231,15 +254,32 @@ export function installAutoloaderUI() {
         state.lines++;
     };
 
+    // Stage one is complete and the console is waiting for the user. Not a
+    // success (the job is half done) and not a failure -- the bar stays at 28%
+    // and the header says what to do.
+    state.awaitRestart = function () {
+        if (state.finished) return;
+        state.label.textContent = "Installed - restart Civ7 and load the game";
+        state.pct.style.color = COLORS.ok;
+        state.setPhase("waiting for the game to restart");
+    };
+
     state.finish = function (ok, text) {
         if (state.finished) return;
         state.finished = true;
-        state.fill.style.width = "100%";
-        state.pct.textContent = "100%";
+        // A failure keeps the bar where it stopped. Snapping it to 100% told
+        // the user the run had completed, which is the opposite of what a
+        // failed attempt means.
+        if (ok) {
+            state.percent = 100;
+            state.fill.style.width = "100%";
+            state.pct.textContent = "100%";
+        }
         state.fill.style.background = ok
             ? "linear-gradient(90deg, #10b981, #2dd4bf)"
             : "linear-gradient(90deg, #e11d48, #fb7185)";
-        state.progress(100, ok ? "Finished" : "Failed");
+        state.label.textContent = ok ? "Finished" : "Failed";
+        state.pct.style.color = ok ? COLORS.ok : COLORS.err;
         if (text) state.line(ok ? "ok" : "err", text);
     };
 
@@ -262,7 +302,8 @@ export function installAutoloaderUI() {
         const milestone = MILESTONE_PERCENT[parsed.text];
         if (typeof milestone === "number") state.progress(milestone, parsed.text);
         if (parsed.level === "err") state.finish(false, null);
-        if (milestone === 100) state.finish(true, null);
+        else if (parsed.text === STAGE_ONE_DONE) state.awaitRestart();
+        else if (milestone === 100) state.finish(true, null);
         return true;
     };
 

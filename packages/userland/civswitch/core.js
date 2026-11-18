@@ -21,6 +21,16 @@
         typeof installAutoloaderUI === "function" ? installAutoloaderUI() : null;
     if (_autoloader_ui) _autoloader_ui.setPhase("starting");
 
+    // Say what is about to happen before the exploit blocks the thread. The
+    // next log line cannot appear until the ROP chain has run, which on this
+    // console is several seconds, and an empty panel for that long reads as a
+    // hang. These two lines are the userland stage announcing itself.
+    if (_autoloader_ui) {
+        _autoloader_ui.handle("\u000f:Civ-Autoloader v1.0 by sean");
+        _autoloader_ui.handle("\u0010:Preparing the exploit...");
+        _autoloader_ui.handle("\u001f:3:Preparing the exploit...");
+    }
+
     window.log = function lazyLog(msg) {
         // With our surface mounted there is nothing to build here: returning
         // early keeps lazyLog from creating its <pre> on top of the UI.

@@ -19,6 +19,11 @@
 #include "civ7.h"
 #include "bridge.h"
 #include "installer.h"
+#include "esp_system.h"
+
+/* Exposed by main.c for the serial console. */
+const char *main_state_name(void);
+bool main_lobby_joined(void);
 
 static const char *TAG = "bridge";
 #define BRIDGE_PORT 9028
@@ -55,6 +60,28 @@ static void bridge_task(void *arg) {
             if (used && strncmp(line, "stages ", 7) == 0) installer_set_stages(line + 7);
             else if (used && strcmp(line, "sendjs") == 0) installer_loaderjs_run();
             else if (used && strcmp(line, "ldn") == 0) s_button_request = true;
+            else if (used && strcmp(line, "boot") == 0) s_button_request = true;
+            else if (used && strcmp(line, "reboot") == 0) {
+                ESP_LOGW(TAG, "reboot requested on the serial console");
+                fflush(stdout);
+                vTaskDelay(pdMS_TO_TICKS(100));
+                esp_restart();
+            } else if (used && strcmp(line, "state") == 0) {
+                ESP_LOGI(TAG, "state=%s lobby=%d", main_state_name(),
+                         main_lobby_joined() ? 1 : 0);
+            } else if (used && strcmp(line, "help") == 0) {
+                ESP_LOGI(TAG, "commands: boot | reboot | state | help | log d|i|w|e | stages <a,b> | sendjs");
+            } else if (used && strncmp(line, "log ", 4) == 0) {
+                /* Runtime level change, so a field test does not need a rebuild
+                 * just to see one more layer of detail. */
+                char level = line[4];
+                esp_log_level_t value = level == 'd' ? ESP_LOG_DEBUG
+                    : level == 'i' ? ESP_LOG_INFO
+                    : level == 'w' ? ESP_LOG_WARN
+                    : level == 'e' ? ESP_LOG_ERROR : ESP_LOG_INFO;
+                esp_log_level_set("*", value);
+                ESP_LOGW(TAG, "log level set to %c", level);
+            }
             else if (used) send_line(line);
             used = 0;
         } else if (used + 1 < sizeof(line)) {

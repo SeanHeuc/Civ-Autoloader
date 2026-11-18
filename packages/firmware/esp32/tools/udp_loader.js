@@ -207,8 +207,19 @@
                                     token, i, i * 1100, part);
                             }
                             try {
-                                await window.__cfsPersistInstaller.installFromTemplate();
+                                // Say so *before* the write. installFromTemplate
+                                // assembles 1.2 MB, hashes it and writes it, and
+                                // used to report nothing until it was done -- the
+                                // screen looked frozen at "Installer downloaded."
+                                // for the whole of it.
                                 await log(LOG_S + "Installing Autoloader save...");
+                                // This call is synchronous IPC. If fsp-srv stops
+                                // answering there is no way back: the JS thread
+                                // is inside the call and no timer can fire. Say
+                                // where the wall is before hitting it.
+                                await log(LOG_I +
+                                    "Waiting for the save file system...");
+                                await window.__cfsPersistInstaller.installFromTemplate();
                                 report(true);
                             } catch (e) {
                                 await log(LOG_E + "Persist install failed: " + e.message);
