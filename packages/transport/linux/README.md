@@ -11,7 +11,7 @@ entry point.
 index.js                 driver: blobs -> bash/network-panel.sh -> ldn/main.py
 engine.json              engine declaration (platforms, ports, requirements)
 build-payload.js         shared (../build-payload.js)
-compress.js              shared (../compress.js)
+payload-codec.cjs        shared (../../userland/tools/payload-codec.cjs)
 bash/network-panel.sh    release/restore only the selected Wi-Fi radio
 bash/setup.sh            Python venv + setcap
 ldn/                     CivSwitchLDN's LDN client (GPL-3.0-only)

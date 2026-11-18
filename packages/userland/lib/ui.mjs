@@ -15,11 +15,16 @@ import {parseLogLine} from "./log-levels.mjs";
 
 const UI_KEY = "__CIV_AUTOLOADER_UI__";
 
-// The one family the console actually ships. Consolas, Liberation Mono,
-// ui-monospace and -apple-system are all absent there, so they only ever fell
-// back to the WebKit default; one name keeps it predictable and saves the
-// fallback walk.
+// The console ships two faces of one family: -r_std is regular, -db_std is
+// bold. Nothing else exists there (Consolas, Liberation Mono, ui-monospace and
+// -apple-system all fall through to the WebKit default).
+//
+// Only 400 and 700 may be requested. An intermediate weight like 500 or 600
+// made WebKit reach for a synthetic or missing face, and the whole line then
+// rendered as empty boxes -- that is the row of tofu in the last screenshot.
 const UI_FONT = '"nintendo_udsg-r_std", "nintendo_udsg-db_std", sans-serif';
+const REGULAR = "400";
+const BOLD = "700";
 
 // Kept in sync with packages/firmware/esp32/ui/index.html.
 const COLORS = {
@@ -39,25 +44,31 @@ const COLORS = {
 // A few milestones move the bar even though the payload does not compute a
 // percentage. Everything else leaves the bar where it is; a step without a
 // number simply does not advance it.
+//
+// Two stages share this surface and the bar runs straight through from one to
+// the other: install ends at 28, autoload starts at 32 and finishes at 100.
+// Stage one used to end at 100 itself, which made the second stage look like a
+// regression instead of a continuation.
 const MILESTONE_PERCENT = {
-    "UDP transmitting, port 9027": 20,
-    "Installer downloaded.": 60,
-    "Installing Autoloader save...": 76,
-    "Install finished": 96,
-    "Restart Civ7 then Load Game": 100,
-    "AUTOLOADER: BUILD:": 4,
-    "Preparing file-system access and save data...": 10,
-    "File-system access and save data are ready.": 18,
-    "Checking the canary window...": 26,
-    "Installing the memory alias...": 38,
-    "MEMORY ALIAS INSTALLED": 48,
-    "Preparing memory search...": 56,
-    "Verifying the memory address...": 66,
-    "MEMORY ADDRESS VERIFIED": 72,
-    "Checking access to user storage...": 84,
-    "USER STORAGE ACCESS VERIFIED": 88,
-    "You just Civ Sevened your machine, congrats": 90,
-    "HEN: boot sequence complete": 98,
+    "UDP transmitting, port 9027": 8,
+    "Installer downloaded.": 20,
+    "Installing Autoloader save...": 24,
+    "Install finished": 26,
+    "Restart Civ7 then Load Game": 28,
+    "AUTOLOADER: starting the FS bridge": 32,
+    "AUTOLOADER: BUILD:": 34,
+    "Preparing file-system access and save data...": 38,
+    "File-system access and save data are ready.": 44,
+    "Checking the canary window...": 50,
+    "Installing the memory alias...": 58,
+    "MEMORY ALIAS INSTALLED": 64,
+    "Preparing memory search...": 68,
+    "Verifying the memory address...": 74,
+    "MEMORY ADDRESS VERIFIED": 78,
+    "Checking access to user storage...": 82,
+    "USER STORAGE ACCESS VERIFIED": 85,
+    "You just Civ Sevened your machine, congrats": 88,
+    "HEN: boot sequence complete": 96,
     "AUTOLOADER: kaiHEN installation complete. You can close Civ7 now.": 100
 };
 
@@ -119,8 +130,18 @@ export function installAutoloaderUI() {
         height: HDR + "px", padding: "13px 20px",
         boxSizing: "border-box", borderBottom: "1px solid " + COLORS.line,
         background: "rgba(0,0,0,.32)", color: COLORS.txt,
-        font: "600 14px/1.2 " + UI_FONT, letterSpacing: ".2px"
+        font: BOLD + " 14px/1.2 " + UI_FONT, letterSpacing: ".2px"
+    });
+    const title = el(document, "span", {
+        position: "absolute", top: "13px", left: "20px"
     }, "Civ-Autoloader v1.0");
+    // What the console is doing right now. Painted before the exploit runs, so
+    // the screen is never a dark rectangle waiting for the first log line.
+    const phase = el(document, "span", {
+        position: "absolute", top: "13px", left: "240px",
+        color: COLORS.muted, fontWeight: REGULAR
+    }, "starting");
+    bar.append(title, phase);
     const term = el(document, "div", {
         position: "absolute", top: HDR + "px", left: "0",
         width: "100%", height: (H - PROG - GAP - HDR) + "px",
@@ -137,8 +158,8 @@ export function installAutoloaderUI() {
     const top = el(document, "div", {
         position: "relative", height: "26px", fontSize: "15px"
     });
-    const label = el(document, "strong", {
-        position: "absolute", top: "0", left: "0"
+    const label = el(document, "span", {
+        position: "absolute", top: "0", left: "0", fontWeight: BOLD
     }, "Autoloader");
     const pct = el(document, "span", {
         position: "absolute", top: "0", right: "0",
@@ -156,7 +177,7 @@ export function installAutoloaderUI() {
     });
     track.append(fill);
     prog.append(top, track);
-    card.append(term);
+    card.append(bar, term);
     wrap.append(card, prog);
     root.append(wrap);
     document.body.appendChild(root);
@@ -165,7 +186,9 @@ export function installAutoloaderUI() {
         root, term, fill, label, pct,
         percent: 0,
         finished: false,
-        lines: 0
+        lines: 0,
+        // The header's status text: what is happening right now.
+        setPhase(text) { if (text) phase.textContent = text; }
     };
 
     function trim() {
@@ -185,19 +208,22 @@ export function installAutoloaderUI() {
     state.line = function (level, text) {
         // inline-block + margin instead of flex+gap: this WebKit honours the
         // former everywhere and the latter unevenly.
+        // Absolute offsets, not inline-block: with inline-block a too-wide
+        // timestamp column pushes the text onto its own line, which is why
+        // every log line came out as two rows.
         const row = el(document, "div", {
-            marginBottom: "3px", wordBreak: "break-all"
+            position: "relative", minHeight: "24px",
+            marginBottom: "2px", wordBreak: "break-all"
         });
         row.append(el(document, "span", {
-            display: "inline-block", width: "76px",
+            position: "absolute", top: "0", left: "0", width: "86px",
             color: COLORS.dim, userSelect: "none"
         }, new Date().toTimeString().slice(0, 8)));
         row.append(el(document, "span", {
-            display: "inline-block", verticalAlign: "top",
-            maxWidth: "1580px",
+            display: "block", marginLeft: "86px",
             color: COLORS[level] || COLORS.info,
             fontWeight: level === "stage" || level === "ok" || level === "err"
-                ? "500" : "400"
+                ? BOLD : REGULAR
         }, text));
         state.term.append(row);
         trim();
@@ -230,12 +256,19 @@ export function installAutoloaderUI() {
         if (parsed.level === "debug") return true;
 
         state.line(parsed.level, parsed.text);
+        // "stage" is by definition a step the user is waiting for, so it is
+        // also the right thing to show in the header.
+        if (parsed.level === "stage") state.setPhase(parsed.text);
         const milestone = MILESTONE_PERCENT[parsed.text];
         if (typeof milestone === "number") state.progress(milestone, parsed.text);
         if (parsed.level === "err") state.finish(false, null);
         if (milestone === 100) state.finish(true, null);
         return true;
     };
+
+    // The exploit runs for a couple of seconds before its first log line. Say
+    // so immediately rather than leaving an empty surface.
+    state.setPhase("starting");
 
     globalThis[UI_KEY] = state;
     return state;

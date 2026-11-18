@@ -9,12 +9,17 @@
 
     document.body.innerHTML='';
 
-    // Mount our surface before the first log call. lazyLog() below wipes the
-    // body and builds a <pre> of its own on its first invocation, so anything
-    // mounted later would be covered by it -- which is exactly why the screen
-    // stayed black with the level tags visible.
+    // Mount the surface first, before any exploit work. Two reasons:
+    //
+    //   * lazyLog() below wipes the body and builds a <pre> of its own, so a
+    //     later mount would be covered by it;
+    //   * the exploit takes seconds before it produces its first log line.
+    //     Mounting now means the user sees a titled panel with a status line
+    //     immediately instead of a black screen, which is most of the delay
+    //     people notice.
     const _autoloader_ui =
         typeof installAutoloaderUI === "function" ? installAutoloaderUI() : null;
+    if (_autoloader_ui) _autoloader_ui.setPhase("starting");
 
     window.log = function lazyLog(msg) {
         // With our surface mounted there is nothing to build here: returning
@@ -72,7 +77,20 @@
     
         return window.log(msg);
     };
-    
+
+    // The exploit runs for seconds before its first log line. Let the browser
+    // paint the panel we just mounted first: requestAnimationFrame for the
+    // frame, then a macrotask so the paint is really on screen before we take
+    // the thread. Without this the DOM exists but the user still sees black.
+    await new Promise(function (resolve) {
+        var resumed = false;
+        function go() { if (!resumed) { resumed = true; resolve(); } }
+        setTimeout(go, 100);                       // never hang on a missing rAF
+        var frame = window.requestAnimationFrame || function (fn) { setTimeout(fn, 16); };
+        frame(function () { setTimeout(go, 0); });
+    });
+    if (_autoloader_ui) _autoloader_ui.setPhase("exploiting the game");
+
     function sleep(ms) {
         return new Promise(resolve => setTimeout(resolve, ms));
     }

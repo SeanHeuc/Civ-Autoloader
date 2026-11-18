@@ -2,37 +2,47 @@
 /**
  * Build the chat payload every transport delivers.
  *
- *   core.js (CivSwitch userland loader)
- *     + packages/firmware/esp32/tools/udp_loader.js  (UDP :9027 receiver)
+ *   log-levels.mjs + ui.mjs   (the shared surface and its line protocol)
+ *   core.js                   (CivSwitch userland loader)
+ *     + udp_loader.js         (UDP :9027 receiver)
  *     -> terser -> deflateRaw -> base25 -> chat-safe <img/onerror> lines
  *
+ * The chat stage has no module loader, so the pieces are concatenated into one
+ * flat script before minifying. The FS stage is bundled by esbuild instead.
+ *
  * Usage:
- *   node build-payload.js [--core path] [--loader path] [--out lines.json]
+ *   node build-payload.js [--core path] [--loader path] [--out lines.json] [--plain]
  *
  * Prints the line count. Without --out, writes the JSON array to stdout.
  */
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
 
 const HERE = __dirname;
 const PROJECT = path.resolve(HERE, "..", "..");
-const DEFAULT_CORE = path.join(PROJECT, "packages", "userland", "civswitch", "core.js");
+const USERLAND = path.join(PROJECT, "packages", "userland");
+const DEFAULT_CORE = path.join(USERLAND, "civswitch", "core.js");
 const DEFAULT_LOADER = path.join(PROJECT, "packages", "firmware", "esp32",
     "tools", "udp_loader.js");
-const COMPRESS = path.join(HERE, "compress.js");
+const CODEC = path.join(USERLAND, "tools", "payload-codec.cjs");
 const ENTRY = "        remote_js_loader();";
-const MAX = 1000;
 
-// compress.js takes the source as an argument; it only needs terser.
-function loadCompress() {
-    const modules = path.join(PROJECT, "third_party", "CivSwitch",
-        "PicoSwitch", "node_modules");
-    const temp = fs.mkdtempSync(path.join(os.tmpdir(), "civ-compress-"));
-    fs.copyFileSync(COMPRESS, path.join(temp, "compress.js"));
-    if (fs.existsSync(modules))
-        fs.symlinkSync(modules, path.join(temp, "node_modules"));
-    return { compress: require(path.join(temp, "compress.js")), temp };
+// lib/ modules are written as ES modules but must end up in the same scope as
+// core.js here, so their import/export keywords are flattened out.
+function flattenModule(file) {
+    return fs.readFileSync(file, "utf8")
+        .replace(/^import .*?;\s*$/gm, "")
+        .replace(/export function/g, "function")
+        .replace(/export const/g, "const")
+        .replace(/export default/g, "const __default =");
+}
+
+function library() {
+    const lib = path.join(USERLAND, "lib");
+    return [
+        flattenModule(path.join(lib, "log-levels.mjs")),
+        flattenModule(path.join(lib, "ui.mjs")),
+    ].join("\n");
 }
 
 function parseArgs(argv) {
@@ -55,7 +65,7 @@ function parseArgs(argv) {
     return opts;
 }
 
-async function build({ core, loader, plain } = {}) {
+async function build({ core, loader, plain, library: useLibrary = true } = {}) {
     const corePath = core || DEFAULT_CORE;
     const source = fs.readFileSync(corePath, "utf8");
     let combined = source;
@@ -65,18 +75,16 @@ async function build({ core, loader, plain } = {}) {
             throw new Error(`Entry point ${JSON.stringify(ENTRY)} not found in ${corePath}`);
         combined = source.replace(ENTRY, fs.readFileSync(loaderPath, "utf8"));
     }
+    if (useLibrary) combined = library() + "\n" + combined;
 
-    const { compress, temp } = loadCompress();
-    try {
-        const lines = await compress(combined);
-        for (const line of lines) {
-            if (line.length + 1 > MAX)
-                throw new Error(`Chat line is ${line.length + 1} bytes (limit ${MAX})`);
-        }
-        return lines;
-    } finally {
-        fs.rmSync(temp, { recursive: true, force: true });
+    // The codec is shared with the ESP32 build: same lines, same decoder.
+    const codec = require(CODEC);
+    const { lines, stats } = await codec.compress(combined);
+    for (const line of lines) {
+        if (line.length + 1 > codec.MAX)
+            throw new Error(`Chat line is ${line.length + 1} bytes (limit ${codec.MAX})`);
     }
+    return { lines, stats };
 }
 
 async function main(argv = process.argv.slice(2)) {
@@ -85,11 +93,12 @@ async function main(argv = process.argv.slice(2)) {
         console.log("Usage: node build-payload.js [--core path] [--loader path] [--out lines.json] [--plain]");
         return 0;
     }
-    const lines = await build(opts);
+    const { lines, stats } = await build(opts);
     const json = JSON.stringify(lines);
     if (opts.out) {
         fs.writeFileSync(opts.out, json);
-        console.error(`chat payload: ${lines.length} lines -> ${opts.out}`);
+        console.error(`chat payload: ${lines.length} lines (${stats.decoderChunks} decoder + ` +
+            `${stats.dataChunks} payload + finale) -> ${opts.out}`);
     } else {
         process.stdout.write(json);
     }
@@ -103,4 +112,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { build };
+module.exports = { build, library, flattenModule };

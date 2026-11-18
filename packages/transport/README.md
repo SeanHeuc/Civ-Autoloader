@@ -33,7 +33,8 @@ hard-coded to a specific one.
 
 ```text
 packages/transport/build-payload.js   core.js + UDP receiver -> chat lines
-packages/transport/compress.js        terser + deflateRaw + base25 chunking
+packages/userland/tools/payload-codec.cjs   terser + deflateRaw + base25 chunking
+                                          (shared with the ESP32 build)
 packages/transport/list-engines.js    reads every engine.json
 packages/firmware/esp32/tools/udp_loader.js   UDP :9027 receiver and stages
 ```

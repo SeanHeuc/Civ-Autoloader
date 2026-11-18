@@ -9,7 +9,8 @@ userland/
   lib/ui.mjs               the log surface (fullscreen, coloured, two stages)
   lib/ui-preview.html      open in a browser to see both stages
   lib/README.md            copy for every line, and the rules behind it
-  tools/compress.cjs       minify + deflate + base-33 chunking for chat
+  tools/payload-codec.cjs  minify + deflate + base-25 chunking (shared)
+  tools/compress.cjs       the file-in/file-out wrapper around it
   tools/make_chat_payload.py   assemble -> compress -> chat_payload.h
 ```
 
@@ -37,8 +38,8 @@ Then re-apply the two local changes described under "Local changes" below.
 
 ```text
 lib/log-levels.mjs  ┐
-lib/ui.mjs          ├─ concatenated ─> compress.cjs ─> chat_payload.h
-civswitch/core.js   │   (28 chat lines, MAX=1000 chars each)
+lib/ui.mjs          ├─ concatenated ─> payload-codec ─> chat_payload.h
+civswitch/core.js   │   (29 chat lines, MAX=1000 chars each)
 udp_loader.js       ┘
 ```
 
@@ -55,6 +56,24 @@ or through the firmware entry point, which just delegates here:
 cd packages/firmware/esp32 && python3 tools/make_payload.py
 ```
 
+### Why the encoding is blockwise
+
+The payload is base-25: punctuation only, no letters, because it rides inside
+`..` in a quoted attribute of a chat message and the game censors characters.
+The original encoder treated the whole deflated buffer as one big integer, so
+decoding cost grew quadratically. At 11.5 KB that measured **166 ms on a
+desktop**, and the console is far slower -- it was the largest single piece of
+the wait before the first pixel.
+
+The buffer is now split into 96-byte blocks, each encoded independently to a
+fixed 170 characters, with the length in a four-byte prefix. Reading is a fixed
+stride, the work is linear, and the same buffer decodes in **1.4 ms**. It costs
++3.4% in size, about one extra chat line.
+
+Both builds use this one codec: the ESP32 chat payload and the NRO/Linux
+entries through `packages/transport/build-payload.js`. There used to be a
+second copy under `packages/transport/`, already drifted; it is gone.
+
 ### Why the pieces are concatenated
 
 Chat evaluation has no module loader, so the payload has to be one flat
@@ -64,7 +83,9 @@ modules and puts them before `core.js`, which means `ui.mjs` can call
 scope. **The lib modules must therefore stay free of runtime imports.**
 
 At Load Game time the FS payload is bundled by esbuild instead, so there the
-same files are imported normally.
+same files are imported normally. `third_party/CivSwitchFS/src/core/ui.mjs` is
+a re-export shim now: it used to be a copy, and the copy had drifted far enough
+that the two stages drew different panels.
 
 ## Local changes to the vendored core.js
 
@@ -77,6 +98,18 @@ Two, both about what the user sees:
 `make_chat_payload.py` applies change 2 and verifies the entry point is still
 where it expects. If a future upstream `core.js` moves things, that script
 fails loudly rather than producing a payload that does nothing.
+
+## Two rules the UI has to follow on this console
+
+**Font weights 400 and 700 only.** The console ships two faces of one family:
+`nintendo_udsg-r_std` (regular) and `nintendo_udsg-db_std` (bold). Asking for
+500 or 600 makes WebKit reach for a face that is not there, and the entire line
+then renders as empty boxes.
+
+**No flexbox, no grid, no `min()`/`vw`/`vh`.** This WebKit predates them being
+dependable. The surface is absolutely positioned with pixel sizes, and centred
+by arithmetic from `innerWidth`/`innerHeight` (a fixed 1920x1080 viewport).
+A layout that used the modern properties collapsed into a corner box.
 
 ## The two stages
 
