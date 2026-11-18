@@ -42,7 +42,7 @@ const COLORS = {
 const MILESTONE_PERCENT = {
     "UDP transmitting, port 9027": 20,
     "Installer downloaded.": 60,
-    "Installing…": 76,
+    "Installing Autoloader save...": 76,
     "Install finished": 96,
     "Restart Civ7 then Load Game": 100,
     "AUTOLOADER: BUILD:": 4,
@@ -83,51 +83,71 @@ export function installAutoloaderUI() {
     if (nativePre) nativePre.style.display = "none";
 
     const root = el(document, "div", {
-        position: "fixed", inset: "0", zIndex: "2147483647",
-        display: "grid", placeItems: "center",
-        background: "radial-gradient(760px 360px at 50% -8%, " +
-            "rgba(225,29,72,.18), transparent 70%), " + COLORS.bg,
-        color: COLORS.txt, boxSizing: "border-box", padding: "16px",
+        position: "fixed", top: "0", left: "0", right: "0", bottom: "0",
+        zIndex: "2147483647",
+        background: COLORS.bg, color: COLORS.txt,
+        boxSizing: "border-box", overflow: "hidden",
         // The console ships a single font family (see Font.Nin_Ounce_NVN2 in
         // the system romfs); there is no Consolas or Liberation Mono.
         font: "15px/1.5 " + UI_FONT
     });
 
+    // Absolute positioning and explicit pixel sizes. This WebKit predates
+    // dependable flexbox gap / grid / min() / vw / vh, and the first attempt
+    // collapsed into a corner box because of exactly those. The viewport is a
+    // fixed 1920x1080.
+    const W = 1700, H = 980, HDR = 52, PROG = 96, GAP = 16;
+    // Centre by arithmetic from the known viewport: no flex, no grid.
+    const viewW = Number(globalThis.innerWidth) || 1920;
+    const viewH = Number(globalThis.innerHeight) || 1080;
     const wrap = el(document, "div", {
-        width: "min(94vw, 1100px)", height: "88vh",
-        display: "grid", gridTemplateRows: "1fr auto", gap: "16px",
+        position: "absolute",
+        left: Math.max(0, Math.round((viewW - W) / 2)) + "px",
+        top: Math.max(0, Math.round((viewH - H) / 2)) + "px",
+        width: W + "px", height: H + "px",
         boxSizing: "border-box"
     });
 
     const card = el(document, "section", {
+        position: "absolute", top: "0", left: "0",
+        width: W + "px", height: (H - PROG - GAP) + "px",
         background: COLORS.card, border: "1px solid " + COLORS.line,
-        borderRadius: "16px", boxSizing: "border-box",
-        display: "flex", flexDirection: "column",
-        minHeight: "0", overflow: "hidden"
+        borderRadius: "16px", boxSizing: "border-box", overflow: "hidden"
     });
+    const bar = el(document, "div", {
+        position: "absolute", top: "0", left: "0", width: "100%",
+        height: HDR + "px", padding: "13px 20px",
+        boxSizing: "border-box", borderBottom: "1px solid " + COLORS.line,
+        background: "rgba(0,0,0,.32)", color: COLORS.txt,
+        font: "600 14px/1.2 " + UI_FONT, letterSpacing: ".2px"
+    }, "Civ-Autoloader v1.0");
     const term = el(document, "div", {
-        flex: "1", minHeight: "0", overflowY: "auto",
-        padding: "18px 20px", background: "rgba(0,0,0,.72)",
-        font: "14px/1.68 " + UI_FONT
+        position: "absolute", top: HDR + "px", left: "0",
+        width: "100%", height: (H - PROG - GAP - HDR) + "px",
+        overflowY: "auto", padding: "18px 20px", boxSizing: "border-box",
+        background: "rgba(0,0,0,.72)", font: "14px/1.68 " + UI_FONT
     });
 
     const prog = el(document, "section", {
-        background: COLORS.card, border: "1px solid " + COLORS.line,
-        borderRadius: "16px", padding: "18px 22px", boxSizing: "border-box",
-        display: "grid", gap: "12px"
+        position: "absolute", left: "0", bottom: "0", width: W + "px",
+        height: PROG + "px", background: COLORS.card,
+        border: "1px solid " + COLORS.line, borderRadius: "16px",
+        padding: "18px 22px", boxSizing: "border-box"
     });
     const top = el(document, "div", {
-        display: "flex", justifyContent: "space-between", alignItems: "center",
-        fontSize: "15px"
+        position: "relative", height: "26px", fontSize: "15px"
     });
-    const label = el(document, "strong", null, "Autoloader");
+    const label = el(document, "strong", {
+        position: "absolute", top: "0", left: "0"
+    }, "Autoloader");
     const pct = el(document, "span", {
+        position: "absolute", top: "0", right: "0",
         font: "13px/1 " + UI_FONT, color: COLORS.muted
     }, "0%");
     top.append(label, pct);
     const track = el(document, "div", {
-        height: "14px", borderRadius: "99px", background: "#27272a",
-        overflow: "hidden"
+        marginTop: "10px", height: "14px", borderRadius: "7px",
+        background: "#27272a", overflow: "hidden"
     });
     const fill = el(document, "div", {
         height: "100%", width: "0%", borderRadius: "99px",
@@ -163,13 +183,18 @@ export function installAutoloaderUI() {
     };
 
     state.line = function (level, text) {
+        // inline-block + margin instead of flex+gap: this WebKit honours the
+        // former everywhere and the latter unevenly.
         const row = el(document, "div", {
-            display: "flex", gap: "12px", wordBreak: "break-all"
+            marginBottom: "3px", wordBreak: "break-all"
         });
         row.append(el(document, "span", {
-            color: COLORS.dim, userSelect: "none", flexShrink: "0"
+            display: "inline-block", width: "76px",
+            color: COLORS.dim, userSelect: "none"
         }, new Date().toTimeString().slice(0, 8)));
         row.append(el(document, "span", {
+            display: "inline-block", verticalAlign: "top",
+            maxWidth: "1580px",
             color: COLORS[level] || COLORS.info,
             fontWeight: level === "stage" || level === "ok" || level === "err"
                 ? "500" : "400"
@@ -200,7 +225,9 @@ export function installAutoloaderUI() {
             state.progress(parsed.percent, parsed.label);
             return true;
         }
-        if (parsed.level === "debug") return false;
+        // Consume debug lines: returning false would hand them to the native
+        // logger, which renders the raw control character as a box.
+        if (parsed.level === "debug") return true;
 
         state.line(parsed.level, parsed.text);
         const milestone = MILESTONE_PERCENT[parsed.text];
