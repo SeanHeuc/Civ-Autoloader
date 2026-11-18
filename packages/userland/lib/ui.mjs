@@ -215,7 +215,7 @@ export function installAutoloaderUI() {
     };
 
     function trim() {
-        while (state.term.childElementCount > 40)
+        while (state.term.childElementCount > 200)
             state.term.removeChild(state.term.firstElementChild);
     }
 
@@ -245,6 +245,7 @@ export function installAutoloaderUI() {
         row.append(el(document, "span", {
             display: "block", marginLeft: "86px",
             color: COLORS[level] || COLORS.info,
+            opacity: level === "debug" ? "0.75" : "1",
             fontWeight: level === "stage" || level === "ok" || level === "err"
                 ? BOLD : REGULAR
         }, text));
@@ -291,10 +292,6 @@ export function installAutoloaderUI() {
             state.progress(parsed.percent, parsed.label);
             return true;
         }
-        // Consume debug lines: returning false would hand them to the native
-        // logger, which renders the raw control character as a box.
-        if (parsed.level === "debug") return true;
-
         state.line(parsed.level, parsed.text);
         // "stage" is by definition a step the user is waiting for, so it is
         // also the right thing to show in the header.

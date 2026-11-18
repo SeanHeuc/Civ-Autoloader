@@ -855,7 +855,11 @@ static bool ldn_pass(void) {
 }
 
 void app_main(void) {
+    // Bring-up: everything at debug or above, on the USB serial console. This
+    // is the log that survives a wedged console, so it carries the full story.
+    esp_log_level_set("*", ESP_LOG_DEBUG);
     ESP_LOGI(TAG, "BUILD: %s", BUILD_UTC);
+    ESP_LOGI(TAG, "log level: debug (build bring-up)");
 
     gpio_config_t boot = {
         .pin_bit_mask = 1ull << BOOT_GPIO,
