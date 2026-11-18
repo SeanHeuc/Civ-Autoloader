@@ -138,7 +138,10 @@
                     const cal = send(tz, 101, posix);
                     const offset = Number(read32(cal.p + BigInt(cal.data + 0x1C))) | 0;
                     if (cal.result || !offset) return;
-                    globalThis.__AUTOLOADER_TZ_OFFSET = -offset / 60;
+                    // The calendar reply carries the offset in seconds. Keep
+                    // the sign the SDK reports and let the UI convert; storing
+                    // a pre-negated minutes value only moved the guesswork.
+                    globalThis.__AUTOLOADER_TZ_OFFSET = offset / 60;
                 } catch (e) {}
             }
             // Mirror the loader console to the ESP32 serial log. The board

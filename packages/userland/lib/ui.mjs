@@ -83,6 +83,38 @@ const MILESTONE_PERCENT = {
     "AUTOLOADER: kaiHEN installation complete. You can close Civ7 now.": 100
 };
 
+// The console's clock is UTC; the user's is not. udp_loader.js asks the game's
+// time service for the offset, which has to happen there because it needs a ROP
+// call. The sign convention of that reply is not documented, so it is resolved
+// here once: a plausible zone is a whole number of quarter hours within +/-14 h.
+// Anything else is ignored and the clock stays UTC, labelled as such, rather
+// than showing a time that is confidently wrong.
+let clockOffsetMinutes = null;
+
+function resolveClockOffset() {
+    if (clockOffsetMinutes !== null) return clockOffsetMinutes;
+    clockOffsetMinutes = 0;
+    const raw = Number(globalThis.__AUTOLOADER_TZ_OFFSET);
+    if (Number.isFinite(raw) && raw !== 0) {
+        const minutes = raw;                       // seconds/minutes already
+        const quarters = minutes / 15;
+        if (Math.abs(minutes) <= 14 * 60 &&
+            Math.abs(quarters - Math.round(quarters)) < 0.01)
+            clockOffsetMinutes = Math.round(minutes);
+    }
+    return clockOffsetMinutes;
+}
+
+function localClock() {
+    const offset = resolveClockOffset();
+    const now = new Date(Date.now() + offset * 60000);
+    const pad = value => (value < 10 ? "0" : "") + value;
+    return pad(now.getUTCHours()) + ":" +
+           pad(now.getUTCMinutes()) + ":" +
+           pad(now.getUTCSeconds()) +
+           (offset === 0 ? "Z" : "");
+}
+
 function el(document, tag, style, text) {
     const node = document.createElement(tag);
     if (style) Object.assign(node.style, style);
@@ -215,7 +247,7 @@ export function installAutoloaderUI() {
     };
 
     function trim() {
-        while (state.term.childElementCount > 200)
+        while (state.term.childElementCount > 60)
             state.term.removeChild(state.term.firstElementChild);
     }
 
@@ -241,11 +273,10 @@ export function installAutoloaderUI() {
         row.append(el(document, "span", {
             position: "absolute", top: "0", left: "0", width: "86px",
             color: COLORS.dim, userSelect: "none"
-        }, new Date().toTimeString().slice(0, 8)));
+        }, localClock()));
         row.append(el(document, "span", {
             display: "block", marginLeft: "86px",
             color: COLORS[level] || COLORS.info,
-            opacity: level === "debug" ? "0.75" : "1",
             fontWeight: level === "stage" || level === "ok" || level === "err"
                 ? BOLD : REGULAR
         }, text));
@@ -292,6 +323,10 @@ export function installAutoloaderUI() {
             state.progress(parsed.percent, parsed.label);
             return true;
         }
+        // Consumed, not passed back: an unhandled line goes to the native
+        // renderer, which draws the control character as a box.
+        if (parsed.level === "debug") return true;
+
         state.line(parsed.level, parsed.text);
         // "stage" is by definition a step the user is waiting for, so it is
         // also the right thing to show in the header.
