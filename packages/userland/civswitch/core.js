@@ -8,8 +8,21 @@
     Sound.volumeSetMaster(0);
 
     document.body.innerHTML='';
-    
+
+    // Mount our surface before the first log call. lazyLog() below wipes the
+    // body and builds a <pre> of its own on its first invocation, so anything
+    // mounted later would be covered by it -- which is exactly why the screen
+    // stayed black with the level tags visible.
+    const _autoloader_ui =
+        typeof installAutoloaderUI === "function" ? installAutoloaderUI() : null;
+
     window.log = function lazyLog(msg) {
+        // With our surface mounted there is nothing to build here: returning
+        // early keeps lazyLog from creating its <pre> on top of the UI.
+        if (_autoloader_ui) {
+            _autoloader_ui.handle(msg);
+            return Promise.resolve();
+        }
         var MAX  = 37;
         var COLS = 146;
         var FS   = window.innerHeight / MAX * 0.95;
@@ -1189,7 +1202,10 @@
 
         let _log_socket_fd = null;
         const _loader_old_log = window.log;
+
         window.log = async function (message) {
+            // The ESP32 mirrors everything over its own socket, so the serial
+            // log keeps the full line including the level tag.
             if (_log_socket_fd !== null) {
                 try {
                     const line = String(message) + "\n";
@@ -1197,6 +1213,11 @@
                     send(_log_socket_fd, line_buf, text_encode(line).length, 0);
                 } catch (e) {}
             }
+
+            // The screen shows the tagged lines through our surface; untagged
+            // ones are developer detail and never reach it.
+            if (_autoloader_ui && _autoloader_ui.handle(message)) return;
+
             return _loader_old_log(message);
         };
 

@@ -47,11 +47,11 @@
         //   ok     shown, green     err    shown, red
         //   debug  only in debug mode
         // The UI renders the text verbatim, so these strings are the screen.
-        const LOG_D = "debug:";
-        const LOG_I = "info:";
-        const LOG_S = "stage:";
-        const LOG_O = "ok:";
-        const LOG_E = "err:";
+        const LOG_D = ":";
+        const LOG_I = ":";
+        const LOG_S = ":";
+        const LOG_O = ":";
+        const LOG_E = ":";
 
         async function core_udp_loader() {
             const UD = 9027;
