@@ -386,10 +386,15 @@ export function installAutoloaderUI() {
     let pendingLabel = null;
 
     state.setPhase = function (text) {
+        // A finished run has a phase ("finished" / "failed"). A line that
+        // arrives afterwards -- the FS stage closes after the autoloader
+        // handoff returns -- must not overwrite the result.
+        if (state.finished) return;
         if (text) { pendingPhase = text; invalidate(); }
     };
 
     state.progress = function (percent, text) {
+        if (state.finished) return;
         if (typeof percent === "number" && Number.isFinite(percent)) {
             // One stage, one bar: never move backwards. The copy table can
             // report a lower figure for a later line (a retry, a re-check) and

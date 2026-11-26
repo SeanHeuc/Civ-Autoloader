@@ -181,7 +181,8 @@ const STAGE_TWO = [
     ["SD layout verified", "info", 94, null],
     ["RO donor captured", "info", 96, null],
     ["HEN: boot sequence complete", "ok", 98, "kaiHEN booted."],
-    ["AUTOLOADER: kaihen installation complete", "ok", 100, "Autoloader finished."],
+    ["AUTOLOADER: kaiHEN installation complete", "ok", 100,
+        "Autoloader finished. You can close Civ7 now."],
     ["Autoloader finished.", "ok", 100, "Autoloader finished."]
 ];
 
