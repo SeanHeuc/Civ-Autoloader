@@ -100,6 +100,19 @@ payload 执行期间都保持完好。
 //  ^匹配子串                  ^级别   ^进度  ^显示文字（null = 只更新进度）
 ```
 
+## 结束状态
+
+一次成功的运行以绿色的 **`Autoloader finished. You can close Civ7 now.`** 结束：
+进度 100%，右上角 `finished`，进度条变绿。
+
+两条规则保证这一点：
+
+- 文案表里"完成"那一行必须是 `ok` + 100，而且**拼写要和 payload 实际发出的完全
+  一致** —— `indexOf` 区分大小写，表里写 `kaihen` 匹配不到实际发出的 `kaiHEN`，
+  结果是 100% 和绿色都不触发。
+- `finish()` 之后到达的行不再改阶段和进度。FS 阶段在 autoloader 交接返回后还会
+  打自己的收尾行（`User storage access verified.` 是 88%），它不能把结论覆盖掉。
+
 ## 界面规则
 
 - 面板**完全接管**：挂载时删除 CivSwitchFS 自己的日志面板和原生 `<pre>`；

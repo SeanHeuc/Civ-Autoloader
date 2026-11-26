@@ -122,3 +122,28 @@ Two details matter:
 
 Rebuilding only `src/` (the payload) does not require reinstalling the save.
 Changing `persist/core.js` (the standalone) does.
+
+## Stage two's kaiHEN handoff
+
+The FS stage does not end the payload. `runPromotionStep` takes an
+`onElevated` callback, and `src/core.js` passes `runAutoloaderStage` from
+`src/core/autoloader.mjs`. Once fsp-srv has been promoted, that overlay runs
+inside the same elevated window:
+
+```text
+runPromotionStep
+  └─ onElevated: runAutoloaderStage
+       ├─ runFs(input)            FS facade: SD handle, PM, RO, promotion
+       ├─ kaihen.prepare()        SD layout, cached bootstrap/hen/game, RO donor
+       └─ kaihen.boot()           loader domain, bootstrap NRO, HEN worker
+```
+
+`autoloader-fs.mjs` owns the FS facade and exports it; `autoloader-kaihen.mjs`
+consumes only that facade, so the elevation path stays frozen. The handoff is
+the one place where upstream's `core.js` and this tree differ structurally — see
+`docs/divergence.md`.
+
+If the handoff fails, the FS handles stay open (they are the HEN process's
+handle source), so the game cannot be closed normally afterwards; the run says
+so and the console needs a restart. A successful boot ends with
+`kaiHEN booted.` and "You can close Civ7 now."
