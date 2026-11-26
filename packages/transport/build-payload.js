@@ -2,16 +2,24 @@
 /**
  * Build the chat payload every transport delivers.
  *
- *   log-levels.mjs + ui.mjs   (the shared surface and its line protocol)
- *   core.js                   (CivSwitch userland loader)
- *     + udp_loader.js         (UDP :9027 receiver)
+ *   log-levels.mjs + log.mjs + ui.mjs   (the shared surface and its protocol)
+ *   core.js                             (CivSwitch userland loader)
+ *     + udp_loader.js                   (UDP :9027 receiver)
  *     -> terser -> deflateRaw -> base25 -> chat-safe <img/onerror> lines
+ *
+ * This is the *only* chat-payload assembler. The ESP32 build used to have a
+ * second one in Python, and the two drifted: that one included log.mjs and
+ * installLog(), this one did not, so a payload built here mounted a panel
+ * whose addSink was undefined and which therefore never received a line.
+ * make_chat_payload.py is now a wrapper that calls this file and only turns
+ * its output into the C header the firmware embeds.
  *
  * The chat stage has no module loader, so the pieces are concatenated into one
  * flat script before minifying. The FS stage is bundled by esbuild instead.
  *
  * Usage:
- *   node build-payload.js [--core path] [--loader path] [--out lines.json] [--plain]
+ *   node build-payload.js [--core path] [--loader path] [--out lines.json]
+ *                         [--plain] [--no-ui]
  *
  * Prints the line count. Without --out, writes the JSON array to stdout.
  */
@@ -37,12 +45,21 @@ function flattenModule(file) {
         .replace(/export default/g, "const __default =");
 }
 
-function library() {
+/// The shared surface, in dependency order, for a scope with no module loader.
+///
+/// log-levels -> log -> ui, then installLog() to put the pipeline behind
+/// window.log. log.mjs is not optional: ui.mjs imports addSink from it, the
+/// flatten step drops the import, and a payload without it mounts a panel that
+/// silently never receives a record.
+function library({ui = true} = {}) {
     const lib = path.join(USERLAND, "lib");
-    return [
+    const parts = [
         flattenModule(path.join(lib, "log-levels.mjs")),
-        flattenModule(path.join(lib, "ui.mjs")),
-    ].join("\n");
+        flattenModule(path.join(lib, "log.mjs")),
+    ];
+    if (ui) parts.push(flattenModule(path.join(lib, "ui.mjs")));
+    parts.push("installLog();");
+    return parts.join("\n");
 }
 
 function parseArgs(argv) {
@@ -53,6 +70,10 @@ function parseArgs(argv) {
         if (values[arg]) {
             if (!argv[i + 1]) throw new Error(`Missing value for ${arg}`);
             opts[values[arg]] = argv[++i];
+        } else if (arg === "--no-ui") {
+            // Build without the surface at all, for isolating a hang: same
+            // code, nothing touches the DOM.
+            opts.ui = false;
         } else if (arg === "--plain") {
             // Leave remote_js_loader() in place: the loader opens TCP :9026.
             opts.plain = true;
@@ -65,7 +86,7 @@ function parseArgs(argv) {
     return opts;
 }
 
-async function build({ core, loader, plain, library: useLibrary = true } = {}) {
+async function build({ core, loader, plain, library: useLibrary = true, ui = true } = {}) {
     const corePath = core || DEFAULT_CORE;
     const source = fs.readFileSync(corePath, "utf8");
     let combined = source;
@@ -75,7 +96,7 @@ async function build({ core, loader, plain, library: useLibrary = true } = {}) {
             throw new Error(`Entry point ${JSON.stringify(ENTRY)} not found in ${corePath}`);
         combined = source.replace(ENTRY, fs.readFileSync(loaderPath, "utf8"));
     }
-    if (useLibrary) combined = library() + "\n" + combined;
+    if (useLibrary) combined = library({ui}) + "\n" + combined;
 
     // The codec is shared with the ESP32 build: same lines, same decoder.
     const codec = require(CODEC);
@@ -90,7 +111,8 @@ async function build({ core, loader, plain, library: useLibrary = true } = {}) {
 async function main(argv = process.argv.slice(2)) {
     const opts = parseArgs(argv);
     if (opts.help) {
-        console.log("Usage: node build-payload.js [--core path] [--loader path] [--out lines.json] [--plain]");
+        console.log("Usage: node build-payload.js [--core path] [--loader path] " +
+            "[--out lines.json] [--plain] [--no-ui]");
         return 0;
     }
     const { lines, stats } = await build(opts);

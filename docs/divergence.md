@@ -41,7 +41,7 @@ provided. Run it after every merge.
 | `FIELD_MINIMUM_CACHE_HELD` | `0x2810` | `0x2690` | At `0x2690` the alias copy is complete here: `readback=aliased`, snapshot captured, 13 candidates, address verified, user storage verified, kaiHEN booted. At `0x2810` every wave was rejected and the step never ran. |
 | `workerRoles` | 11 roles (no fillers) | 13 roles | With 11 the cache holds `0x690` — below even the `0x2600` floor — so every control wave is rejected with `reject=pre-release` and the campaign never reaches the positive waves. The two filler roles are worth exactly `0x2000`. |
 | worker priority | `base + index` | `base` | Staggering makes the trigger (role 12) the lowest priority of the set. One wave was observed where it never signalled its gates: the guards waited, `svcWaitSynchronization` timed out after five seconds, and the run ended "worker state unsafe" with cleanup skipped (hard reboot). Equal priorities round-robin, so no role can be starved. |
-| `VERBOSE_LOGGING` | `false` | `true` | The per-wave timing tables are what diagnoses a failed window. They are debug-level, so the panel never shows them; the development channel gets them. Set it back to `false` for a release payload. |
+| `VERBOSE_LOGGING` | `false` | build flag | The per-wave timing tables are what diagnoses a failed window. They are debug-level, so the panel never shows them; the development channel gets them. `tools/bundle.mjs` defines the default from `--verbose-payload`, which `--manual-payload` implies; a release build leaves it off. |
 
 ## UI and logging
 

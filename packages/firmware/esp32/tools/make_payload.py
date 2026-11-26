@@ -30,9 +30,8 @@ def main() -> int:
         print(f"E: {ASSEMBLER} is missing", file=sys.stderr)
         return 1
     command = [sys.executable, ASSEMBLER, "--out", OUT]
-    for flag in ("--no-ui", "--no-render", "--simple-render", "--minimal-ui"):
-        if flag in sys.argv[1:]:
-            command.append(flag)
+    if "--no-ui" in sys.argv[1:]:
+        command.append("--no-ui")
     rc = subprocess.run(command).returncode
     return rc
 

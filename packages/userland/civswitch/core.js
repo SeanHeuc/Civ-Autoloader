@@ -1,3 +1,19 @@
+// Vendored from https://github.com/SeanHeuc/CivSwitch at 5bba4b6, the commit
+// third_party/CivSwitch pointed at when the submodule was replaced by this file
+// (d7c2e28). Only the loader is taken: upstream's ESP32 HID pad, Pico SDK and
+// installer GUI are not part of this repository.
+//
+// Local changes since that commit, all on the logging path:
+//   * the opening lines are level-tagged and written before the exploit runs,
+//     so the panel is never empty while call_rop is busy;
+//   * installLog() puts the shared pipeline behind window.log, and the TCP
+//     loader registers a sink on it instead of wrapping window.log a second
+//     time.
+// The exploit itself is untouched.
+//
+// Provenance is this id. When the file changes, commit the result to the fork
+// and update the id; there is no patch list to keep in step.
+
 (async function() {
 
     if (window.__xs_loaded) {

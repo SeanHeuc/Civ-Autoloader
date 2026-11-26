@@ -212,6 +212,9 @@ payloads and troubleshooting.
 - Linux: shares the CivSwitchLDN protocol layer but has not been run. The
   stage protocol was extended for the 5-field header and `I:OK`/`I:ERR`, which
   the upstream client does not send.
-- NRO: builds against devkitPro `libnx`; the payload generation now uses the
-  same `build-payload.js` as the other entries. Not run on hardware.
-- kaiHEN only arms for Switch 2 games (program ID `0x04...`).
+- NRO: builds against devkitPro `libnx`; the payload generation uses the same
+  `build-payload.js` as the other entries. Tested on hardware.
+- kaiHEN arms for Switch 2 games (program ID `0x04...`) and, with the
+  switch1-titles HEN in `packages/sdcard`, for Switch 1 games too: the first
+  R-held launch of a Switch 1 game builds a shared donor package on the
+  console, later ones open hbmenu. See `packages/sdcard/README.md`.

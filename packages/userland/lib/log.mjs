@@ -44,13 +44,6 @@ const observers = [];
 const history = [];
 const HISTORY_MAX = 200;
 
-/// Exposed for the build flags that mount a partial surface.
-let enabled = true;
-
-export function setLoggingEnabled(on) {
-    enabled = !!on;
-}
-
 /// Adds a sink, replaying the recent history into it first. Returns a remover.
 ///
 /// `fromStart` replays everything still buffered; omit it to attach without a
@@ -120,8 +113,7 @@ function reportBroken(sink, error) {
 ///
 /// A zero-delay timer is a macrotask too: the browser runs its rendering steps
 /// between tasks, so paint still happens, but the cost is milliseconds rather
-/// than a whole frame. The path that must guarantee a paint (right before a
-/// blocking call) uses settleFrames() instead.
+/// than a whole frame.
 // How many lines pass before the thread is handed back to the browser.
 //
 // A timer per line is correct but slow: setTimeout(0) is clamped to about 4 ms,
@@ -133,7 +125,7 @@ function reportBroken(sink, error) {
 const YIELD_EVERY = 8;
 let sinceYield = 0;
 
-export function nextFrame() {
+function nextFrame() {
     if (++sinceYield < YIELD_EVERY) {
         // A microtask still lets promise continuations interleave; it just does
         // not wait for a timer.
@@ -145,28 +137,7 @@ export function nextFrame() {
     });
 }
 
-/// Forces the next log() to yield. Used before anything that blocks the thread.
-export function requestYield() {
-    sinceYield = YIELD_EVERY;
-}
-
-/// Several real frames. Used where the caller is about to block the thread and
-/// the screen must be correct first: rAF only schedules work for the next
-/// frame, and this console composites on its own schedule, so each frame is
-/// followed by a short macrotask budget that lets layout and composition land.
-export async function settleFrames(count) {
-    for (let i = 0; i < count; i++) {
-        await new Promise(function (resolve) {
-            const raf = globalThis.requestAnimationFrame;
-            if (raf) raf(function () { setTimeout(resolve, 32); });
-            else setTimeout(resolve, 32);
-        });
-    }
-}
-
 function emit(message) {
-    if (!enabled) return nextFrame();
-
     // Parse before normalizing: the level tag is part of the message, and a
     // sink that renders style needs it. Normalization then cleans the text so
     // a double-tagged line shows its content rather than a box glyph.
@@ -223,10 +194,4 @@ export function installLog() {
 
 export function isInstalled() {
     return installed;
-}
-
-/// The logger that was in place before installLog(), for the no-UI build.
-export function fallbackLog(message) {
-    if (nativeLog) return nativeLog(message);
-    return nextFrame();
 }

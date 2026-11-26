@@ -5,8 +5,9 @@
 
 Steps:
   1. main/keys.h        from prod.keys        (make_keys.py)
-  2. main/chat_payload.h from third_party/CivSwitch/core.js (make_payload.py)
-  3. blobs/*.bin        from installer-creator (make_install_blobs.py)
+  2. main/chat_payload.h from packages/userland (make_payload.py, which
+     delegates to packages/transport/build-payload.js)
+  3. blobs/*.bin        from persist/ (make_persist_blobs.py)
   4. idf.py build
   5. esptool write-flash (bootloader, partition table, app, template, apply JS)
 
@@ -54,12 +55,6 @@ def main() -> int:
     ap.add_argument("--no-build", action="store_true", help="skip idf.py build")
     ap.add_argument("--no-ui", action="store_true",
                     help="build the chat payload without the log surface")
-    ap.add_argument("--no-render", action="store_true",
-                    help="mount the surface but skip all DOM writes")
-    ap.add_argument("--simple-render", action="store_true",
-                    help="mount the surface and draw into one text node")
-    ap.add_argument("--minimal-ui", action="store_true",
-                    help="mount a single <pre> instead of the full panel")
     ap.add_argument("--debug", action="store_true",
                     help="debug build: stay in the lobby after an install so "
                          "the console's log lines keep arriving (BOOT leaves)")
@@ -96,12 +91,6 @@ def main() -> int:
         payload_args.append(args.core)
     if getattr(args, "no_ui", False):
         payload_args.append("--no-ui")
-    if getattr(args, "no_render", False):
-        payload_args.append("--no-render")
-    if getattr(args, "simple_render", False):
-        payload_args.append("--simple-render")
-    if getattr(args, "minimal_ui", False):
-        payload_args.append("--minimal-ui")
     run(payload_args)
     try:
         # Default install: the persistent autoloader save. The save runs CFS
