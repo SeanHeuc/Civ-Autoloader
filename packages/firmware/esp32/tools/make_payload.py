@@ -29,7 +29,11 @@ def main() -> int:
     if not os.path.exists(ASSEMBLER):
         print(f"E: {ASSEMBLER} is missing", file=sys.stderr)
         return 1
-    rc = subprocess.run([sys.executable, ASSEMBLER, "--out", OUT]).returncode
+    command = [sys.executable, ASSEMBLER, "--out", OUT]
+    for flag in ("--no-ui", "--no-render", "--simple-render", "--minimal-ui"):
+        if flag in sys.argv[1:]:
+            command.append(flag)
+    rc = subprocess.run(command).returncode
     return rc
 
 

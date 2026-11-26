@@ -9,97 +9,90 @@
 
     document.body.innerHTML='';
 
-    // Mount the surface first, before any exploit work. Two reasons:
+    // The opening lines, written before the exploit starts.
     //
-    //   * lazyLog() below wipes the body and builds a <pre> of its own, so a
-    //     later mount would be covered by it;
-    //   * the exploit takes seconds before it produces its first log line.
-    //     Mounting now means the user sees a titled panel with a status line
-    //     immediately instead of a black screen, which is most of the delay
-    //     people notice.
-    const _autoloader_ui =
-        typeof installAutoloaderUI === "function" ? installAutoloaderUI() : null;
-    if (_autoloader_ui) _autoloader_ui.setPhase("starting");
+    // They are what a watching person sees during the long silent stretch: the
+    // exploit takes seconds and produces nothing until "Got unstable rw
+    // primitive". Without a banner and a "running" line the console looks like
+    // it ignored the BOOT press. Upstream printed the credit only at the end
+    // (just before the TCP loader), which is the wrong end of the run.
+    //
+    // Fire-and-forget: these lines are logged, not awaited. Awaiting here would
+    // yield a frame inside the game's own startup sequence, and the exploit
+    // depends on that sequence having completed.
+    try {
+        log("\u000f:Civ-Autoloader v1.0 by sean");
+        log("\u0010:Running userland exploit...");
+        log("\u000f:CivSwitch by Gezine");
+    } catch (ignored) {}
 
-    // Say what is about to happen before the exploit blocks the thread. The
-    // next log line cannot appear until the ROP chain has run, which on this
-    // console is several seconds, and an empty panel for that long reads as a
-    // hang. These two lines are the userland stage announcing itself.
-    if (_autoloader_ui) {
-        _autoloader_ui.handle("\u000f:Civ-Autoloader v1.0 by sean");
-        _autoloader_ui.handle("\u0010:Preparing the exploit...");
-        _autoloader_ui.handle("\u001f:3:Preparing the exploit...");
+    // The panel cannot be mounted yet.
+    //
+    // call_rop() builds its ROP chain out of fake heap objects and depends on
+    // the heap looking the way the exploit expects. Creating DOM objects
+    // perturbs it. That is why the panel is not mounted up front.
+    //
+    // "ROP setup finished" is NOT late enough: call_rop() is still used after
+    // it -- malloc, free, socket, send, recv -- for the whole install. Mounting
+    // there left the payload dead before the first log line of the install
+    // reached the board, with an empty panel on screen.
+    //
+    // The safe point is the last thing that can touch the heap: the first log
+    // line written after the ROP work is over. The loader signals that with
+    // MOUNT_POINT, which is sent as the very first message of the UDP channel.
+    var _panelMounted = false;
+    var _panelError = "";
+
+    function mountPanel(reason) {
+        if (_panelMounted || _panelError) return;
+        if (typeof mountAutoloaderUI !== "function") {
+            _panelError = "not built in";
+            return;
+        }
+        try {
+            var panel = mountAutoloaderUI();
+            _panelMounted = !!panel;
+            if (!panel) _panelError = "returned null";
+        } catch (e) {
+            // The panel is not load-bearing: the install must finish whether or
+            // not anything is drawn. Say so on the log channel, which reaches
+            // the board over the serial relay -- a silent catch here is how a
+            // broken panel looked like a hung install for three runs.
+            _panelMounted = false;
+            _panelError = "FAILED: " + ((e && e.message) || String(e));
+        }
+        // Debug level: this is a diagnostic for the serial log, not a line of
+        // the transcript. The panel drops debug lines.
+        try {
+            globalThis.log("\u000e:PANEL " + (reason || "") + " " +
+                (_panelMounted ? "mounted" : _panelError));
+        } catch (ignored) {}
     }
 
-    window.log = function lazyLog(msg) {
-        // With our surface mounted there is nothing to build here: returning
-        // early keeps lazyLog from creating its <pre> on top of the UI.
-        if (_autoloader_ui) {
-            _autoloader_ui.handle(msg);
-            return Promise.resolve();
-        }
-        var MAX  = 37;
-        var COLS = 146;
-        var FS   = window.innerHeight / MAX * 0.95;
-    
-        var pre = document.createElement('pre');
-        Object.assign(pre.style, {
-            position:  'fixed',
-            top:       '0',
-            left:      '0',
-            right:     '0',
-            bottom:    '0',
-            margin:    '0',
-            padding:   '8px',
-            overflow:  'hidden',
-            fontFamily:'monospace',
-            fontSize:  FS + 'px',
-            lineHeight:'1.0',
-            background:'#000',
-            color:     '#fff',
-            whiteSpace:'pre',
+    // One pipeline, defined in lib/log.mjs. The loader does not install a
+    // logger of its own any more: it watches the messages as they pass and
+    // mounts the panel at the right moment. Everything else -- the serial
+    // relay, the panel, the native fallback -- is a sink on that pipeline.
+    if (typeof addLogObserver === "function") {
+        addLogObserver(function (message) {
+            if (typeof message !== "string") return;
+            if (message.indexOf("MOUNT NOW") !== -1) mountPanel("MOUNT NOW");
         });
-        document.body.appendChild(pre);
-    
-        var lines = [];
-    
-        function splitToRows(text) {
-            if (!text) return ['\u00A0'];
-            var rows = [], t = text;
-            while (t.length > COLS) { rows.push(t.slice(0, COLS)); t = t.slice(COLS); }
-            rows.push(t);
-            return rows;
-        }
-    
-        var tail = Promise.resolve();
-    
-        window.log = function log(msg) {
-            tail = tail.then(function() {
-                String(msg).split('\n').forEach(function(part) {
-                    splitToRows(part).forEach(function(row) { lines.push(row); });
-                });
-                while (lines.length > MAX) lines.shift();
-                pre.textContent = lines.join('\n');
-                return new Promise(resolve => requestAnimationFrame(resolve));
-            });
-            return tail;
+    } else {
+        // No pipeline (a --no-ui build): keep upstream's lazy logger, which
+        // builds its own <pre> on the first line.
+        var _upstreamLog = window.log;
+        window.log = function (message) {
+            if (typeof message === "string" && message.indexOf("MOUNT NOW") !== -1)
+                mountPanel("MOUNT NOW");
+            return _upstreamLog.apply(this, arguments);
         };
-    
-        return window.log(msg);
-    };
+    }
 
-    // The exploit runs for seconds before its first log line. Let the browser
-    // paint the panel we just mounted first: requestAnimationFrame for the
-    // frame, then a macrotask so the paint is really on screen before we take
-    // the thread. Without this the DOM exists but the user still sees black.
-    await new Promise(function (resolve) {
-        var resumed = false;
-        function go() { if (!resumed) { resumed = true; resolve(); } }
-        setTimeout(go, 100);                       // never hang on a missing rAF
-        var frame = window.requestAnimationFrame || function (fn) { setTimeout(fn, 16); };
-        frame(function () { setTimeout(go, 0); });
-    });
-    if (_autoloader_ui) _autoloader_ui.setPhase("exploiting the game");
+    // The exploit begins immediately. There used to be a wait here, to let the
+    // browser paint a panel mounted above; the panel is now mounted later (see
+    // mountPanel), so this pause only delayed the exploit and yielded the
+    // thread at a point where the game's own startup is still in flight.
 
     function sleep(ms) {
         return new Promise(resolve => setTimeout(resolve, ms));
@@ -1229,25 +1222,21 @@
         const line_buf = malloc(2048);
 
         let _log_socket_fd = null;
-        const _loader_old_log = window.log;
-
-        window.log = async function (message) {
-            // The ESP32 mirrors everything over its own socket, so the serial
-            // log keeps the full line including the level tag.
-            if (_log_socket_fd !== null) {
+        // A second serial path for this stage. Registered as a sink on the
+        // shared pipeline rather than redefining window.log: a second wrapper
+        // here would replace the pipeline installed at startup, and anything
+        // that relied on it -- the panel, the recovery buffer -- would stop
+        // receiving.
+        if (typeof addSink === "function") {
+            addSink("loader-socket", function (record) {
+                if (_log_socket_fd === null) return;
                 try {
-                    const line = String(message) + "\n";
+                    const line = "\u000f:" + (record && record.text) + "\n";
                     write_string(line_buf, line);
                     send(_log_socket_fd, line_buf, text_encode(line).length, 0);
                 } catch (e) {}
-            }
-
-            // The screen shows the tagged lines through our surface; untagged
-            // ones are developer detail and never reach it.
-            if (_autoloader_ui && _autoloader_ui.handle(message)) return;
-
-            return _loader_old_log(message);
-        };
+            });
+        }
 
         function create_socket() {
             for (let i = 0; i < 16; i++) write8(sockaddr_in + BigInt(i), 0);
@@ -1427,7 +1416,6 @@
                 await log(":listener dead - rebuilding on port " + PORT);
             }
         }
-        await log(":CivSwitch by Gezine");
         remote_js_loader();        
         
     } catch (e) {                

@@ -92,3 +92,33 @@ persist (save installer) -> CFS -> prepare kaiHEN -> boot kaiHEN
 
 The persistent save contains the CFS stage, so the ESP32 does not stream a
 separate CFS blob.
+
+## Stage two's payload channel
+
+`Load Game` runs the persist standalone. In the release build the CFS payload is
+embedded in the save and runs immediately. In the development build
+(`node tools/persist-build.mjs --manual-payload`) it is not embedded: the
+standalone mounts the panel and listens on TCP `:9026`, and the workstation
+sends `dist/persist/tcp-payload.js`.
+
+```text
+console                                     workstation
+  panel: "Waiting for the payload..."
+  accept :9026            <───────────────  tcp-payload.py connects
+  recv 4-byte LE length + N bytes
+  eval(payload)
+  log sink ─────────────── log lines ──────>  follow(), --out file
+```
+
+Two details matter:
+
+- The payload is **length-prefixed**. Upstream's loader treats the peer's FIN as
+  end-of-message, which requires a half-close to leave the other direction
+  writable; a length prefix removes that dependency.
+- The log sink is registered on the shared pipeline and pointed at the client
+  socket **before** the payload is evaluated, so a crash still leaves every line
+  it managed to send. The sink is mandatory: if the build forgets to publish
+  `addSink`, the payload throws instead of installing with no log.
+
+Rebuilding only `src/` (the payload) does not require reinstalling the save.
+Changing `persist/core.js` (the standalone) does.

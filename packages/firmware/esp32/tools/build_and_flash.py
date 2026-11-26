@@ -52,6 +52,17 @@ def main() -> int:
     ap.add_argument("--flash", action="store_true", help="flash after building")
     ap.add_argument("--erase", action="store_true", help="erase the whole flash first")
     ap.add_argument("--no-build", action="store_true", help="skip idf.py build")
+    ap.add_argument("--no-ui", action="store_true",
+                    help="build the chat payload without the log surface")
+    ap.add_argument("--no-render", action="store_true",
+                    help="mount the surface but skip all DOM writes")
+    ap.add_argument("--simple-render", action="store_true",
+                    help="mount the surface and draw into one text node")
+    ap.add_argument("--minimal-ui", action="store_true",
+                    help="mount a single <pre> instead of the full panel")
+    ap.add_argument("--debug", action="store_true",
+                    help="debug build: stay in the lobby after an install so "
+                         "the console's log lines keep arriving (BOOT leaves)")
     args = ap.parse_args()
 
     py = sys.executable
@@ -78,7 +89,20 @@ def main() -> int:
         print("E: no prod.keys found (pass --keys)", file=sys.stderr)
         return 1
 
-    run([py, os.path.join(HERE, "make_payload.py"), args.core])
+    # --no-ui builds the payload the pre-UI way, for isolating a hang: same FS
+    # code, but nothing touches the DOM. Passed through to the assembler.
+    payload_args = [py, os.path.join(HERE, "make_payload.py")]
+    if args.core:
+        payload_args.append(args.core)
+    if getattr(args, "no_ui", False):
+        payload_args.append("--no-ui")
+    if getattr(args, "no_render", False):
+        payload_args.append("--no-render")
+    if getattr(args, "simple_render", False):
+        payload_args.append("--simple-render")
+    if getattr(args, "minimal_ui", False):
+        payload_args.append("--minimal-ui")
+    run(payload_args)
     try:
         # Default install: the persistent autoloader save. The save runs CFS
         # on the next Load Game; the same-session CFS stage is not used.
@@ -91,7 +115,15 @@ def main() -> int:
             open(overlay_src, "w", encoding="utf-8").write(overlay_original)
 
     if not args.no_build:
-        run(["idf.py", "build"], cwd=ROOT)
+        # --debug turns the lobby hold on at compile time: the board then stays
+        # in the lobby after an install instead of dropping the LDN link, so
+        # the console's log lines keep arriving. A normal build compiles it out.
+        build = ["idf.py"]
+        if getattr(args, "debug", False):
+            build += ["-DCIV7_HOLD_LOBBY=ON"]
+            print("debug build: HOLD_LOBBY on (BOOT leaves the lobby)")
+        build.append("build")
+        run(build, cwd=ROOT)
 
     if not args.flash:
         print("build only; pass --flash --port PORT to flash")

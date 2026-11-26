@@ -1,13 +1,9 @@
-// The log-level protocol shared by every Civ-Autoloader stage.
+// The log-level protocol, and the copy the panel shows.
 //
-// Two consumers:
-//   * the Civ-Autoloader UI (packages/userland/lib/ui.mjs), which colours and
-//     filters on the level;
-//   * the untouched upstream panels, which must keep working unchanged.
-//
-// That second constraint decides the format. The level is encoded as a single
-// C0 control character, never as visible text, so a plain <pre> or the
-// upstream logger renders nothing where the tag is:
+// Every producer in this repository writes one line through the same two
+// helpers, so the encoding lives in exactly one place. The level is a single C0
+// control character, never visible text, because the upstream panels must keep
+// rendering these lines unchanged:
 //
 //   \u000e  debug     \u000f  info      \u0010  stage
 //   \u0011  ok        \u0012  err       \u001f  progress
@@ -15,8 +11,12 @@
 // Each line is "<control>:<text>"; the progress line is
 // "<control>:<percent>:<label>".
 //
-// Editing a payload by hand? Every producer uses the helpers below, so the
-// encoding lives in exactly one place.
+// Two things happen here rather than in the panel:
+//
+//   * normalization, so a line that was double-tagged (a helper adding a
+//     marker to text that already carried one) shows its text and not a box;
+//   * the copy table, so the words on screen are decided in one place instead
+//     of being whatever each internal message happened to say.
 
 export const LEVEL_CHARS = {
     debug: "\u000e",
@@ -44,7 +44,21 @@ export function progressLine(percent, label) {
     return PROGRESS_CHAR + ":" + clamped + ":" + (label || "");
 }
 
-/// Splits a tagged message. Returns null for anything untagged, which the UI
+// --- normalization ---------------------------------------------------------
+
+const TAG = /^[\u000e-\u0012\u001f]:/;
+
+/// Strips every leading level tag. A producer that used a helper and then
+/// prefixed the result again used to leave "\u000f:\u000f:writeNew begin",
+/// which the panel rendered with a box glyph in front.
+export function normalizeLine(message) {
+    if (typeof message !== "string") return "";
+    let text = message.replace(/[\r\n]+/g, " ").trim();
+    while (TAG.test(text)) text = text.slice(2);
+    return text;
+}
+
+/// Splits a tagged message. Returns null for anything untagged, which the panel
 /// treats as developer detail and drops.
 export function parseLogLine(message) {
     if (typeof message !== "string" || message.length < 2) return null;
@@ -68,4 +82,152 @@ export function stripLogTags(message) {
     if (!parsed) return message;
     return parsed.kind === "line" ? parsed.text
         : (parsed.label || String(parsed.percent) + "%");
+}
+
+// --- copy ------------------------------------------------------------------
+//
+// The words on screen. Keys are matched as substrings of the normalized line,
+// longest first, so the table reads like documentation and the more specific
+// entry wins. `kind` decides the colour; `percent` moves the bar; `null`
+// percent leaves it where it is.
+//
+// Each stage runs its own 0-100 bar. The two stages are separate processes --
+// Civ7 restarts between them and the panel is built again -- so a bar that ran
+// 0-100 across both would show 26% at the end of a perfectly good install.
+
+const STAGE_ONE = [
+    // Installing the autoloader save.
+    //
+    // The opening lines are the payload's own banner, in the order it writes
+    // them. "Running userland exploit..." is the long silent stretch at the
+    // start -- it is what tells a watching person the console has not ignored
+    // them.
+    ["Civ-Autoloader v1.0 by sean", "info", 2, "Civ-Autoloader v1.0 by sean"],
+    ["Running userland exploit", "stage", 4, "Running userland exploit..."],
+    ["CivSwitch by Gezine", "info", 6, "CivSwitch by Gezine"],
+    ["UDP transmitting, port 9027", "info", 8, "Sending the payload..."],
+    ["UDP header", "info", 10, null],
+    ["UDP no return path", "info", 10, null],
+    ["UDP repairing", "info", 10, null],
+    ["Downloading Autoloader Installer...", "stage", 14,
+        "Downloading Autoloader Installer..."],
+    ["PERSIST: core ready", "info", 18, null],
+    ["PERSIST: missing", "err", null, null],
+    ["persistence installer ready", "info", 22, "Installer ready."],
+    ["file size", "info", 24, null],
+    // Amber, not green: the download is a step in progress, and the install has
+    // not written anything yet. Green is reserved for the two closing lines.
+    ["Installer downloaded.", "stage", 26, "Installer downloaded."],
+    ["Installing Autoloader save...", "stage", 30,
+        "Installing Autoloader save..."],
+    ["Waiting for the save file system...", "info", 32, null],
+    ["Preparing save...", "stage", 33, "Preparing save..."],
+    ["Installing...", "stage", 34, null],
+    ["STEP openFS", "info", 34, null],
+    ["STEP source ready", "info", 46, "Reading the save template..."],
+    ["STEP replace done", "info", 58, "Building the save image..."],
+    ["STEP parents", "info", 60, null],
+    ["STEP old removed", "info", 62, "Writing the save image..."],
+    ["writeNew begin", "info", 64, null],
+    ["writeNew done", "info", 88, null],
+    ["STEP write done", "info", 90, "Committing the save..."],
+    ["STEP commit done", "ok", 96, "Save written."],
+    // The closing pair, coloured the way they read: "Install finished" is the
+    // end of the work (amber, the last step), "Restart Civ7 then Load Game" is
+    // the outcome (green) and finishes the bar.
+    ["Install finished", "stage", 98, "Install finished"],
+    ["Restart Civ7 then Load Game", "ok", 100, "Restart Civ7 then Load Game"]
+];
+
+const STAGE_TWO = [
+    // Load Game -> FS payload -> kaiHEN. Same bar, restarted: Civ7 is a new
+    // process here and this panel is built again from nothing.
+    //
+    // Everything else the FS payload emits -- the per-wave timing tables
+    // ("Wave 03 [...] REJECTED", "264B spans(us=...)"), the cleanup detail,
+    // the attempt bookkeeping -- is developer data. It stays on the serial and
+    // TCP logs; a person watching an install does not read timing tables. Those
+    // lines carry no level marker at all, and an unmarked line is never shown.
+    ["--- Load Game", "stage", 2, "Autoloading..."],
+    ["AUTOLOADER: BUILD:", "info", 4, null],
+    // The console is listening for the workstation to send the payload. This is
+    // the one stage-two line a person has to act on, so it is a stage line and
+    // not a detail: the bar starts moving and the header names what is being
+    // waited for.
+    ["Awaiting payload at", "stage", 5, "Waiting for the payload..."],
+    ["Executing payload", "stage", 8, "Running the file-system payload..."],
+    ["Preparing file-system access", "stage", 10,
+        "Preparing file-system access..."],
+    ["File-system access and save data are ready", "info", 18,
+        "File-system access ready."],
+    ["Preparing workers", "stage", 20, "Preparing workers..."],
+    ["Workers are ready", "info", 24, "Workers ready."],
+    ["Checking the canary window", "stage", 30, "Finding the race window..."],
+    ["Race window missed; retrying", "info", 30, null],
+    ["CANARY FLIPPED", "info", 32, "Race window found."],
+    ["Preparing candidate storage", "stage", 34, "Preparing candidate storage..."],
+    ["CANDIDATE STORAGE IS READY", "info", 38, "Candidate storage ready."],
+    ["Installing the memory alias", "stage", 42, "Mapping memory..."],
+    ["MEMORY ALIAS INSTALLED", "info", 52, "Memory mapped."],
+    ["Preparing memory search", "stage", 58, "Searching memory..."],
+    ["Memory search is ready", "info", 62, null],
+    ["Verifying the memory address", "stage", 68, "Verifying the address..."],
+    ["MEMORY ADDRESS VERIFIED", "info", 74, "Memory address verified."],
+    ["Checking access to user storage", "stage", 82, "Checking user storage..."],
+    ["USER STORAGE ACCESS VERIFIED", "info", 88, "User storage access verified."],
+    ["You just Civ Sevened your machine, congrats", "ok", 92,
+        "File-system payload complete."],
+    ["AUTOLOADER: handoff completed", "info", 93, null],
+    ["SD layout verified", "info", 94, null],
+    ["RO donor captured", "info", 96, null],
+    ["HEN: boot sequence complete", "ok", 98, "kaiHEN booted."],
+    ["AUTOLOADER: kaihen installation complete", "ok", 100, "Autoloader finished."],
+    ["Autoloader finished.", "ok", 100, "Autoloader finished."]
+];
+
+// Failures end the run and turn the bar red, whichever stage they belong to.
+const FAILURES = [
+    ["AUTOLOADER: ERROR:", "Autoloader failed: "],
+    ["AUTOLOADER: kaiHEN prepare failed", "kaiHEN preparation failed: "],
+    ["AUTOLOADER: HEN: auto failed", "kaiHEN did not start: "],
+    ["PROMOTION: failed", "Promotion failed: "],
+    ["Attempt failed", "Promotion attempt failed: "],
+    ["Cleanup failed", "Cleanup failed; another attempt is unsafe"],
+    ["stopped responding", "The file-system service stopped responding"],
+    ["is unavailable", "A required service is unavailable: "],
+    ["Payload failed", "The installer failed: "],
+    ["Persist install failed", "The save install failed: "],
+    ["Install failed", "The save install failed: "]
+];
+
+const RULES = STAGE_ONE.concat(STAGE_TWO)
+    .sort(function (a, b) { return b[0].length - a[0].length; });
+
+/// Looks a line up in the copy table.
+/// Returns {text, level, percent} or null when the line is not in the table.
+export function describe(text) {
+    for (const failure of FAILURES) {
+        if (text.indexOf(failure[0]) !== -1)
+            return {text: text, level: "err", percent: null};
+    }
+    for (const rule of RULES) {
+        if (text.indexOf(rule[0]) === -1) continue;
+        const percent = rule[2];
+        // rule[3] null means "keep the label, only move the bar".
+        return {
+            text: rule[3] === null ? text : rule[3],
+            level: rule[1],
+            percent: typeof percent === "number" ? percent : null
+        };
+    }
+    return null;
+}
+
+/// The phase line in the header: the current stage's short name.
+export function phaseFor(level, text) {
+    if (level === "err") return "failed";
+    const described = describe(text);
+    if (described && described.percent === 100) return "finished";
+    if (level === "stage") return text;
+    return null;
 }

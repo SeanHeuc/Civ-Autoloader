@@ -1,94 +1,113 @@
-// Civ-Autoloader log surface.
+// The log surface.
 //
-// Replaces CivSwitchFS's own panel. Nothing here maps or rewrites text: the
-// payload emits a level with each line and this module only picks a colour and
-// a position. What you read is exactly what was logged.
+// Layout notes, because two earlier versions of this file got them wrong:
 //
-// The line format comes from ./log-levels.mjs; this module only renders it.
+//   * Rows are pre-allocated at mount and then only their text changes. The
+//     per-line createElement version cost a layout on every line; the single
+//     text-node version could not colour anything. A fixed pool does neither.
 //
-// Colour: info grey, stage amber, ok green, err red. Debug lines are filtered
-// out before they reach the DOM unless the debug switch is on.
+//   * Row height is explicit, so the number of rows is arithmetic rather than
+//     a measurement. An earlier version measured getBoundingClientRect, got
+//     nothing usable, silently fell back to a guess that was too large, and the
+//     text then overflowed the box. Fixed height removes the question.
 //
-// The game runs this inside its own WebKit view: inline styles only.
+//   * Nothing here reads layout. Only textContent and className are written,
+//     so a line costs the same whether the panel holds 3 rows or 34.
+//
+// Colour comes from the level in the protocol (see log-levels.mjs), which is
+// also where the copy lives. This module decides how things look, never what
+// they say.
 
-import {parseLogLine} from "./log-levels.mjs";
+import {parseLogLine, describe, normalizeLine} from "./log-levels.mjs";
+import {addSink} from "./log.mjs";
 
 const UI_KEY = "__CIV_AUTOLOADER_UI__";
 
-// The console ships two faces of one family: -r_std is regular, -db_std is
-// bold. Nothing else exists there (Consolas, Liberation Mono, ui-monospace and
-// -apple-system all fall through to the WebKit default).
-//
-// Only 400 and 700 may be requested. An intermediate weight like 500 or 600
-// made WebKit reach for a synthetic or missing face, and the whole line then
-// rendered as empty boxes -- that is the row of tofu in the last screenshot.
+// The console ships two faces of one family: -r_std regular, -db_std bold.
+// Only 400 and 700 exist; an intermediate weight makes WebKit reach for a face
+// with no glyphs and the line renders as empty boxes.
 const UI_FONT = '"nintendo_udsg-r_std", "nintendo_udsg-db_std", sans-serif';
 const REGULAR = "400";
 const BOLD = "700";
 
-// Kept in sync with packages/firmware/esp32/ui/index.html.
 const COLORS = {
     bg: "#09090b",
-    card: "rgba(24,24,27,.8)",
+    card: "rgba(24,24,27,.85)",
+    panel: "rgba(0,0,0,.72)",
     line: "rgba(255,255,255,.1)",
     txt: "#f4f4f5",
     muted: "#a1a1aa",
     dim: "#52525b",
-    debug: "#71717a",
     info: "#d4d4d8",
     stage: "#fbbf24",
     ok: "#34d399",
     err: "#fb7185"
 };
 
-// A few milestones move the bar even though the payload does not compute a
-// percentage. Everything else leaves the bar where it is; a step without a
-// number simply does not advance it.
+// Panel geometry. Every figure here is a constant so the row count is exact.
+const PANEL_W = 1700;
+const PANEL_H = 980;
+const HEADER_H = 52;
+const PROGRESS_H = 92;
+const GAP = 16;
+const BORDER = 1;
+const PAD_Y = 12;
+const PAD_X = 20;
+const TRANSCRIPT_H = PANEL_H - HEADER_H - GAP - PROGRESS_H - GAP;
+const TRANSCRIPT_W = PANEL_W;
+const ROW_H = 22;
+// Columns of text in the transcript.
 //
-// Two stages share this surface and the bar runs straight through from one to
-// the other: install ends at 28, autoload starts at 32 and finishes at 100.
-// Stage one used to end at 100 itself, which made the second stage look like a
-// regression instead of a continuation.
-// The last line of stage one. It is green (the install worked) but the run is
-// not over: the user must restart the game and load the save. Treating it as a
-// finish would paint a green 100% bar for 28% of the job, and treating it as a
-// normal line leaves the panel reading "working" while it waits.
+// Derived from the geometry rather than guessed. The earlier figure (148) was
+// nearly a quarter narrower than the panel, so lines wrapped long before the
+// right edge -- visible in a screenshot as text stopping well short of the
+// border while the rest of the row stayed empty.
+//
+// 14px in the console's own face averages about 7.9px per character for the
+// ASCII these logs are made of, and the number is floored: a line that fits is
+// better than a line that clips.
+const STAMP_W = 62;
+const TEXT_WIDTH = PANEL_W - PAD_X * 2 - BORDER * 2 - STAMP_W;
+const COLS = Math.max(60, Math.floor(TEXT_WIDTH / 7.9));
+
+// How many rows fit. Exact by construction: the box, the padding and the row
+// height are all fixed, so there is no slack to guess at and the text cannot
+// grow past the border.
+const MAX_ROWS = Math.max(8, Math.floor(
+    (TRANSCRIPT_H - PAD_Y * 2 - BORDER * 2) / ROW_H));
+
+// What the panel shows.
+//
+// The level decides everything, and the producer decides the level:
+//
+//   debug   never on screen; it goes to the development channel only
+//           (the socket the stage-two payload arrived on, or the serial
+//           relay in stage one)
+//   info    on screen, plain
+//   stage   on screen, highlighted -- a step in progress
+//   ok      on screen, green -- a result
+//   err     on screen, red -- a failure
+//
+// The copy table replaces the *text* of a line when it has a nicer wording for
+// it (an internal "STEP openFS done" reads as "Reading the save template..."),
+// and it can move the progress bar. It does not decide whether a line appears:
+// that would make it a second filter, and a new line would silently never show
+// until someone remembered to add an entry. A producer that emits a level has
+// already decided the line matters.
+//
+// Unmarked lines -- no level at all -- are developer detail and never reach the
+// panel. The FS payload emits per-wave timing tables that way, by the thousand.
+function shouldShow(level) {
+    return level !== "debug";
+}
+
 const STAGE_ONE_DONE = "Restart Civ7 then Load Game";
 
-const MILESTONE_PERCENT = {
-    "UDP transmitting, port 9027": 8,
-    "Installer downloaded.": 20,
-    "Opening the save file system...": 21,
-    "Waiting for the save file system...": 22,
-    "Verifying save template...": 22,
-    "Writing the autoloader save...": 23,
-    "Committing the save...": 24,
-    "Installing Autoloader save...": 25,
-    "Install finished": 26,
-    "Restart Civ7 then Load Game": 28,
-    "AUTOLOADER: starting the FS bridge": 32,
-    "AUTOLOADER: BUILD:": 34,
-    "Preparing file-system access and save data...": 38,
-    "File-system access and save data are ready.": 44,
-    "Checking the canary window...": 50,
-    "Installing the memory alias...": 58,
-    "MEMORY ALIAS INSTALLED": 64,
-    "Preparing memory search...": 68,
-    "Verifying the memory address...": 74,
-    "MEMORY ADDRESS VERIFIED": 78,
-    "Checking access to user storage...": 82,
-    "USER STORAGE ACCESS VERIFIED": 85,
-    "You just Civ Sevened your machine, congrats": 88,
-    "HEN: boot sequence complete": 96,
-    "AUTOLOADER: kaiHEN installation complete. You can close Civ7 now.": 100
-};
-
-// The console's clock is UTC; the user's is not. udp_loader.js asks the game's
-// time service for the offset, which has to happen there because it needs a ROP
-// call. The sign convention of that reply is not documented, so it is resolved
-// here once: a plausible zone is a whole number of quarter hours within +/-14 h.
-// Anything else is ignored and the clock stays UTC, labelled as such, rather
-// than showing a time that is confidently wrong.
+// The console's clock is UTC. udp_loader.js asks the game's time service for
+// the offset, which has to happen there because it needs a ROP call. The sign
+// of that reply is not documented, so it is validated here: a real zone is a
+// whole number of quarter hours within +/-14h. Anything else is ignored and the
+// clock stays on UTC, which is at least internally consistent.
 let clockOffsetMinutes = null;
 
 function resolveClockOffset() {
@@ -96,23 +115,18 @@ function resolveClockOffset() {
     clockOffsetMinutes = 0;
     const raw = Number(globalThis.__AUTOLOADER_TZ_OFFSET);
     if (Number.isFinite(raw) && raw !== 0) {
-        const minutes = raw;                       // seconds/minutes already
-        const quarters = minutes / 15;
-        if (Math.abs(minutes) <= 14 * 60 &&
-            Math.abs(quarters - Math.round(quarters)) < 0.01)
-            clockOffsetMinutes = Math.round(minutes);
+        const quarters = raw / 15;
+        if (Math.abs(raw) <= 14 * 60 && Math.abs(quarters - Math.round(quarters)) < 0.01)
+            clockOffsetMinutes = Math.round(raw);
     }
     return clockOffsetMinutes;
 }
 
-function localClock() {
-    const offset = resolveClockOffset();
-    const now = new Date(Date.now() + offset * 60000);
+function stamp() {
+    const now = new Date(Date.now() + resolveClockOffset() * 60000);
     const pad = value => (value < 10 ? "0" : "") + value;
-    return pad(now.getUTCHours()) + ":" +
-           pad(now.getUTCMinutes()) + ":" +
-           pad(now.getUTCSeconds()) +
-           (offset === 0 ? "Z" : "");
+    return pad(now.getUTCHours()) + ":" + pad(now.getUTCMinutes()) +
+           ":" + pad(now.getUTCSeconds());
 }
 
 function el(document, tag, style, text) {
@@ -128,221 +142,385 @@ export function installAutoloaderUI() {
     const existing = globalThis[UI_KEY];
     if (existing) return existing;
 
-    // Drop whatever the game had on screen so only this surface shows.
+    // Take the surface over completely.
+    //
+    // The FS payload installs its own console (`globalThis.civConsole`, plus
+    // [aria-label] panels) when it runs without a panel of ours in the same
+    // session. Leaving it there put two UIs on screen: its per-wave timing
+    // tables in the background and our transcript on top. The autoloader is the
+    // only surface this product shows, so everything else goes.
+    try {
+        const foreign = globalThis.civConsole;
+        if (foreign) {
+            if (typeof foreign.clear === "function") foreign.clear();
+            if (foreign.element && foreign.element.remove) foreign.element.remove();
+            if (foreign.root && foreign.root.remove) foreign.root.remove();
+            globalThis.civConsole = null;
+        }
+    } catch (ignored) {}
+
+    // Whatever the previous stage left behind.
     for (const selector of ['[aria-label="CivSwitchFS logs"]',
-                             '[aria-label="CivSwitchFS status"]']) {
+                             '[aria-label="CivSwitchFS status"]',
+                             '[aria-label="Civ-Autoloader"]',
+                             '.civ-console', '.civConsole', '#civ-console'])
         document.querySelectorAll(selector).forEach(node => node.remove());
-    }
     const nativePre = document.querySelector("pre");
     if (nativePre) nativePre.style.display = "none";
 
-    const root = el(document, "div", {
-        position: "fixed", top: "0", left: "0", right: "0", bottom: "0",
-        zIndex: "2147483647",
-        background: COLORS.bg, color: COLORS.txt,
-        boxSizing: "border-box", overflow: "hidden",
-        // The console ships a single font family (see Font.Nin_Ounce_NVN2 in
-        // the system romfs); there is no Consolas or Liberation Mono.
-        font: "15px/1.5 " + UI_FONT
-    });
-
-    // Absolute positioning and explicit pixel sizes. This WebKit predates
-    // dependable flexbox gap / grid / min() / vw / vh, and the first attempt
-    // collapsed into a corner box because of exactly those. The viewport is a
-    // fixed 1920x1080.
-    const W = 1700, H = 980, HDR = 52, PROG = 96, GAP = 16;
-    // Centre by arithmetic from the known viewport: no flex, no grid.
     const viewW = Number(globalThis.innerWidth) || 1920;
     const viewH = Number(globalThis.innerHeight) || 1080;
-    const wrap = el(document, "div", {
-        position: "absolute",
-        left: Math.max(0, Math.round((viewW - W) / 2)) + "px",
-        top: Math.max(0, Math.round((viewH - H) / 2)) + "px",
-        width: W + "px", height: H + "px",
-        boxSizing: "border-box"
-    });
+    const TOP = Math.max(0, Math.round((viewH - PANEL_H) / 2));
+    const LEFT = Math.max(0, Math.round((viewW - PANEL_W) / 2));
 
-    const card = el(document, "section", {
-        position: "absolute", top: "0", left: "0",
-        width: W + "px", height: (H - PROG - GAP) + "px",
-        background: COLORS.card, border: "1px solid " + COLORS.line,
-        borderRadius: "16px", boxSizing: "border-box", overflow: "hidden"
+    const root = el(document, "div", {
+        position: "fixed", top: "0", left: "0", right: "0", bottom: "0",
+        zIndex: "2147483647", background: COLORS.bg, color: COLORS.txt,
+        boxSizing: "border-box", overflow: "hidden",
+        font: "15px/1.5 " + UI_FONT
     });
-    // Title on the left, current phase on the right, one rule between them.
-    // The phase used to sit at a fixed 240px, so it collided with the title as
-    // soon as the title changed length, and the two read as one run-on string.
-    // Anchoring the phase to the right edge keeps them apart at any length.
+    root.setAttribute("aria-label", "Civ-Autoloader");
+
+    // Title bar, with the phase on the right.
     const bar = el(document, "div", {
-        position: "absolute", top: "0", left: "0", width: "100%",
-        height: HDR + "px", boxSizing: "border-box",
-        borderBottom: "1px solid " + COLORS.line,
-        background: "rgba(0,0,0,.32)", color: COLORS.txt,
-        font: "13px/1.2 " + UI_FONT
+        position: "absolute", top: TOP + "px", left: LEFT + "px",
+        width: PANEL_W + "px", height: HEADER_H + "px", boxSizing: "border-box",
+        background: COLORS.card, border: BORDER + "px solid " + COLORS.line,
+        borderRadius: "14px", font: "13px/1.2 " + UI_FONT
     });
-    const title = el(document, "span", {
-        position: "absolute", top: "0", left: "20px", height: HDR + "px",
-        lineHeight: HDR + "px", fontWeight: BOLD,
-        letterSpacing: ".2px", color: COLORS.txt
-    }, "Civ-Autoloader");
-    const version = el(document, "span", {
-        position: "absolute", top: "0", left: "152px", height: HDR + "px",
-        lineHeight: HDR + "px", fontWeight: REGULAR, color: COLORS.dim
-    }, "v1.0");
-    // What the console is doing right now. Painted before the exploit runs, so
-    // the screen is never a dark rectangle waiting for the first log line.
+    bar.append(
+        el(document, "span", {
+            position: "absolute", top: "0", left: "20px", height: HEADER_H + "px",
+            lineHeight: HEADER_H + "px", fontWeight: BOLD, letterSpacing: ".2px"
+        }, "Civ-Autoloader"),
+        el(document, "span", {
+            position: "absolute", top: "0", left: "152px", height: HEADER_H + "px",
+            lineHeight: HEADER_H + "px", color: COLORS.dim
+        }, "v1.0"));
     const phase = el(document, "span", {
-        position: "absolute", top: "0", right: "20px", height: HDR + "px",
-        lineHeight: HDR + "px", maxWidth: (W - 320) + "px",
+        position: "absolute", top: "0", right: "20px", height: HEADER_H + "px",
+        lineHeight: HEADER_H + "px", maxWidth: (PANEL_W - 320) + "px",
         overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis",
-        textAlign: "right", color: COLORS.muted, fontWeight: REGULAR
+        textAlign: "right", color: COLORS.muted
     }, "starting");
-    bar.append(title, version, phase);
-    const term = el(document, "div", {
-        position: "absolute", top: HDR + "px", left: "0",
-        width: "100%", height: (H - PROG - GAP - HDR) + "px",
-        overflowY: "auto", padding: "18px 20px", boxSizing: "border-box",
-        background: "rgba(0,0,0,.72)", font: "14px/1.68 " + UI_FONT
+    bar.appendChild(phase);
+
+    // Transcript: a fixed pool of single-line rows, pre-coloured by class.
+    const transcript = el(document, "div", {
+        position: "absolute", top: (TOP + HEADER_H + GAP) + "px",
+        left: LEFT + "px", width: TRANSCRIPT_W + "px",
+        height: TRANSCRIPT_H + "px", boxSizing: "border-box",
+        padding: PAD_Y + "px " + PAD_X + "px",
+        overflow: "hidden", background: COLORS.panel,
+        border: BORDER + "px solid " + COLORS.line, borderRadius: "14px",
+        font: "14px/" + ROW_H + "px " + UI_FONT
     });
 
-    const prog = el(document, "section", {
-        position: "absolute", left: "0", bottom: "0", width: W + "px",
-        height: PROG + "px", background: COLORS.card,
-        border: "1px solid " + COLORS.line, borderRadius: "16px",
-        padding: "18px 22px", boxSizing: "border-box"
-    });
-    const top = el(document, "div", {
-        position: "relative", height: "26px", fontSize: "15px"
+    const rows = [];
+    for (let i = 0; i < MAX_ROWS; i++) {
+        // Every cell is absolutely positioned.
+        //
+        // Two earlier versions failed here, both because of inline layout on
+        // this console's WebKit:
+        //
+        //   * display:flex laid the row out an order of magnitude slower, and
+        //     relayouting 34 flex rows per log line made the panel lag;
+        //   * display:inline-block for the timestamp put the text on a baseline
+        //     that a height:22px box with overflow:hidden then clipped -- the
+        //     screen showed timestamps and no text at all.
+        //
+        // Absolute positioning has no baseline and no line box, and it is what
+        // the rest of this panel already uses successfully, so nothing about
+        // the layout depends on inline formatting.
+        const row = el(document, "div", {
+            position: "relative", height: ROW_H + "px"
+        });
+        const when = el(document, "span", {
+            position: "absolute", top: "0", left: "0",
+            width: STAMP_W + "px", height: ROW_H + "px", lineHeight: ROW_H + "px",
+            overflow: "hidden", color: COLORS.dim
+        }, "");
+        const what = el(document, "span", {
+            position: "absolute", top: "0", left: STAMP_W + "px", right: "0",
+            height: ROW_H + "px", lineHeight: ROW_H + "px",
+            overflow: "hidden", whiteSpace: "pre", color: COLORS.info
+        }, "");
+        row.append(when, what);
+        transcript.appendChild(row);
+        rows.push({when, what, level: ""});
+    }
+
+    // Progress card.
+    const prog = el(document, "div", {
+        position: "absolute", top: (TOP + PANEL_H - PROGRESS_H) + "px",
+        left: LEFT + "px", width: PANEL_W + "px", height: PROGRESS_H + "px",
+        boxSizing: "border-box", background: COLORS.card,
+        border: BORDER + "px solid " + COLORS.line, borderRadius: "14px",
+        padding: "14px 22px"
     });
     const label = el(document, "span", {
-        position: "absolute", top: "0", left: "0", fontWeight: BOLD
-    }, "Autoloader");
+        position: "absolute", top: "14px", left: "22px", fontWeight: BOLD
+    }, "Starting...");
     const pct = el(document, "span", {
-        position: "absolute", top: "0", right: "0",
-        font: "13px/1 " + UI_FONT, color: COLORS.muted
+        position: "absolute", top: "14px", right: "22px", color: COLORS.muted,
+        font: "13px/1 " + UI_FONT
     }, "0%");
-    top.append(label, pct);
     const track = el(document, "div", {
-        marginTop: "10px", height: "14px", borderRadius: "7px",
-        background: "#27272a", overflow: "hidden"
+        position: "absolute", top: "46px", left: "22px", right: "22px",
+        height: "14px", borderRadius: "7px", background: "#27272a",
+        overflow: "hidden"
     });
     const fill = el(document, "div", {
-        height: "100%", width: "0%", borderRadius: "99px",
-        background: "linear-gradient(90deg, #e11d48, #fbbf24)",
-        transition: "width .3s ease"
+        position: "absolute", top: "0", left: "0", height: "14px",
+        width: "0%", borderRadius: "7px",
+        background: "linear-gradient(90deg, #e11d48, #fbbf24)"
     });
-    track.append(fill);
-    prog.append(top, track);
-    card.append(bar, term);
-    wrap.append(card, prog);
-    root.append(wrap);
+    track.appendChild(fill);
+    prog.append(label, pct, track);
+
+    root.append(bar, transcript, prog);
     document.body.appendChild(root);
 
     const state = {
-        root, term, fill, label, pct,
-        percent: 0,
-        finished: false,
-        lines: 0,
-        // The header's status text: what is happening right now.
-        setPhase(text) { if (text) phase.textContent = text; }
+        root, transcript, phase, label, pct, fill, rows,
+        percent: 0, finished: false, lines: [], painted: 0,
+        // Diagnostics, reported out of band by the serial relay. `rows` counts
+        // lines received and `painted` the characters last written to the DOM,
+        // so a repaint stall can be told apart from a caller stall even when
+        // the screenshot cannot show the difference.
+        received: 0, level: "info", lastShown: ""
     };
 
-    function trim() {
-        while (state.term.childElementCount > 60)
-            state.term.removeChild(state.term.firstElementChild);
+    // Redraw is batched by frame.
+    //
+    // The transcript is a fixed pool, so drawing one entry costs a walk over
+    // every row. Doing that synchronously per log line is what made the panel
+    // lag: the install writes a burst of lines (each 64 KiB chunk, each fs
+    // call), and 34 rows were rewritten for every one of them. Mark the panel
+    // dirty and paint once per frame instead -- the buffer is the state, the
+    // DOM is just its view.
+    let dirty = false;
+
+    function redraw() {
+        dirty = false;
+
+        // The deferred header and bar writes.
+        if (pendingPhase !== null) {
+            if (state.phase.textContent !== pendingPhase)
+                state.phase.textContent = pendingPhase;
+            pendingPhase = null;
+        }
+        if (pendingLabel !== null) {
+            if (state.label.textContent !== pendingLabel)
+                state.label.textContent = pendingLabel;
+            pendingLabel = null;
+        }
+        if (pendingProgress !== null) {
+            state.percent = pendingProgress;
+            state.fill.style.width = state.percent + "%";
+            state.pct.textContent = Math.round(state.percent) + "%";
+            pendingProgress = null;
+        }
+
+        let painted = 0;
+        for (let i = 0; i < rows.length; i++) {
+            const entry = state.lines[i];
+            const row = rows[i];
+            if (!entry) {
+                if (row.what.textContent) {
+                    row.what.textContent = "";
+                    row.when.textContent = "";
+                    row.level = "";
+                }
+                continue;
+            }
+            if (row.when.textContent !== entry.when)
+                row.when.textContent = entry.when;
+            if (row.what.textContent !== entry.text)
+                row.what.textContent = entry.text;
+            if (row.level !== entry.level) {
+                row.what.style.color = COLORS[entry.level] || COLORS.info;
+                row.what.style.fontWeight =
+                    entry.level === "info" || entry.level === "debug" ? REGULAR : BOLD;
+                row.level = entry.level;
+            }
+            painted += entry.when.length + entry.text.length;
+        }
+        state.painted = painted;
     }
+
+    function invalidate() {
+        dirty = true;
+        // One repaint per frame. requestAnimationFrame coalesces a burst into a
+        // single paint, which is exactly what a burst wants.
+        const raf = globalThis.requestAnimationFrame;
+        if (raf) raf(function () { if (dirty) redraw(); });
+        else setTimeout(function () { if (dirty) redraw(); }, 16);
+    }
+
+    // Immediate paint, for the end of a stage: the caller is about to block the
+    // thread and the last lines must be on screen before that happens.
+    state.flush = function () {
+        redraw();
+    };
+
+    // Matches upstream: a long line wraps onto following rows rather than
+    // scrolling sideways, and old rows fall off the top.
+    function push(text, level) {
+        const when = stamp();
+        let rest = text;
+        while (rest.length > COLS) {
+            state.lines.push({when, text: rest.slice(0, COLS), level});
+            rest = rest.slice(COLS);
+        }
+        state.lines.push({when, text: rest, level});
+        while (state.lines.length > MAX_ROWS) state.lines.shift();
+        invalidate();
+    }
+
+    // The header and the bar are batched with the transcript. Writing them
+    // synchronously per line put three more DOM writes on the log path, and the
+    // log path runs during the exploit's timing-sensitive sections.
+    let pendingPhase = null;
+    let pendingProgress = null;
+    let pendingLabel = null;
+
+    state.setPhase = function (text) {
+        if (text) { pendingPhase = text; invalidate(); }
+    };
 
     state.progress = function (percent, text) {
         if (typeof percent === "number" && Number.isFinite(percent)) {
-            state.percent = Math.max(0, Math.min(100, percent));
-            state.fill.style.width = state.percent + "%";
-            state.pct.textContent = Math.round(state.percent) + "%";
+            // One stage, one bar: never move backwards. The copy table can
+            // report a lower figure for a later line (a retry, a re-check) and
+            // a bar that jumps back reads as a failure.
+            pendingProgress = Math.max(state.percent, Math.max(0, Math.min(100, percent)));
         }
-        if (text) state.label.textContent = text;
-    };
-
-    state.line = function (level, text) {
-        // inline-block + margin instead of flex+gap: this WebKit honours the
-        // former everywhere and the latter unevenly.
-        // Absolute offsets, not inline-block: with inline-block a too-wide
-        // timestamp column pushes the text onto its own line, which is why
-        // every log line came out as two rows.
-        const row = el(document, "div", {
-            position: "relative", minHeight: "24px",
-            marginBottom: "2px", wordBreak: "break-all"
-        });
-        row.append(el(document, "span", {
-            position: "absolute", top: "0", left: "0", width: "86px",
-            color: COLORS.dim, userSelect: "none"
-        }, localClock()));
-        row.append(el(document, "span", {
-            display: "block", marginLeft: "86px",
-            color: COLORS[level] || COLORS.info,
-            fontWeight: level === "stage" || level === "ok" || level === "err"
-                ? BOLD : REGULAR
-        }, text));
-        state.term.append(row);
-        trim();
-        state.term.scrollTop = state.term.scrollHeight;
-        state.lines++;
-    };
-
-    // Stage one is complete and the console is waiting for the user. Not a
-    // success (the job is half done) and not a failure -- the bar stays at 28%
-    // and the header says what to do.
-    state.awaitRestart = function () {
-        if (state.finished) return;
-        state.label.textContent = "Installed - restart Civ7 and load the game";
-        state.pct.style.color = COLORS.ok;
-        state.setPhase("waiting for the game to restart");
+        if (text) pendingLabel = text;
+        invalidate();
     };
 
     state.finish = function (ok, text) {
         if (state.finished) return;
         state.finished = true;
-        // A failure keeps the bar where it stopped. Snapping it to 100% told
-        // the user the run had completed, which is the opposite of what a
-        // failed attempt means.
-        if (ok) {
-            state.percent = 100;
-            state.fill.style.width = "100%";
-            state.pct.textContent = "100%";
-        }
+        // A finished run is the final state. Anything still queued is applied
+        // first -- the closing line's own label is usually in there -- and then
+        // the bar is finalised. The caller may block immediately after this.
+        if (pendingPhase !== null) { state.phase.textContent = pendingPhase; pendingPhase = null; }
+        if (pendingLabel !== null) { state.label.textContent = pendingLabel; pendingLabel = null; }
+        if (pendingProgress !== null) { state.percent = pendingProgress; pendingProgress = null; }
+        if (ok) state.percent = 100;
+        state.fill.style.width = state.percent + "%";
+        state.pct.textContent = Math.round(state.percent) + "%";
         state.fill.style.background = ok
             ? "linear-gradient(90deg, #10b981, #2dd4bf)"
             : "linear-gradient(90deg, #e11d48, #fb7185)";
-        state.label.textContent = ok ? "Finished" : "Failed";
+        // The label keeps whatever the last copy line put there: the closing
+        // line is "Restart Civ7 then Load Game", and replacing it with a generic
+        // "installed" sentence hides the instruction the user needs.
+        if (!ok) state.label.textContent = "Failed";
         state.pct.style.color = ok ? COLORS.ok : COLORS.err;
-        if (text) state.line(ok ? "ok" : "err", text);
+        // The header is the phase, and a finished install is a phase. Leaving
+        // it on the last milestone read as though the run were still going.
+        state.phase.textContent = ok ? "finished" : "failed";
+        state.phase.style.color = ok ? COLORS.ok : COLORS.err;
+        // The caller may block right after this (the loader drops into a
+        // synchronous recv loop), so the final state has to be on screen now,
+        // not on the next frame.
+        state.flush();
     };
 
-    // One raw message in; true when it was consumed.
+    /// One line, as either a record from the pipeline or a raw tagged message.
+    ///
+    /// Two callers exist: the pipeline hands over a parsed record, while the
+    /// stage-two payload (vendored code) calls handle(message) with the raw
+    /// string through its log policy. Accepting both keeps one handler instead
+    /// of a second copy that then drifts.
     state.handle = function (message) {
-        const parsed = parseLogLine(message);
-        if (!parsed) return false;
-        if (parsed.kind === "progress") {
-            state.progress(parsed.percent, parsed.label);
+        if (!message) return false;
+        let record;
+        if (typeof message === "string") {
+            const parsed = parseLogLine(message);
+            // An untagged line is developer detail, and there is a lot of it:
+            // the FS payload emits per-wave diagnostics ("264B spans(us=...",
+            // "Wave 03 [...] REJECTED") that have no level marker precisely
+            // because they are meant for a debug build. Treating them as info
+            // is what put a screenful of timing tables in front of a user who
+            // only needed to see "Mapping memory...".
+            //
+            // The stage-two payload's own policy (stageOnlyLog) drops these for
+            // the same reason; this matches it.
+            if (!parsed) return false;
+            record = parsed;
+        } else {
+            record = message;
+        }
+        if (record.kind === "progress") {
+            state.progress(record.percent, record.label);
             return true;
         }
-        // Consumed, not passed back: an unhandled line goes to the native
-        // renderer, which draws the control character as a box.
-        if (parsed.level === "debug") return true;
+        // Debug never reaches the screen. It is still produced, and the serial
+        // and TCP sinks carry it for development.
+        if (record.level === "debug") return true;
 
-        state.line(parsed.level, parsed.text);
-        // "stage" is by definition a step the user is waiting for, so it is
-        // also the right thing to show in the header.
-        if (parsed.level === "stage") state.setPhase(parsed.text);
-        const milestone = MILESTONE_PERCENT[parsed.text];
-        if (typeof milestone === "number") state.progress(milestone, parsed.text);
-        if (parsed.level === "err") state.finish(false, null);
-        else if (parsed.text === STAGE_ONE_DONE) state.awaitRestart();
-        else if (milestone === 100) state.finish(true, null);
+        if (!shouldShow(record.level)) return true;
+        const described = describe(record.text);
+
+        state.received++;
+        const level = described ? described.level : record.level;
+        const shown = described ? described.text : record.text;
+        // Two different messages can map to the same sentence ("Waiting for the
+        // save file system..." and "Installing..." both mean the save is being
+        // written). Printing it twice looks like a retry.
+        const repeated = state.lastShown === shown && level !== "err";
+        if (!repeated) {
+            push(shown, level);
+            state.lastShown = shown;
+        }
+
+        if (described && described.percent !== null)
+            state.progress(described.percent, shown);
+        if (level === "stage") state.setPhase(shown);
+        if (level === "err") state.finish(false);
+        // The closing pair: "Install finished" is the end of the work and stays
+        // amber, "Restart Civ7 then Load Game" is the outcome and turns the bar
+        // green. Only the second one finishes the panel -- finishing on the
+        // first made both lines green and left nothing to read as the result.
+        else if (record.text === STAGE_ONE_DONE) state.finish(true);
+        else if (described && described.percent === 100) state.finish(true);
         return true;
     };
 
-    // The exploit runs for a couple of seconds before its first log line. Say
-    // so immediately rather than leaving an empty surface.
     state.setPhase("starting");
-
     globalThis[UI_KEY] = state;
+    globalThis.__CIV_UI_STATS__ = state;
+    // Attach to the pipeline here, not only in mountAutoloaderUI: the stage-two
+    // payload (vendored) calls installAutoloaderUI directly and then feeds the
+    // panel through its own log policy. Attaching twice is prevented by the
+    // detach guard below.
+    //
+    // The replay matters: the panel mounts several seconds after the payload
+    // starts (the heap cannot be disturbed before the exploit finishes), so
+    // every line written before that point -- the greeting banner, "Running
+    // userland exploit..." -- is sitting in the pipeline's buffer. Without the
+    // replay the transcript would begin mid-install with no explanation of what
+    // ran or why.
+    if (typeof addSink === "function" && !state.detach) {
+        const attach = function (record) { state.handle(record); };
+        // Replay: the panel mounts seconds after the payload starts, so the
+        // banner and "Running userland exploit..." were already logged. Without
+        // the replay the transcript begins mid-install.
+        state.detach = addSink("ui", attach, true);
+    }
+    return state;
+}
+
+/// Mounts the panel and attaches it to the log pipeline. Called once the
+/// exploit is finished: the panel creates DOM objects, and doing that before
+/// call_rop() changes the heap the chain is built from.
+export function mountAutoloaderUI() {
+    const state = installAutoloaderUI();
+    if (!state) return null;
+    // installAutoloaderUI attaches the sink now, so a second call is a no-op.
     return state;
 }

@@ -758,6 +758,7 @@ const char *main_state_name(void) {
 
 bool main_lobby_joined(void) { return s_auth_ok && s_have_ip; }
 
+
 /* BOOT is active low. Returns true when it is held down. */
 static bool boot_pressed(void) {
     return gpio_get_level(BOOT_GPIO) == 0;
@@ -817,6 +818,33 @@ static void boot_task(void *argument) {
 
 /* One LDN pass: scan until a lobby is visible, then join and install.
  * Returns true when the installer ran, false when BOOT cut the scan short. */
+#ifdef CONFIG_CIV7_HOLD_LOBBY
+/* Debug build: stay in the lobby after the install so the console's log lines
+ * keep arriving over LDN. Without this the board returns to its hotspot as soon
+ * as the installer finishes, which drops the link and loses every line after
+ * "installer flow done" -- exactly the ones that explain a stall.
+ *
+ * Blocks by design: returning would let the caller restart the hotspot. BOOT
+ * is the way out. */
+static void hold_in_lobby(void) {
+    ESP_LOGW(TAG, "HOLD: staying in the lobby; press BOOT to return to %s",
+             NHOLE_SSID);
+    drain_requests();
+    for (;;) {
+        /* The installer's UDP receiver is still installed, so console log
+         * lines keep arriving on :9027 and keep being printed. Nothing else is
+         * needed here but the exit condition. */
+        if (button_take_request() || boot_pressed()) break;
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+    drain_requests();
+    ESP_LOGW(TAG, "HOLD: released");
+}
+#define HOLD_AFTER_INSTALL() hold_in_lobby()
+#else
+#define HOLD_AFTER_INSTALL() do { } while (0)
+#endif
+
 static bool ldn_pass(void) {
     reset_ldn_state();
     for (;;) {
@@ -848,6 +876,7 @@ static bool ldn_pass(void) {
             civ7_run();
             installer_udp_run();
             ESP_LOGI(TAG, "installer flow done");
+            HOLD_AFTER_INSTALL();
             return true;
         }
         vTaskDelay(pdMS_TO_TICKS(1000));

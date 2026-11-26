@@ -64,6 +64,29 @@ Set `devMode` to `true` in
 `third_party/CivSwitchFS/src/core/autoloader.mjs` and rebuild. The autoloader
 only prepares kaiHEN and keeps the FS bridge alive.
 
+## Stage-two payload (development)
+
+The release build embeds the CFS payload in the save. For development the
+payload can be sent over TCP instead, so a change to the payload does not cost a
+flash cycle or a save reinstall:
+
+```sh
+cd third_party/CivSwitchFS
+node tools/persist-build.mjs --manual-payload
+# dist/persist/tcp-payload.js is what the workstation sends
+```
+
+On the console, `Load Game` mounts the panel and prints
+`Waiting for the payload...`. Then:
+
+```sh
+python3 packages/userland/tools/tcp-payload.py <console-ip> --watch \
+    --out /tmp/stage2.log
+```
+
+Rule of thumb: **`src/` changed → rebuild the payload only. `persist/core.js`
+changed → rebuild and reinstall the save** (the standalone lives in the save).
+
 ## SD card
 
 ```sh

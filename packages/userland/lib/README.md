@@ -1,101 +1,110 @@
-# Civ-Autoloader 界面
+# Civ-Autoloader 日志与界面
 
-`index.html` 是**独立可预览**的版本：直接用浏览器打开就能看到两个阶段的
-完整流程（由 `runDemo()` 驱动，不需要主机）。
+两个阶段共用同一套代码，构建时分别 flatten 进各自的 payload：
 
-游戏内实际运行的是 `third_party/CivSwitchFS/src/core/ui.mjs`，它是同一套
-样式的 JS 实现——因为 payload 在主机自己的 WebKit 视图里跑，不能加载外部
-文件。**两者要保持同步**：改配色或文案时两边一起改。
-
-## 为什么是"完全接管"
-
-`ui.mjs` 会：
-
-1. 删除 CivSwitchFS 自己的日志面板（`[aria-label="CivSwitchFS logs"]`、
-   `[aria-label="CivSwitchFS status"]`）和原生 `<pre>`；
-2. 通过 `setLogPolicy()` 接管 payload 的全部日志；
-3. 只渲染下表里列出的阶段，其他全部丢弃（`setVerbose(true)` 可放开）。
-
-所以主机的屏幕上**只有我们的界面**。
-
-## 两个阶段
-
-第一阶段是**装存档**（`RUNNING PERSIST` → `PERSIST INSTALL DONE`），
-第二阶段是 **Load Game → FS payload → kaiHEN**。
-
-阶段切换时会插入一条分隔标题：
-
-```
---- Installing the autoloader save ---
---- Load Game: FS payload and kaiHEN ---
+```text
+log-levels.mjs   级别协议、行规范化、文案表
+log.mjs          日志管线：解析一次，分发给所有 sink
+ui.mjs           主机屏幕上的面板
 ```
 
-## 第一阶段文案（已有）
+`ui-preview.html` 是纯浏览器预览，不参与构建。
 
-| 事件 | 颜色 | 进度 | 显示文字 |
+## 一条日志的路径
+
+```text
+生产者 log(level, text)
+      │
+      ▼
+  log.mjs emit()  ── 解析级别 / 规范化文本
+      │
+      ├─► 面板 sink      （主机屏幕）
+      └─► 开发通道 sink  （第一阶段：串口；第二阶段：TCP）
+```
+
+- **第一阶段**（装存档）：payload 由板子经 UDP `:9027` 送进主机，日志经串口
+  回板子转发。
+- **第二阶段**（Load Game）：存档里的 standalone 起面板并监听 TCP `:9026`，
+  payload 由 Mac 送进去；日志经同一个 socket 回来。游戏崩溃时连接断开，
+  但崩溃前的每一行已经发出去了。
+
+## 级别决定可见性
+
+| 级别 | 字符 | 屏幕 | 开发通道 |
 |---|---|---|---|
-| `UDP PAYLOAD CHANNEL :9027` | 灰 | — | 原样 |
-| `RUNNING PERSIST` | 黄 | 55% | Installing the autoloader save... |
-| `persistence installer ready` | 灰 | 62% | — |
-| `PERSIST RETURNED` | 灰 | 70% | — |
-| `PERSIST INSTALL DONE` | 绿 | 80% | Save installed. |
-| `Installed. Restart the game` | 绿 | 100% | **Autoloader installed.** |
+| `debug` | `\u000e` | 不显示 | 发送 |
+| `info` | `\u000f` | 显示 | 发送 |
+| `stage` | `\u0010` | 黄色，进行中 | 发送 |
+| `ok` | `\u0011` | 绿色，结果 | 发送 |
+| `err` | `\u0012` | 红色，失败 | 发送 |
+| `progress` | `\u001f` | 只推进度条 | 发送 |
 
-## 第二阶段文案（本次新增）
+没有级别标记的行按 `debug` 处理：那是开发数据（FS payload 每个 wave 都会打印
+时序表），必须到 socket / 串口，但不能刷屏。
 
-原则同第一阶段：过程一条黄，完成一条灰或绿，失败一条红，**结尾必须是一条
-绿色或红色的结论**。
+## 文案表只改文案
 
-| 事件 | 颜色 | 进度 | 显示文字 |
-|---|---|---|---|
-| `AUTOLOADER: BUILD:` | 灰 | 4% | — |
-| `Preparing file-system access...` | 黄 | 10% | Preparing file-system access... |
-| `File-system access ... ready` | 灰 | 18% | File-system access ready. |
-| `Checking the canary window` | 黄 | 26% | Finding the race window... |
-| `Canary did not flip` | 灰 | 26% | Race window missed; retrying... |
-| `Installing the memory alias` | 黄 | 38% | Mapping memory... |
-| `MEMORY ALIAS INSTALLED` | 灰 | 48% | Memory mapped. |
-| `Preparing memory search` | 黄 | 56% | Searching memory... |
-| `Verifying the memory address` | 黄 | 66% | Verifying the address... |
-| `MEMORY ADDRESS VERIFIED` | 灰 | 72% | Memory address verified. |
-| `Checking access to user storage` | 黄 | 84% | Checking user storage... |
-| `USER STORAGE ACCESS VERIFIED` | 灰 | 88% | User storage access verified. |
-| `You just Civ Sevened your machine` | 绿 | 90% | **File-system payload complete.** |
-| `AUTOLOADER: handoff completed` | 灰 | 92% | — |
-| `KAIHEN PREP: required SD files are present` | 灰 | 94% | SD layout verified. |
-| `DONOR: captured` | 灰 | 96% | RO donor captured. |
-| `HEN: boot sequence complete` | 绿 | 98% | **kaiHEN booted.** |
-| `AUTOLOADER: kaiHEN installation complete` | 绿 | 100% | **Autoloader finished.** |
+`log-levels.mjs` 里的 `STAGE_ONE` / `STAGE_TWO` / `FAILURES` 只做两件事：
 
-### 失败文案（红色，同时终止进度条）
+1. 把内部措辞换成给人看的话；
+2. 推进进度条。
 
-| 事件 | 显示文字 |
-|---|---|
-| `AUTOLOADER: ERROR:` | Autoloader failed: ... |
-| `AUTOLOADER: kaiHEN prepare failed` | kaiHEN preparation failed: ... |
-| `AUTOLOADER: HEN: auto failed` | kaiHEN did not start: ... |
-| `PROMOTION: failed` | Promotion failed: ... |
-| `Attempt failed` | Promotion attempt failed: ... |
-| `Cleanup failed` | Cleanup failed; another attempt is unsafe |
-| `stopped responding` | The file-system service stopped responding |
-| `is unavailable` | A required service is unavailable: ... |
+**它不决定一行是否显示。** 可见性由级别决定 —— 否则新加的行会静默消失，
+直到有人想起往表里补一条。
 
-## 需要注意的两点
+`FAILURES` 是唯一的例外：匹配到的行会被标成 `err` 并把进度条变红，因为那些
+文案本身就是失败。
 
-**`Canary did not flip` 不是失败。** canary 未翻转是重试循环的正常现象，
-一次成功的运行会经历很多次。它显示成灰色提示，不终止进度条。
+## 第二阶段：手动 payload（开发用）
 
-**只有结尾才是结论。** 中间的 `err` 行会立刻把进度条切成红色并显示
-`Failed`，因为那通常意味着本次尝试结束；如果后续重试成功，绿色结论会覆盖
-状态栏。
+正式发布时 payload 内嵌在存档里，`Load Game` 直接执行。开发时用
+`--manual-payload` 构建：payload 不内嵌，standalone 只负责监听。
 
-## 调整文案
+```sh
+# 只重建 payload，不动存档
+cd civ-autoloader/third_party/CivSwitchFS
+node tools/persist-build.mjs --manual-payload
+# 产物：dist/persist/tcp-payload.js
+```
 
-改 `src/core/ui.mjs` 里的 `STAGES` / `FAILURES` 数组：
+主机上：
+
+```sh
+cd /path/to/Projects/ns2
+python3 civ-autoloader/packages/userland/tools/tcp-payload.py \
+    <console-ip> --watch --out /tmp/stage2.log
+```
+
+屏幕上出现 `Waiting for the payload...` 后再运行。
+
+连接建立后的两个方向：
+
+```text
+Mac → 主机   4 字节小端长度 + 正好这么多字节的 JS
+主机 → Mac   <level>:<text>\n，每行一条
+```
+
+长度前缀是有意的：上游的读循环把 FIN 当作"消息结束"，而这要求半关闭之后
+反方向仍然可写。加一个长度前缀就不依赖这个语义，连接的读写两个方向在整个
+payload 执行期间都保持完好。
+
+**什么时候需要重装存档**：只有 `persist/core.js`（standalone）变了才需要。
+只改 `src/`（payload）时重跑构建、重发即可 —— 这也是手动模式最大的好处。
+
+## 改文案
+
+改 `log-levels.mjs` 里的数组：
 
 ```js
-["PERSIST INSTALL DONE", 1, "ok", 80, "Save installed."],
-//  ^匹配子串            ^阶段 ^颜色 ^进度 ^显示文字（null = 只更新进度）
+["Checking the canary window", "stage", 30, "Finding the race window..."],
+//  ^匹配子串                  ^级别   ^进度  ^显示文字（null = 只更新进度）
 ```
 
-`kind` 取值：`info`（灰）、`stage`（黄，进行中）、`ok`（绿）、`err`（红）。
+## 界面规则
+
+- 面板**完全接管**：挂载时删除 CivSwitchFS 自己的日志面板和原生 `<pre>`；
+  挂载失败直接抛错，不退回别的界面 —— 一个"看起来像产品"的降级界面比报错
+  更难排查。
+- 行使用绝对定位，不用 flex / inline-block：这个 WebKit 上 flex 慢，
+  inline-block 的基线会被裁掉。
+- 进度条只在 `stage` / `ok` / `err` 时变化；`info` 不推进度。

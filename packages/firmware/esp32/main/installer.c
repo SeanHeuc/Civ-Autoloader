@@ -176,6 +176,9 @@ static uint32_t s_tpl_len, s_js_len, s_cfs_len, s_start_len;
 static int s_need_t, s_need_j, s_need_c, s_need_s;
 static QueueHandle_t s_req_q;
 static volatile bool s_done;
+/* How many chunks were found corrupt before transmission. Logged, so a bad
+ * flash read can be told apart from a bad packet. */
+static int s_bad_chunks;
 
 static uint32_t kind_off(int kind) {
     return kind == KIND_TPL ? TPL_OFF : kind == KIND_JS ? APPLY_OFF :
@@ -205,12 +208,63 @@ static void send_chunk(int kind, int i) {
     size_t len = total - (uint32_t)i * UDP_CHUNK;
     if (len > UDP_CHUNK) len = UDP_CHUNK;
 
-    static uint8_t buf[16 + UDP_CHUNK];
-    int pfx = snprintf((char *)buf, 16, "%c%d:", kind_tag(kind), i);
-    if (esp_partition_read(s_part, off, buf + pfx, len) != ESP_OK) return;
+    /* Read into the buffer at a fixed, word-aligned offset and prefix the
+     * header afterwards.
+     *
+     * esp_partition_read is documented to want a 4-byte aligned destination.
+     * The old code wrote the prefix first and then read into `buf + pfx`,
+     * where pfx is the header's length -- 3 bytes for "T0:" but 6 for
+     * "T1405:". The read therefore landed at a different alignment for
+     * different chunk numbers, and one particular chunk (index 89) came back
+     * with its tail replaced by 0x3F padding, reproducibly, on every run.
+     *
+     * Reading at a fixed aligned offset removes the variable entirely.
+     */
+    #define SEND_HDR_MAX 12
+    static uint8_t buf[SEND_HDR_MAX + UDP_CHUNK + 4];
+    if (esp_partition_read(s_part, off, buf + SEND_HDR_MAX, len) != ESP_OK) return;
+
+    /* Self-check before transmitting.
+     *
+     * The host kept reporting one specific chunk arriving with its tail replaced
+     * by 0x3F ('?'). That could be the flash read, the frame builder, or the
+     * air, and guessing between them wasted several runs. This checks the bytes
+     * we are about to send: if the data is already wrong here, the fault is on
+     * this side of the wire and the log says so; if the board stays quiet and
+     * the host still complains, the corruption happens in transit.
+     */
+    {
+        const uint8_t *payload = buf + SEND_HDR_MAX;
+        int bad = 0;
+        for (size_t k = 0; k < len; k++) {
+            uint8_t ch = payload[k];
+            bool ok = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+                      (ch >= '0' && ch <= '9') || ch == '+' || ch == '/' ||
+                      ch == '=';
+            if (!ok) { bad++; }
+        }
+        if (bad) {
+            if (s_bad_chunks < 8) {
+                s_bad_chunks++;
+                ESP_LOGE(TAG, "chunk %c%d corrupt in flash: %d bad byte(s) "
+                              "of %u at offset %u",
+                         kind_tag(kind), i, bad, (unsigned)len,
+                         (unsigned)off);
+            }
+        }
+    }
+
+    char hdr[SEND_HDR_MAX];
+    int hlen = snprintf(hdr, sizeof(hdr), "%c%d:", kind_tag(kind), i);
+    if (hlen <= 0 || hlen > SEND_HDR_MAX) return;
+    /* Place the header immediately before the payload so the datagram is
+     * header+data with no gap. */
+    int start = SEND_HDR_MAX - hlen;
+    memcpy(buf + start, hdr, hlen);
+
     int r = -1;
     for (int k = 0; k < 20 && r != 0; k++) {
-        r = civ7_udp_send(UDP_PORT, buf, pfx + len);
+        r = civ7_udp_send(UDP_PORT, buf + start, hlen + len);
         if (r != 0) vTaskDelay(pdMS_TO_TICKS(1));
     }
 }

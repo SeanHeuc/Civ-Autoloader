@@ -66,18 +66,53 @@
             write16(sockaddr_in + 2n, BigInt(((UD & 0xff) << 8) | (UD >> 8)));
             write32(sockaddr_in + 4n, 0n);
             if (bind(fd, sockaddr_in, 16) === -1n) { await log(LOG_E + "UDP bind failed (is the game lobby open?)"); return; }
+
+            // Everything the exploit had to do with the heap is finished: the
+            // socket exists and is bound. This is the first moment the panel may
+            // be created. Before it, every DOM object changes the heap that
+            // call_rop() builds its chain from, and the payload dies without
+            // logging anything at all. "ROP setup finished" is not late enough
+            // -- call_rop() is still used for the whole install that follows.
+            //
+            // Debug level: the panel drops it (it is a control message, not a
+            // line of the transcript) and the serial log keeps it.
+            await log(LOG_D + "MOUNT NOW");
             await log(LOG_I + "UDP transmitting, port 9027");
 
             const buf = malloc(2048);
-            const tx = malloc(512);
+            // The log relay writes whole lines here, and a line is up to 380
+            // characters plus the sequence prefix and the UI counters suffix --
+            // a little over 400, and the old 512-byte allocation was being
+            // overrun. A write past the end lands in the block malloc returns
+            // next, which is the receive buffer below: that is why chunks
+            // arrived with their tails replaced by '?' while the payload on
+            // flash was perfectly valid.
+            const tx = malloc(2048);
             const tpl = [], js = [], cfs = [], start = [];
             let stages = ["persist"];
             let needT = 0, needJ = 0, needC = 0, needS = 0;
             let gotT = 0, gotJ = 0, gotC = 0, gotS = 0;
             let rx = 0, connected = false, finished = false, headerLogged = false;
+            // Damaged-packet counters. A chunk that arrives with the wrong
+            // length used to be stored anyway, so the corruption surfaced much
+            // later as "Base64 chunk invalid" during the write, with nothing
+            // pointing at the packet that caused it.
+            let badRx = 0, badChunks = 0;
+            const started = Date.now();
+
+            // The transmit buffer's size, in bytes. `tx` is allocated to this.
+            // Kept as a named constant so a caller cannot silently exceed it:
+            // every write past the end used to land in the next allocation,
+            // which is the receive buffer.
+            const TX_MAX = 2040;
+
+            // The TCP log sink is registered before the peer connects, so this
+            // is a box rather than a variable: `send` stays empty until the
+            // socket exists, and the sink does nothing until then.
 
             function udp_tx(text) {
-                const len = text.length;
+                let len = text.length;
+                if (len > TX_MAX) len = TX_MAX;   // never write past tx
                 for (let i = 0; i < len; i++) write8(tx + BigInt(i), BigInt(text.charCodeAt(i)));
                 send(fd, tx, len, 0);
             }
@@ -144,24 +179,71 @@
                     globalThis.__AUTOLOADER_TZ_OFFSET = offset / 60;
                 } catch (e) {}
             }
-            // Mirror the loader console to the ESP32 serial log. The board
-            // receives "L<line>" on :9027 and prints it on its USB-Serial/JTAG.
-            const _relay_old_log = window.log;
+            // Mirror every log line to the ESP32 serial console, which prints it
+            // on its USB-Serial/JTAG. The board receives "L<seq>:<line>" on
+            // :9027. This is a sink on the pipeline, not a redefinition of
+            // window.log: wrapping the logger is what made three layers able to
+            // hide each other's failures.
+            //
+            // Each line also carries the panel's counters, read before the panel
+            // runs. The panel is one composited layer, so a repaint stall
+            // freezes every number drawn inside it and a screenshot cannot tell
+            // "not called" from "written but not shown". Read out of band, the
+            // numbers do:
+            //
+            //   rows climbs, painted climbs  -> the panel is fine
+            //   rows climbs, painted still   -> text written, no repaint
+            //   rows frozen                  -> the panel is not called
             let _relay_seq = 0;
-            window.log = function (message) {
+            function _ui_stats() {
                 try {
-                    let line = String(message).replace(/\u0001stage:/g, "")
-                        .replace(/[\r\n]+/g, " ");
-                    if (line.length > 380) line = line.slice(0, 380);
-                    if (line) {
-                        const packet = "L" + (++_relay_seq) + ":" + line;
-                        // UDP log lines are best-effort; repeat the same
-                        // sequence number so the board can drop duplicates.
-                        for (let i = 0; i < 3; i++) udp_tx(packet);
-                    }
+                    const ui = globalThis.__CIV_UI_STATS__;
+                    if (!ui) return "";
+                    return " [ui rows=" + (ui.received || 0) +
+                        " painted=" + (ui.painted || 0) +
+                        " pct=" + Math.round(ui.percent || 0) + "]";
+                } catch (e) {
+                    return " [ui ?]";
+                }
+            }
+            function relay(record) {
+                try {
+                    let line = record && record.text;
+                    if (!line) return;
+                    // The suffix is measured, not assumed: it grows with the
+                    // counters. Budget = buffer minus the sequence prefix,
+                    // minus the level tag, minus the suffix.
+                    const stats = _ui_stats();
+                    const budget = TX_MAX - 12 - 2 - stats.length;
+                    if (line.length > budget) line = line.slice(0, Math.max(0, budget));
+                    // The level character is rebuilt from the record so the
+                    // board sees the same tagged stream it always has: the
+                    // serial log is the diagnostic view and keeps the level.
+                    const packet = "L" + (++_relay_seq) + ":" +
+                        "\u000f:" + line + stats;
+                    // Sent once, not three times.
+                    //
+                    // udp_tx writes the line byte by byte through write8, and
+                    // every write8 is a full call_rop chain. A 380-byte line
+                    // therefore costs ~380 ROP invocations, and the old
+                    // triple-send made it ~1140 -- tens of milliseconds during
+                    // which the JS thread could not paint. That is the lag
+                    // people saw: the panel was not slow, the log path was
+                    // spending the frame budget on the serial mirror.
+                    //
+                    // Sequence numbers still let the board drop duplicates, and
+                    // a lost log line is acceptable; a lagging install is not.
+                    udp_tx(packet);
                 } catch (e) {}
-                return _relay_old_log.apply(this, arguments);
-            };
+            }
+            if (typeof addSink === "function") {
+                // Third argument: replay what was logged before this relay
+                // existed. It is registered once the socket is up, and a payload
+                // that died earlier used to leave no trace at all -- that is how
+                // a mount bug looked like a hang for three runs.
+                addSink("serial", relay, true);
+            }
+
 
             await probe_game_time();
 
@@ -181,6 +263,13 @@
             async function finish_install() {
                 if (finished) return;
                 finished = true;
+                // What arrived and what was rejected, before anything is
+                // written. Without this line a failed install said only that
+                // some chunk was invalid, with no count of how many were.
+                await log(LOG_I + "rx " + rx + " packets, " +
+                    (gotT + gotJ + gotC + gotS) + " chunks stored, " +
+                    badRx + " unreadable, " + badChunks + " rejected, " +
+                    (Date.now() - started) + " ms");
                 for (let k = 0; k < 3; k++) udp_tx("D");
                 if (stages.includes("dev"))
                     globalThis.__CIVSWITCH_DEV__ = true;
@@ -275,6 +364,28 @@
                 }
                 await log(LOG_O + "Install finished");
                 await log(LOG_O + "Restart Civ7 then Load Game");
+                // The loader below blocks inside recv() -- a synchronous ROP
+                // call -- so the main thread never gets another chance to paint.
+                // Everything written in the seconds after the last write() call
+                // therefore stays off screen: the panel froze on FS#30 with the
+                // install actually finished. Hand the compositor several real
+                // frames before entering that loop.
+                await settle_frames(6);
+            }
+
+            // Give the console time to actually paint. requestAnimationFrame
+            // alone is not enough: it only schedules work for the next frame,
+            // and this console composites on its own schedule. Alternating rAF
+            // with a macrotask budget lets both the layout and the composition
+            // complete.
+            async function settle_frames(count) {
+                for (let i = 0; i < count; i++) {
+                    await new Promise(function (resolve) {
+                        var raf = globalThis.requestAnimationFrame;
+                        if (raf) raf(function () { setTimeout(resolve, 32); });
+                        else setTimeout(resolve, 32);
+                    });
+                }
             }
 
             async function try_finish() {
@@ -307,7 +418,7 @@
                 if (finished) continue;
                 let s;
                 try { s = fast_str(buf, n); } catch (e) { s = ""; }
-                if (!s) continue;
+                if (!s) { badRx++; continue; }
                 try {
                     const c = s[0], p = s.indexOf(':');
                     if (c === 'M') {
@@ -318,8 +429,34 @@
                     if (c === 'T' || c === 'J' || c === 'K' || c === 'S') {
                         const arr = c === 'T' ? tpl : c === 'J' ? js : c === 'K' ? cfs : start;
                         const i = +s.slice(1, p);
-                        if (!arr[i]) {
-                            arr[i] = s.slice(p + 1);
+                        if (i >= 0 && !arr[i]) {
+                            const body = s.slice(p + 1);
+                            // Validate here, not at assembly time.
+                            //
+                            // A chunk is base64: every character must be in the
+                            // alphabet, the length must be a multiple of four,
+                            // and only the last chunk of a stream may carry
+                            // padding. A chunk that fails is not stored, so the
+                            // repair request sees a hole and asks for it again.
+                            //
+                            // This matters because a damaged chunk used to sit
+                            // in the array looking present, so the install would
+                            // run to completion and only then fail -- inside the
+                            // write, with no way to retry. The damage was real
+                            // and reproducible (one chunk, tail replaced by
+                            // 0x3F), so the fix is to notice it on arrival.
+                            let damaged = "";
+                            if (body.length % 4) damaged = "length " + body.length;
+                            else if (!/^[A-Za-z0-9+/]+={0,2}$/.test(body))
+                                damaged = "invalid characters";
+                            if (damaged) {
+                                badChunks++;
+                                if (badChunks <= 6)
+                                    await log(LOG_E + "chunk " + c + i +
+                                        " rejected (" + damaged + "); will re-request");
+                                continue;
+                            }
+                            arr[i] = body;
                             if (c === 'T') gotT++;
                             else if (c === 'J') gotJ++;
                             else if (c === 'K') gotC++;
