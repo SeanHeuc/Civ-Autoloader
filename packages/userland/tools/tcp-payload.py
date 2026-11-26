@@ -117,6 +117,8 @@ def main() -> int:
     ap.add_argument("--out", default="", help="append raw lines to this file")
     ap.add_argument("--watch", action="store_true",
                     help="keep retrying until the console is listening")
+    ap.add_argument("--resend", action="store_true",
+                    help="send the payload again after each run (default: once)")
     ap.add_argument("--quiet", action="store_true",
                     help="only print stage, ok and err")
     args = ap.parse_args()
@@ -153,7 +155,12 @@ def main() -> int:
             sink.flush()
         send_payload(connection, data)
         follow(connection, sink, args.quiet)
-        if not args.watch:
+        # One payload per connection by default. The console's loader loops
+        # back to accept() when the payload returns, so a --watch that resends
+        # turns a finished run into an endless series of runs -- each one
+        # re-running the exploit and leaving its own /hole behind. --watch is
+        # for waiting for the listener to appear, not for repeating the work.
+        if not args.resend:
             break
         print("waiting for the console to come back...",
               file=sys.stderr, flush=True)
