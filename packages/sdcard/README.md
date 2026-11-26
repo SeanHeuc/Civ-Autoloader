@@ -33,6 +33,23 @@ The resulting SD layout:
 /licenses/...
 ```
 
+## Switch 1 titles
+
+`hen/main` carries the [kaihen-switch1-titles][s1] change: holding R on a
+Switch 1 game opens hbmenu in that game's process, without needing a Switch 2
+game first. Stock HEN only armed Switch 2 content attributes, so an R-held
+Switch 1 launch just started the game.
+
+The first R-launch of a Switch 1 game builds the shared donor package on the
+console (`/kaihen/bin/s1/default.nsp`, about 15 seconds, the game starts
+normally while it is written). Every R-launch after that opens hbmenu. The
+package contains that game's own code, so it is built from your copy and is
+not something to share. A game can also have its own package at
+`/kaihen/bin/s1/<program ID>.nsp`, which HEN prefers; delete either file to
+have HEN build it again.
+
+[s1]: https://github.com/ignotusbucius/kaihen-switch1-titles
+
 ## hbmenu version
 
 `hbmenu.nro` is from the **kaiHEN 20261116** release: ounce-hbmenu
