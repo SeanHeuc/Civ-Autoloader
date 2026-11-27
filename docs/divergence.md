@@ -55,26 +55,39 @@ provided. Run it after every merge.
 
 ## Debug mode (R1 at Load Game)
 
-`persist/core.js` polls the standard gamepad for a short window before it
-replaces the game's UI: tap R1 (button 5) repeatedly after choosing **Load
-Game**, until the panel appears. The Load Game menu may consume the first
-press, so a single hold is not enough. A press after the panel is also caught
-by the gamepad poll and the engine's R1 action names.
+The Gamepad API exists in the save payload but returns **zero pads**, so
+`navigator.getGamepads()` cannot see R1. The game's own input system exposes
+R1 as the `navigate-input` event `nav-shell-next`:
 
-- `src/core/autoloader-fs.mjs` stops filtering its address-level detail to the
-  milestone prefixes.
-- `packages/userland/lib/ui.mjs` shows `debug` lines (dim) and stops running the
-  copy table over them, so a diagnostic line containing "Cleanup failed" cannot
-  end the panel.
-- `src/core/visuals.mjs` still polls the gamepad and accepts the engine's R1
-  action names; the first R1 press latches the same flag if the early poll
-  missed it.
-- The verbose **collection** stays on in every run (`VERBOSE_LOGGING = true`);
-  R1 changes what is shown, not the heap/timing. Y only toggles verbose
-  emission at runtime; it is not a debug trigger.
+```text
+InputNavigationAction.SHELL_NEXT = 64
+InputKeys.PAD_RSHOULDER = 134
+```
 
-The old startup line `Verbose logging is on (controller Y toggles the mode).` is
-gone; the debug run announces itself once.
+`src/core/visuals.mjs` listens for `navigate-input` and calls
+`requestDebugMode()` on `nav-shell-next` START/HOLD. L1 is
+`nav-shell-previous` (`SHELL_PREVIOUS = 128`). Press R1 after the panel
+appears; no Gamepad polling and no guessed action names are involved.
+
+The verbose **collection** stays on in every run (`VERBOSE_LOGGING = true`);
+R1 changes what is shown, not the heap/timing. Y only toggles verbose emission
+at runtime; it is not a debug trigger.
+
+### Debug chat path (separate from the autoloader)
+
+`python3 tools/make_payload.py --plain` builds a chat payload that leaves
+`remote_js_loader()` in place. The board sends it over the lobby; the game runs
+the userland exploit and opens TCP `:9026`. From the Mac:
+
+```sh
+python3 packages/userland/tools/tcp-raw-payload.py <console-ip> \
+    packages/userland/tools/input-probe2.js --out logs/input-probe2.log
+```
+
+This is the stage-one raw/FIN protocol, not the stage-two length-prefixed one.
+No save is installed and no autoloader stage runs. The probe discovered the
+input API above; keep it for future game-API work. Restore the normal chat
+payload with `python3 tools/make_payload.py` (no `--plain`) afterwards.
 
 ## Upstream sync log
 

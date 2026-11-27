@@ -39,6 +39,8 @@ def main() -> int:
         command += ["--core", argv[at + 1]]
     if "--no-ui" in argv:
         command.append("--no-ui")
+    if "--plain" in argv:
+        command.append("--plain")
     rc = subprocess.run(command).returncode
     return rc
 
