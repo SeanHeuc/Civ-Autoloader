@@ -1,4 +1,4 @@
-# civ-autoloader
+# Civ-Autoloader
 
 Autoloader for **Civilization VII** on Switch 2.
 
