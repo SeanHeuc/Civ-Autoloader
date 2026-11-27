@@ -44,8 +44,20 @@ export function installDebugInput(onDebug) {
         } catch (ignored) {}
         if (typeof onDebug === "function") onDebug();
     }
-    window.addEventListener("navigate-input", handle, true);
+    // The event can be dispatched on window, document, or a shell element;
+    // the probe attached to all three and caught it. Cover the whole path.
+    const targets = [];
+    function listen(target) {
+        if (!target || typeof target.addEventListener !== "function") return;
+        target.addEventListener("navigate-input", handle, true);
+        targets.push(target);
+    }
+    listen(window);
+    listen(globalThis.document);
+    listen(globalThis.document && globalThis.document.body);
+    listen(globalThis.document && globalThis.document.documentElement);
     return function detach() {
-        window.removeEventListener("navigate-input", handle, true);
+        for (const target of targets)
+            target.removeEventListener("navigate-input", handle, true);
     };
 }
