@@ -245,8 +245,13 @@ static void run_install(InstallerKind kind) {
     install_result = installer_run_over_ldn(host, kind, show_install_progress);
     install_tested = true;
     // The save is on the card once the console answers I:OK: no retry is
-    // possible in this session, so drop LDN and show the result.
-    if (install_result.completed) close_station();
+    // possible in this session, so drop LDN and show the result. Wait briefly
+    // first: I:OK is sent before the console's last two log lines, and a relay
+    // send to a peer that already left blocks the console's JS thread.
+    if (install_result.completed) {
+        svcSleepThread(2000000000ULL);
+        close_station();
+    }
 }
 
 // R / ZR pressed with no lobby joined: start immediately when exactly one

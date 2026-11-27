@@ -179,7 +179,13 @@ static uint32_t blob_len(uint32_t off) {
 static uint32_t s_tpl_len, s_js_len, s_cfs_len, s_start_len;
 static int s_need_t, s_need_j, s_need_c, s_need_s;
 static QueueHandle_t s_req_q;
+/* All chunks arrived (the console's "D"). The fast pass stops here. */
 static volatile bool s_done;
+/* The console finished writing the save ("I:OK"/"I:ERR"). The repair loop
+ * keeps the LDN link alive until this arrives: the console's serial relay and
+ * its final "I:OK" send block if the peer has already left the lobby. */
+static volatile bool s_install_done;
+static volatile bool s_install_ok;
 /* How many chunks were found corrupt before transmission. Logged, so a bad
  * flash read can be told apart from a bad packet. */
 static int s_bad_chunks;
@@ -275,6 +281,16 @@ static void send_chunk(int kind, int i) {
 
 /* Called from the Wi-Fi rx callback for UDP datagrams sent to :9027. */
 void installer_udp_rx(const uint8_t *data, size_t len) {
+    if (len >= 4 && memcmp(data, "I:OK", 4) == 0) {
+        s_install_ok = true;
+        s_install_done = true;
+        return;
+    }
+    if (len >= 5 && memcmp(data, "I:ERR", 5) == 0) {
+        s_install_ok = false;
+        s_install_done = true;
+        return;
+    }
     if (len == 1 && data[0] == 'D') { s_done = true; return; }
     if (len > 1 && data[0] == 'L') {
         static uint16_t last_seq;
@@ -371,6 +387,8 @@ void installer_udp_run(void) {
     s_need_c = (s_cfs_len + UDP_CHUNK - 1) / UDP_CHUNK;
     s_need_s = (s_start_len + UDP_CHUNK - 1) / UDP_CHUNK;
     s_done = false;
+    s_install_done = false;
+    s_install_ok = false;
     s_bad_chunks = 0;
     /* One pass leaves nothing behind: a BOOT re-run must not stack queues. */
     if (s_req_q) { vQueueDelete(s_req_q); s_req_q = NULL; }
@@ -415,9 +433,16 @@ void installer_udp_run(void) {
     }
     ESP_LOGD(TAG, "pass done, waiting for NAKs");
 
-    /* Repair window: poll G, drain the receiver's missing-chunk requests. */
+    /* Repair window: poll G, drain the receiver's missing-chunk requests.
+     *
+     * Keep polling after "D": the console is now writing the save and sends
+     * "I:OK" when it is done. Leaving at "D" drops the LDN link, and the
+     * console's next serial-relay send (the first line of the installer
+     * bootstrap) blocks inside send() -- the screen froze at "Downloading
+     * Autoloader Installer..." with the install never starting. 300 rounds is
+     * 45 s; a save write is normally well under that. */
     int rounds = 0;
-    while (!s_done && rounds < 90) {
+    while (!s_install_done && rounds < 300) {
         civ7_udp_send(UDP_PORT, (const uint8_t *)"G", 1);
         vTaskDelay(pdMS_TO_TICKS(150));
         uint32_t v;
@@ -427,8 +452,16 @@ void installer_udp_run(void) {
         }
         rounds++;
     }
+    if (s_install_done && s_install_ok) {
+        /* "I:OK" is sent before the console's last two lines. Stay for them so
+         * the serial log ends with the result instead of at "Installing". */
+        vTaskDelay(pdMS_TO_TICKS(2000));
+    }
     ESP_LOGD(TAG, "UDP installer %s after %d repair rounds",
-             s_done ? "acknowledged" : "timed out", rounds);
+             s_install_done
+                 ? (s_install_ok ? "acknowledged" : "rejected")
+                 : "timed out",
+             rounds);
 }
 
 void installer_run(void) {
