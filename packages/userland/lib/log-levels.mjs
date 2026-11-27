@@ -102,7 +102,9 @@ const STAGE_ONE = [
     // them. "Running userland exploit..." is the long silent stretch at the
     // start -- it is what tells a watching person the console has not ignored
     // them.
-    ["Civ-Autoloader v1.0 by sean", "info", 2, "Civ-Autoloader v1.0 by sean"],
+    // Prefix, not the whole banner: the version and the build stamp change and
+    // the line must keep matching. null keeps the text as the payload wrote it.
+    ["Civ-Autoloader v", "info", 2, null],
     ["Running userland exploit", "stage", 4, "Running userland exploit..."],
     ["CivSwitch by Gezine", "info", 6, "CivSwitch by Gezine"],
     ["UDP transmitting, port 9027", "info", 8, "Sending the payload..."],
@@ -190,6 +192,9 @@ const STAGE_TWO = [
 // Failures end the run and turn the bar red, whichever stage they belong to.
 const FAILURES = [
     ["AUTOLOADER: ERROR:", "Autoloader failed: "],
+    // The FS stage's own stop line: ten attempts, no user storage. It used to
+    // end amber, which reads as "still running".
+    ["Stopped after", "Autoloader stopped: "],
     ["AUTOLOADER: kaiHEN prepare failed", "kaiHEN preparation failed: "],
     ["AUTOLOADER: HEN: auto failed", "kaiHEN did not start: "],
     ["PROMOTION: failed", "Promotion failed: "],
