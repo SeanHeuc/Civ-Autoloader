@@ -51,6 +51,13 @@ The SD card is required for kaiHEN (`hbmenu.nro`, `kaihen/`). Without it the
 FS stage still completes, but kaiHEN preparation stops with an on-screen
 message that names the missing files.
 
+The ESP32 firmware is built for the **ESP32-S3 with 16 MB flash**. PSRAM is
+disabled, so an N16 module (16 MB flash, no PSRAM) is sufficient and the R8
+PSRAM is unused. 8 MB and 4 MB modules are not supported by the current build;
+they would need a rebuild with a different flash size and partition table.
+**ESP32-S2 is not supported**: the firmware targets the S3, and the S2 has no
+USB Serial/JTAG console and only one core.
+
 ## Quick start — ESP32
 
 ### 1. Prepare the SD card
@@ -60,7 +67,7 @@ python3 packages/sdcard/stage.py
 ```
 
 Copy the **contents** of `packages/sdcard/contents/` to the root of the SD
-card. It must look like this:
+card, then insert it into the Switch 2. The files are:
 
 ```text
 /hbmenu.nro
@@ -97,7 +104,13 @@ made with `--debug` (`-DCIV7_HOLD_LOBBY=ON`): the board then stays in the lobby
 after the pass so console log lines keep arriving over LDN, and **BOOT** leaves
 the lobby.
 
-### 3. Install the save
+### 3. (optional) Join N-Hole
+
+Join the `N-Hole` hotspot from the Switch 2. Civ VII runs faster on the fake
+network and stays offline. The board leaves the hotspot while it runs an
+install, so rejoin it after the board returns.
+
+### 4. Install the save
 
 1. On the Switch 2: start Civ VII, then
    `MULTIPLAYER -> WIRELESS -> CREATE GAME -> HOST LOBBY`. Leave the lobby open.
@@ -119,7 +132,7 @@ the lobby.
 5. **Close Civ VII completely**, start it again, choose **Load Game**, and
    load `XSTRIG.Civ7Save`.
 
-### 4. Watch stage two
+### 5. Watch stage two
 
 The screen switches to the autoloader panel and runs:
 
