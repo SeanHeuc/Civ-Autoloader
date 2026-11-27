@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-11-15",
-  "note": "CivSwitch is vendored at packages/userland/civswitch/core.js. CivSwitchFS and kaihen are submodules; the base commits are provenance, not build inputs.",
+  "generated_at": "2026-11-27",
+  "note": "CivSwitch is vendored at packages/userland/civswitch/core.js. CivSwitchFS and kaihen are submodules. The upstream sync log lives in docs/divergence.md.",
   "upstream": {
     "CivSwitch": {
       "url": "https://github.com/SeanHeuc/CivSwitch",
@@ -9,7 +9,7 @@
     },
     "CivSwitchFS": {
       "url": "git@github.com:SeanHeuc/CivSwitchFS.git",
-      "base_commit": "cdc3397306d0be3c10feea82d112c80e47558653",
+      "base_commit": "1685978e7d67eb94483fa4536ffa9b73ed5ca72b",
       "overlay": [
         "src/core.js",
         "src/core/autoloader.mjs",
@@ -18,24 +18,26 @@
         "src/core/config.mjs",
         "src/core/promotion.mjs",
         "src/core/visuals.mjs"
-      ]
+      ],
+      "local_branch": "ui",
+      "local_commit": "e554ecb"
     },
     "kaihen": {
       "url": "git@github.com:SeanHeuc/kaihen.git",
-      "base_commit": "5ac772560698b325551db014478a5a43e941474c",
+      "base_commit": "8f76252273dd6b60d53c77d9b2a9e602ed2415e9",
       "patches": [
-        "common/code_mount_request.hpp",
-        "common/loader_gate.hpp",
+        "hen/source/donor_build.cpp",
+        "hen/source/donor_build.hpp",
+        "hen/source/donor_layout.hpp",
+        "hen/source/game_arm.cpp",
+        "hen/source/game_arm.hpp",
+        "hen/source/game_title.hpp",
+        "common/package.hpp",
         "common/sd_writer.cpp",
-        "common/sd_writer.hpp",
-        "hen/source/log.cpp",
-        "hen/source/log.hpp",
-        "hen/source/server.cpp",
-        "ro/source/control.cpp",
-        "ro/source/control.h",
-        "ro/source/fs_memory.cpp",
-        "ro/source/mapping.cpp"
-      ]
+        "common/sd_writer.hpp"
+      ],
+      "local_branch": "switch1-titles",
+      "local_commit": "6183d16"
     }
   },
   "sdcard": {
@@ -51,15 +53,16 @@
     },
     "hen/main": {
       "project": "SeanHeuc/kaihen",
-      "sha256": "7220bbc935cb364aeb1f7381d442ea4e22c6bf767e18e4eb5dd8a6bb44a9265a"
+      "sha256": "716ef0bcbad7b092819835c3de483103b07de2738cb351777853a12ff27439fa",
+      "variant": "switch1-titles"
     },
     "ro/main": {
       "project": "SeanHeuc/kaihen",
-      "sha256": "a9a60df28f942b5a26ce55772d2185203182d4fa9feba5a2b574b7e39eb74f42"
+      "sha256": "0666fffacc31addf2cc2f19fddec76aa7071bf3fab911330aa42f753abb11828"
     },
     "bootstrap.bin": {
       "project": "SeanHeuc/kaihen",
-      "sha256": "dee76b820d4504e39ba360e238226a0c96665a443bfd0cb334e34ba38b4c068d"
+      "sha256": "3ebdf2613f9ef27c3c449dee84abac68d40745684ec44906e5f0f4cc32a153d6"
     },
     "plugins/ftpd.nso": {
       "project": "OunceShell/switch2/third_party/ftpd",
