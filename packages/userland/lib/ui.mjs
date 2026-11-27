@@ -43,6 +43,7 @@ const COLORS = {
     muted: "#a1a1aa",
     dim: "#52525b",
     info: "#d4d4d8",
+    debug: "#52525b",
     stage: "#fbbf24",
     ok: "#34d399",
     err: "#fb7185"
@@ -102,7 +103,9 @@ const MAX_ROWS = Math.max(8, Math.floor(
 // Unmarked lines -- no level at all -- are developer detail and never reach the
 // panel. The FS payload emits per-wave timing tables that way, by the thousand.
 function shouldShow(level) {
-    return level !== "debug";
+    // Debug is the development channel. The R1 debug run opts into showing it
+    // on the panel as well; normal runs keep the screen to info and above.
+    return level !== "debug" || globalThis.__AUTOLOADER_DEBUG__ === true;
 }
 
 const STAGE_ONE_DONE = "Restart Civ7 then Load Game";
@@ -474,12 +477,13 @@ export function installAutoloaderUI() {
             state.progress(record.percent, record.label);
             return true;
         }
-        // Debug never reaches the screen. It is still produced, and the serial
-        // and TCP sinks carry it for development.
-        if (record.level === "debug") return true;
-
+        // Debug normally never reaches the screen. The serial and TCP sinks
+        // carry it; the R1 debug run opts into showing it here too.
         if (!shouldShow(record.level)) return true;
-        const described = describe(record.text);
+        // Do not run the copy table over debug detail: a diagnostic line that
+        // happens to contain "Cleanup failed" must not end the panel.
+        const described = record.level === "debug" ? null
+            : describe(record.text);
 
         state.received++;
         const level = described ? described.level : record.level;
