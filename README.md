@@ -28,14 +28,14 @@ progress bar.
 
 | Entry | Host | Status |
 |---|---|---|
-| **ESP32-S3** | fully offline board | **tested** — full auto, local time, Switch 2 23.0.1 |
-| **Switch 1 NRO** | second console | transport tested; **1.0 beta** is on the Switch 1 SD, hardware test in progress |
+| **ESP32-S3** | fully offline board | **tested** — full auto, offline, Switch 2 23.0.1 |
+| **Switch 1 NRO** | second console | **tested** — 1.0 beta, Switch 2 23.0.1 |
 | **Linux PC** | Linux + Wi-Fi radio | builds; not tested on hardware yet |
 
 The ESP32 path has completed the whole chain — install, `Load Game`,
 CivSwitchFS, kaiHEN, hbmenu — and the panel now shows the console's local
-time. The NRO uses the same save and the same protocol over LDN; the current
-1.0 beta NRO is on the Switch 1 SD and is the last hardware pass to confirm.
+time. The Switch 1 NRO uses the same save and the same protocol over LDN; the
+1.0 beta NRO has also completed the chain on hardware.
 
 ## What you need
 
@@ -45,13 +45,13 @@ time. The NRO uses the same save and the same protocol over LDN; the current
 | Game | Civilization VII **1.0.0 physical cartridge** |
 | Host | an ESP32-S3 (16 MB flash), **or** a Switch 1 with homebrew, **or** Linux with a Wi-Fi radio |
 | Keys | your own `prod.keys` (ESP32 and Linux only; the NRO does not need them) |
-| SD card | **microSD Express**, exFAT (recommended) or FAT32 for smaller cards |
+| SD card | **microSD Express** recommended; microSD also works. Use exFAT if the firmware supports it, otherwise FAT32. |
 
 The SD card is required for kaiHEN (`hbmenu.nro`, `kaihen/`). Without it the
 FS stage still completes, but kaiHEN preparation stops with an on-screen
 message that names the missing files.
 
-## Quick start — ESP32 (tested)
+## Quick start — ESP32
 
 ### 1. Prepare the SD card
 
@@ -124,7 +124,7 @@ the lobby.
 The screen switches to the autoloader panel and runs:
 
 ```text
-Civ-Autoloader v1.0 beta (build ...)
+Civ-Autoloader v1.0 beta by sean (build ...)
 Preparing file-system access...
 ...
 Preparing kaiHEN...
@@ -139,13 +139,50 @@ The bar ends green at 100% and the header says `finished`. hbmenu comes up.
 > known consequence of the elevated fsp-srv handle that is deliberately left
 > open for kaiHEN. Hold the power button for ~15 seconds to power off.
 
-## Switch 1 NRO
+## N-Hole: the ESP32's fake network
 
-A second console runs the installer as homebrew, so no PC and no `prod.keys`
+N-Hole is the board's second job, independent of the save installer. After an
+LDN pass the radio becomes an open Wi-Fi access point:
+
+| Item | Value |
+|---|---|
+| SSID | `N-Hole` (open, no password) |
+| Board address | `192.168.4.1` |
+| Services | DNS on UDP `:53`, HTTP on TCP `:80` |
+| Clients | up to 4 |
+
+It is the board's idle state: power-on comes up there, and every install
+returns to it.
+
+**A fake internet for Civ VII.** The board answers Nintendo's connectivity
+hosts (`ctest.cdn.nintendo.net`, `ctest.srv.nintendo.net`,
+`conntest.nintendowifi.net`) with `200 OK`, other `*.nintendo.*` names with
+`0.0.0.0`, and every other name with NXDOMAIN. Civ VII sees a working
+connectivity check instead of waiting on an unreachable internet, so its
+menus, lobby and save loading stay responsive. Cloud saves are unavailable by
+design.
+
+**The Switch 2 is kept off the internet.** N-Hole has no uplink: DNS is a
+sinkhole and no traffic is forwarded. That is deliberate — the console stays
+offline while the autoloader runs.
+
+**The same fake LAN is usable from a PC.** Join `N-Hole` from the computer and
+reach the console's services on that LAN, for example the console's FTP server
+(`ftpd`, usually port `5000`) for copying saves, screenshots or homebrew files.
+The console's address on `192.168.4.0/24` is shown by its ftpd screen; the
+board itself is `192.168.4.1`. The AP has no internet uplink, so keep the
+computer's normal connection on another interface if you need the internet at
+the same time.
+
+To go back to the board's LDN mode, press **BOOT** once; it leaves N-Hole and
+starts one install, then returns. In a debug build (`CIV7_HOLD_LOBBY`) the
+board stays in the lobby after the pass until BOOT is pressed, so N-Hole does
+not come back automatically.
+
+## Switch 1 homebrew
+
+A hacked switch 1 console runs the installer as homebrew, so no PC and no `prod.keys`
 are needed. Both consoles must be close together (local wireless only).
-
-Requirements: Switch 1 homebrew, `ldn_mitm` (or any `ldn:u` MITM) **removed**
-and the console rebooted, Civ VII 1.0.0 on the Switch 2.
 
 Build:
 
@@ -483,8 +520,8 @@ lobby.
 - **All single-player saves are replaced** by the installer.
 - **The embedded build has no TCP log.** Use the screen or a manual build.
 - **The Linux entry is untested** on hardware.
-- **The Switch 1 NRO 1.0 beta build is on the Switch 1 SD; the current hardware
-  pass is in progress.** The transport was tested with an earlier build.
+- **The Switch 1 NRO 1.0 beta build is tested.** It uses the same save and
+  protocol as the ESP32 path.
 - **The heap layout is calibrated.** The 500 KiB payload buffer, the worker
   roles, and the timing table are part of the exploit; changes need a full run.
 - **The NRO needs `ldn_mitm` removed** and applet mode (or a Civ VII title
