@@ -167,7 +167,7 @@ static uint32_t blob_len(uint32_t off) {
 /* 1400 bytes: the receiver's buffer is 2048 and the prefix is 6, so this is
  * the largest chunk that still fits with room to spare. Fewer packets means
  * less of the 1 ms-per-chunk pacing and fewer chances for the radio to drop
- * one: the template alone is 1406 packets at 1100 bytes. */
+ * one. At 1100 bytes the template alone was 1406 packets; at 1400 it is 1105. */
 #define UDP_CHUNK 1400
 #define UDP_PORT 9027
 
@@ -353,6 +353,7 @@ void installer_udp_run(void) {
     s_need_c = (s_cfs_len + UDP_CHUNK - 1) / UDP_CHUNK;
     s_need_s = (s_start_len + UDP_CHUNK - 1) / UDP_CHUNK;
     s_done = false;
+    s_bad_chunks = 0;
     /* One pass leaves nothing behind: a BOOT re-run must not stack queues. */
     if (s_req_q) { vQueueDelete(s_req_q); s_req_q = NULL; }
     s_req_q = xQueueCreate(512, sizeof(uint32_t));

@@ -18,10 +18,14 @@
 // also where the copy lives. This module decides how things look, never what
 // they say.
 
-import {parseLogLine, describe, normalizeLine} from "./log-levels.mjs";
+import {parseLogLine, describe, isFatal, normalizeLine} from "./log-levels.mjs";
 import {addSink} from "./log.mjs";
 
 const UI_KEY = "__CIV_AUTOLOADER_UI__";
+
+// The version the build injected. Guarded: the test harness flattens this
+// module without the define, and a bare reference would throw there.
+const VERSION = typeof __CIV_VERSION__ === "string" ? __CIV_VERSION__ : "";
 
 // The console ships two faces of one family: -r_std regular, -db_std bold.
 // Only 400 and 700 exist; an intermediate weight makes WebKit reach for a face
@@ -196,7 +200,7 @@ export function installAutoloaderUI() {
         el(document, "span", {
             position: "absolute", top: "0", left: "152px", height: HEADER_H + "px",
             lineHeight: HEADER_H + "px", color: COLORS.dim
-        }, "v1.0"));
+        }, VERSION ? "v" + VERSION : ""));
     const phase = el(document, "span", {
         position: "absolute", top: "0", right: "20px", height: HEADER_H + "px",
         lineHeight: HEADER_H + "px", maxWidth: (PANEL_W - 320) + "px",
@@ -399,7 +403,13 @@ export function installAutoloaderUI() {
             // One stage, one bar: never move backwards. The copy table can
             // report a lower figure for a later line (a retry, a re-check) and
             // a bar that jumps back reads as a failure.
-            pendingProgress = Math.max(state.percent, Math.max(0, Math.min(100, percent)));
+            //
+            // Compare against the pending value, not state.percent: a burst of
+            // updates can arrive before the next frame, and state.percent is
+            // only written when the frame paints. 60 then 50 in one burst used
+            // to leave 50 pending because state.percent was still 0.
+            const floor = pendingProgress === null ? state.percent : pendingProgress;
+            pendingProgress = Math.max(floor, Math.max(0, Math.min(100, percent)));
         }
         if (text) pendingLabel = text;
         invalidate();
@@ -486,7 +496,9 @@ export function installAutoloaderUI() {
         if (described && described.percent !== null)
             state.progress(described.percent, shown);
         if (level === "stage") state.setPhase(shown);
-        if (level === "err") state.finish(false);
+        // Red does not mean stopped: a rejected chunk or a failed attempt is
+        // followed by a retry. Only the explicit stop lines end the bar.
+        if (level === "err" && isFatal(record.text)) state.finish(false);
         // The closing pair: "Install finished" is the end of the work and stays
         // amber, "Restart Civ7 then Load Game" is the outcome and turns the bar
         // green. Only the second one finishes the panel -- finishing on the

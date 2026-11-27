@@ -24,9 +24,9 @@ ui.mjs           主机屏幕上的面板
 
 - **第一阶段**（装存档）：payload 由板子经 UDP `:9027` 送进主机，日志经串口
   回板子转发。
-- **第二阶段**（Load Game）：存档里的 standalone 起面板并监听 TCP `:9026`，
-  payload 由 Mac 送进去；日志经同一个 socket 回来。游戏崩溃时连接断开，
-  但崩溃前的每一行已经发出去了。
+- **第二阶段**（Load Game）：存档里的 standalone 起面板。发布构建把 payload
+  内嵌在存档里，直接执行；开发构建（`--manual-payload`）才监听 TCP `:9026`，
+  payload 由 Mac 送进去，日志经同一个 socket 回来。
 
 ## 级别决定可见性
 
@@ -52,8 +52,9 @@ ui.mjs           主机屏幕上的面板
 **它不决定一行是否显示。** 可见性由级别决定 —— 否则新加的行会静默消失，
 直到有人想起往表里补一条。
 
-`FAILURES` 是唯一的例外：匹配到的行会被标成 `err` 并把进度条变红，因为那些
-文案本身就是失败。
+`FAILURES` 是唯一的例外：匹配到的行会被标成 `err` 并结束进度条（变红），
+因为那些行确实终止了本次运行。普通 `err` 行只变红，不结束 —— 被重试的失败
+（`Attempt failed`、坏块重传、监听器重建）不该把面板冻在失败状态。
 
 ## 第二阶段：手动 payload（开发用）
 
@@ -72,7 +73,7 @@ node tools/persist-build.mjs --manual-payload
 ```sh
 cd /path/to/Projects/ns2
 python3 civ-autoloader/packages/userland/tools/tcp-payload.py \
-    <console-ip> --watch --out /tmp/stage2.log
+    <console-ip> --watch --out logs/stage2.log
 ```
 
 屏幕上出现 `Waiting for the payload...` 后再运行。

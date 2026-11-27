@@ -8,8 +8,10 @@
 // This build tests native LDN and the Civilization VII Remote JS Loader bootstrap.
 #define MAX_NETWORKS 24
 
-#define APP_TITLE "civ-autoloader NX by sean"
-#define APP_VERSION "v0.10"
+// APP_TITLE / APP_VERSION come from source/version.h, generated from
+// packages/userland/version.json so the NRO, the chat payload and the persist
+// payload all report the same version.
+#include "version.h"
 
 static LdnNetworkInfo networks[MAX_NETWORKS];
 static int network_count;
@@ -38,7 +40,7 @@ static PendingAction pending_action;
 
 static void show_progress(unsigned sent, unsigned total) {
     consoleClear();
-    printf("%s %s\n\n", APP_TITLE, APP_VERSION);
+    printf("%s v%s\n\n", APP_TITLE, APP_VERSION);
     printf("Sending game chat: %u/%u\n", sent, total);
     printf("Keep the Switch 2 lobby open.\n");
     consoleUpdate(NULL);
@@ -47,7 +49,7 @@ static void show_progress(unsigned sent, unsigned total) {
 static void show_install_progress(const char *message, unsigned step,
                                   unsigned total) {
     consoleClear();
-    printf("%s %s\n\n", APP_TITLE, APP_VERSION);
+    printf("%s v%s\n\n", APP_TITLE, APP_VERSION);
     printf("%s\n", message);
     if (total) printf("Progress: %u/%u\n", step, total);
     printf("\nDo not close the game or either console.\n");
@@ -67,7 +69,7 @@ static void report(const char *operation, Result result) {
 static void guard_block(PadState *pad) {
     for (;;) {
         consoleClear();
-        printf("civ-autoloader NX v0.1.0\n\n");
+        printf("%s v%s\n\n", APP_TITLE, APP_VERSION);
         printf("BLOCKED: ldn_mitm plugin detected\n\n");
         printf("ldn_mitm is intercepting the local\n");
         printf("wireless service. This app needs real\n");
@@ -97,7 +99,7 @@ static void guard_block(PadState *pad) {
 static void app_mode_block(PadState *pad, const LdnGuardInfo *guard) {
     for (;;) {
         consoleClear();
-        printf("civ-autoloader NX v0.1.0\n\n");
+        printf("%s v%s\n\n", APP_TITLE, APP_VERSION);
         printf("PLEASE USE APPLET MODE\n\n");
         printf("This app is running in application\n");
         printf("mode (hold-R title override). In\n");
@@ -271,7 +273,7 @@ static void request_install(PendingAction action) {
 
 static void draw(void) {
     consoleClear();
-    printf("%s %s\n", APP_TITLE, APP_VERSION);
+    printf("%s v%s\n", APP_TITLE, APP_VERSION);
     printf("press ZR: install CivSwitch\n");
     printf("press R: install autoloader (kaiHEN)\n\n");
     if (pending_action != Pending_None)

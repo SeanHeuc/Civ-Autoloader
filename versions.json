@@ -1,10 +1,11 @@
 {
   "generated_at": "2026-11-15",
-  "note": "Draft while the submodule working trees carry the local overlay/patches. Replace base_commit with the fork commit after the changes are committed and pushed.",
+  "note": "CivSwitch is vendored at packages/userland/civswitch/core.js. CivSwitchFS and kaihen are submodules; the base commits are provenance, not build inputs.",
   "upstream": {
     "CivSwitch": {
-      "url": "git@github.com:SeanHeuc/CivSwitch.git",
-      "base_commit": "2a9a359e3dd8d5dce3cbf5a65920c252806bb042"
+      "url": "https://github.com/SeanHeuc/CivSwitch",
+      "vendored_at": "packages/userland/civswitch/core.js",
+      "commit": "5bba4b6"
     },
     "CivSwitchFS": {
       "url": "git@github.com:SeanHeuc/CivSwitchFS.git",

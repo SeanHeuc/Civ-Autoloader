@@ -457,8 +457,12 @@
                                 damaged = "invalid characters";
                             if (damaged) {
                                 badChunks++;
+                                // Info, not err: this chunk is re-requested
+                                // and the run continues. An err line ends the
+                                // panel, so a repaired packet used to leave a
+                                // red "failed" bar behind a successful install.
                                 if (badChunks <= 6)
-                                    await log(LOG_E + "chunk " + c + i +
+                                    await log(LOG_I + "chunk " + c + i +
                                         " rejected (" + damaged + "); will re-request");
                                 continue;
                             }

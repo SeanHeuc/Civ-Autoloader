@@ -10,7 +10,7 @@ AUTOLOADER: kaiHEN installation complete. You can close Civ7 now.
 | Entry | Host | Status |
 |---|---|---|
 | ESP32-S3 board | fully offline | **tested** (Switch 2, 23.0.1) |
-| Switch 1 NRO | second console | **tested** (Switch 2, 23.0.1) |
+| Switch 1 NRO | second console | transport tested; **1.0 beta** build pending |
 | Linux PC | Linux + Wi-Fi radio | **not tested yet** |
 
 Both the ESP32 and the Switch 1 NRO have completed an install on hardware and
@@ -65,11 +65,11 @@ python3 tools/build_and_flash.py --keys prod.keys \
 ```
 
 Then `MULTIPLAYER -> WIRELESS -> CREATE GAME -> HOST LOBBY`, power the board
-(it comes up as the **N-Hole** hotspot), hold **BOOT** for 1.5 s, wait for
-`PERSIST INSTALL DONE`, close the game, reopen, `Load Game`.
+(it comes up as the **N-Hole** hotspot), press **BOOT once** (~50 ms), wait for
+`Restart Civ7 then Load Game`, close the game, reopen, `Load Game`.
 
 The board returns to the **N-Hole** hotspot after the pass (DNS sinkhole + mini
-HTTP on the board). While scanning with no lobby in sight, another BOOT hold
+HTTP on the board). While scanning with no lobby in sight, another BOOT press
 goes back to the hotspot; once a lobby is joined BOOT is ignored until the pass
 ends. See [`../firmware/esp32/README.md`](../firmware/esp32/README.md#n-hole).
 
@@ -133,7 +133,7 @@ A second console runs the installer as homebrew, so no PC and no `prod.keys`
 are needed.
 
 ```text
-civ-autoloader NX by sean v0.10
+civ-autoloader NX by sean v1.0 beta
 press ZR: install CivSwitch
 press R: install autoloader (kaiHEN)
 ```

@@ -93,11 +93,11 @@ Two, both about what the user sees:
 
 1. every `await log("...")` carries a level marker (see `lib/log-levels.mjs`),
    so the UI can colour it and drop developer detail;
-2. the banner reads `Civ-Autoloader v1.0 by sean` above `CivSwitch by Gezine`.
+2. the banner reads `Civ-Autoloader v1.0 beta by sean` above `CivSwitch by Gezine`.
 
-`make_chat_payload.py` applies change 2 and verifies the entry point is still
-where it expects. If a future upstream `core.js` moves things, that script
-fails loudly rather than producing a payload that does nothing.
+`build-payload.js` prepends the version/build identity and verifies the entry
+point is still where it expects. If a future upstream `core.js` moves things,
+the build fails loudly rather than producing a payload that does nothing.
 
 ## Two rules the UI has to follow on this console
 

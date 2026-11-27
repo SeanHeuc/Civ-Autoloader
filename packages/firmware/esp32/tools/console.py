@@ -33,7 +33,9 @@ import re
 import sys
 import time
 
-DEFAULT_LOG = "/tmp/autoloader-live.log"
+from logdir import log_path
+
+DEFAULT_LOG = log_path("autoloader-live.log")
 DEFAULT_FIFO = "/tmp/autoloader-cmd"
 REPLY = "bridge: reply"
 

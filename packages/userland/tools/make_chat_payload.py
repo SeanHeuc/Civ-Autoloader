@@ -52,6 +52,8 @@ def escape(text: str) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="")
+    ap.add_argument("--core", default="",
+                    help="userland core.js to assemble (default: the vendored one)")
     # Build without the log surface at all, so the payload behaves like the
     # pre-UI version: nothing touches the DOM. This is how a UI bug is told
     # apart from a FS bug by building the same code both ways.
@@ -67,6 +69,8 @@ def main() -> int:
     try:
         lines_path = os.path.join(tmp, "lines.json")
         command = ["node", BUILD_PAYLOAD, "--out", lines_path]
+        if args.core:
+            command += ["--core", args.core]
         if args.no_ui:
             command.append("--no-ui")
         run = subprocess.run(command, capture_output=True, text=True)

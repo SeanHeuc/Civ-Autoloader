@@ -30,7 +30,14 @@ def main() -> int:
         print(f"E: {ASSEMBLER} is missing", file=sys.stderr)
         return 1
     command = [sys.executable, ASSEMBLER, "--out", OUT]
-    if "--no-ui" in sys.argv[1:]:
+    argv = sys.argv[1:]
+    if "--core" in argv:
+        at = argv.index("--core")
+        if at + 1 >= len(argv):
+            print("E: --core needs a path", file=sys.stderr)
+            return 1
+        command += ["--core", argv[at + 1]]
+    if "--no-ui" in argv:
         command.append("--no-ui")
     rc = subprocess.run(command).returncode
     return rc

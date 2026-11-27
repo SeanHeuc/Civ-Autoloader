@@ -189,32 +189,52 @@ const STAGE_TWO = [
         "Autoloader finished. You can close Civ7 now."]
 ];
 
-// Failures end the run and turn the bar red, whichever stage they belong to.
+// Lines that actually stop the run, whichever stage they belong to.
+//
+// This is not "every red line". A retry is expected to fail and say so:
+// "Attempt failed", a rejected chunk, a bad connection, or "listener setup
+// failed" are all followed by another try. Ending the panel on one of those
+// froze it red while the run went on to succeed. A line is listed here only
+// when no later line can turn the run around.
 const FAILURES = [
-    ["AUTOLOADER: ERROR:", "Autoloader failed: "],
-    // The FS stage's own stop line: ten attempts, no user storage. It used to
-    // end amber, which reads as "still running".
-    ["Stopped after", "Autoloader stopped: "],
-    ["AUTOLOADER: kaiHEN prepare failed", "kaiHEN preparation failed: "],
-    ["AUTOLOADER: HEN: auto failed", "kaiHEN did not start: "],
-    ["PROMOTION: failed", "Promotion failed: "],
-    ["Attempt failed", "Promotion attempt failed: "],
-    ["Cleanup failed", "Cleanup failed; another attempt is unsafe"],
-    ["stopped responding", "The file-system service stopped responding"],
-    ["is unavailable", "A required service is unavailable: "],
-    ["Payload failed", "The installer failed: "],
-    ["Persist install failed", "The save install failed: "],
-    ["Install failed", "The save install failed: "]
+    // Stage two's stop line after the attempt loop. It is emitted at info
+    // level, so the table is what turns it red and ends the bar.
+    "Stopped after",
+    "AUTOLOADER: ERROR:",
+    "AUTOLOADER: kaiHEN prepare failed",
+    "AUTOLOADER: HEN: auto failed",
+    // Stage one's terminal errors. Most are already tagged err; the list also
+    // tells the panel which of them end the run.
+    "UDP socket failed",
+    "UDP bind failed",
+    "Payload failed",
+    "Error in payload",
+    "Persist installer unavailable",
+    "Persist install failed",
+    "Classic install failed",
+    "Install failed",
+    // Stage two's terminal catch paths.
+    "Unexpected error",
+    "This game session already ran the autoloader",
+    "PAYLOAD ERROR",
+    "EXCEPTION:"
 ];
 
 const RULES = STAGE_ONE.concat(STAGE_TWO)
     .sort(function (a, b) { return b[0].length - a[0].length; });
 
+/// True when the line stops the run, as opposed to a retryable error.
+export function isFatal(text) {
+    for (const marker of FAILURES)
+        if (text.indexOf(marker) !== -1) return true;
+    return false;
+}
+
 /// Looks a line up in the copy table.
 /// Returns {text, level, percent} or null when the line is not in the table.
 export function describe(text) {
-    for (const failure of FAILURES) {
-        if (text.indexOf(failure[0]) !== -1)
+    for (const marker of FAILURES) {
+        if (text.indexOf(marker) !== -1)
             return {text: text, level: "err", percent: null};
     }
     for (const rule of RULES) {
@@ -227,14 +247,5 @@ export function describe(text) {
             percent: typeof percent === "number" ? percent : null
         };
     }
-    return null;
-}
-
-/// The phase line in the header: the current stage's short name.
-export function phaseFor(level, text) {
-    if (level === "err") return "failed";
-    const described = describe(text);
-    if (described && described.percent === 100) return "finished";
-    if (level === "stage") return text;
     return null;
 }

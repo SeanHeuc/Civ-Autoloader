@@ -13,16 +13,16 @@
 git submodule update --init --recursive
 ```
 
-The submodule working trees currently carry the local overlay/patches. They
-must be committed and pushed to the forks before a fresh clone can build
-without them.
+`third_party/CivSwitchFS` and `third_party/kaihen` are submodules. The
+game-side CivSwitch loader is vendored at
+`packages/userland/civswitch/core.js`; there is no CivSwitch submodule any
+more. The CivSwitchFS submodule carries the autoloader overlay in its `ui`
+branch.
 
 ## Node dependencies
 
 ```sh
 (cd third_party/CivSwitchFS && npm ci)
-(cd third_party/CivSwitch/PicoSwitch && npm install)
-(cd third_party/CivSwitch/installer-creator && npm install)
 ```
 
 ## Keys
@@ -47,7 +47,7 @@ Build only by default. Outputs:
 
 ```text
 blobs/blob_tpl.bin       save template
-blobs/blob_apply.bin     save installer + compressed CFS stage
+blobs/blob_apply.bin     save installer + CivSwitchFS persist bootstrap
 build/esp32-ldn-civ7.bin
 ```
 
@@ -81,7 +81,7 @@ On the console, `Load Game` mounts the panel and prints
 
 ```sh
 python3 packages/userland/tools/tcp-payload.py <console-ip> --watch \
-    --out /tmp/stage2.log
+    --out logs/stage2.log
 ```
 
 Rule of thumb: **`src/` changed → rebuild the payload only. `persist/core.js`

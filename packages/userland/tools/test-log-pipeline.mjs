@@ -113,6 +113,7 @@ function flatten(file) {
 }
 
 const source = [
+    'var __CIV_VERSION__ = "1.0 beta";',
     flatten("lib/log-levels.mjs"),
     flatten("lib/log.mjs"),
     flatten("lib/ui.mjs"),
@@ -120,7 +121,7 @@ const source = [
 ].join("\n");
 
 const factory = new Function("globalThis", source + "\nreturn {" +
-    "installLog, addSink, addLogObserver, drainRecall, describe, normalizeLine, parseLogLine," +
+    "installLog, addSink, addLogObserver, drainRecall, describe, isFatal, normalizeLine, parseLogLine," +
     "mountAutoloaderUI, installAutoloaderUI, LEVEL_CHARS, MAX_ROWS_TEST: typeof MAX_ROWS !== 'undefined' ? MAX_ROWS : null" +
     "};");
 
@@ -154,7 +155,7 @@ console.log("\ncopy table");
 // The exact lines the payload produces, in the order it produces them. Taken
 // from the serial logs of a real run, so this is the real input.
 const STAGE_ONE_LINES = [
-    "Civ-Autoloader v1.0 by sean",
+    "Civ-Autoloader v1.0 beta by sean",
     "Running userland exploit...",
     "CivSwitch by Gezine",
     "UDP transmitting, port 9027",
@@ -208,6 +209,14 @@ check("per-call file-system lines are never given copy",
 
 check("FS write lines have no copy rule (hidden on screen, kept on serial)",
     api.describe("FS#8 write off=0 len=65536") === null);
+
+console.log("\nstop policy");
+check("a retried attempt is not fatal", !api.isFatal("Attempt failed: boom"));
+check("a rejected chunk is not fatal", !api.isFatal("chunk T5 rejected (length 3)"));
+check("a listener retry is not fatal", !api.isFatal("listener setup failed: busy"));
+check("the stage-two stop line is fatal", api.isFatal("Stopped after 10 attempts"));
+check("a kaiHEN prepare failure is fatal", api.isFatal("AUTOLOADER: kaiHEN prepare failed: no SD"));
+check("a payload exception is fatal", api.isFatal("PAYLOAD ERROR: boom"));
 
 console.log("\npanel");
 api.installLog();
@@ -264,7 +273,7 @@ check("bar is green at the end",
 {
     const opening = panel.lines.slice(0, 3).map(line => line.text);
     check("opening banner is the three greeting lines",
-        opening[0] === "Civ-Autoloader v1.0 by sean" &&
+        opening[0] === "Civ-Autoloader v1.0 beta by sean" &&
         opening[1] === "Running userland exploit..." &&
         opening[2] === "CivSwitch by Gezine", opening.join(" | "));
 }
@@ -295,13 +304,23 @@ check("rows carry more than one colour", colourValues.size > 1,
 
 console.log("\nmonotonic progress");
 // Replay a sequence with two lines that used to make the bar go backwards.
+// flush() applies the pending value, so the assertion reads what was painted
+// rather than the last painted frame.
 panel.percent = 0;
 panel.finished = false;
 panel.progress(25);
+panel.flush();
 const afterFirst = panel.percent;
 panel.progress(22);
+panel.flush();
 check("bar does not move backwards", panel.percent >= afterFirst,
     `${afterFirst} -> ${panel.percent}`);
+// Two updates in one frame must not lower the bar either.
+panel.progress(60);
+panel.progress(50);
+panel.flush();
+check("a burst cannot lower the bar", panel.percent === 60,
+    `60 then 50 -> ${panel.percent}`);
 
 console.log("\nlog path cost");
 // The panel must not do synchronous DOM work per line. It used to write the

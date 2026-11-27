@@ -37,8 +37,9 @@ smaller cards.
 1. Insert the SD card.
 2. Start Civ VII.
 3. `MULTIPLAYER -> WIRELESS -> CREATE GAME -> HOST LOBBY`.
-4. Power the board. It joins the lobby and sends the autoloader save.
-5. Wait for `PERSIST INSTALL DONE - restart the game, then Load Game`.
+4. Power the board and press **BOOT once** (~50 ms). It joins the lobby and
+   sends the autoloader save.
+5. Wait for `Install finished` / `Restart Civ7 then Load Game`.
 6. Close Civ VII completely, reopen it, choose **Load Game**, and load
    `XSTRIG.Civ7Save`.
 

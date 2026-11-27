@@ -40,7 +40,6 @@ static const char *TAG = "ldnpoc";
  * over a short press entirely and never see the level change. */
 #define BOOT_POLL_MS 5
 #define BOOT_DEBOUNCE_MS 50
-#define BOOT_HOLD_MS 1500        /* only used by the retry message */
 #define SCAN_CHANNELS {1, 6, 11}
 #define DWELL_MS 600
 #define FRAME_MAX 1392
@@ -727,7 +726,7 @@ static scan_result_t do_scan(void) {
 
 /* ------------------------------------------------------------ run control */
 
-/* The board's idle state is the hotspot. A BOOT hold starts one LDN install;
+/* The board's idle state is the hotspot. A BOOT press starts one LDN install;
  * the pass returns to the hotspot when it ends.
  *
  * BOOT is only honoured while no lobby has been joined. As soon as a scan
@@ -786,9 +785,7 @@ static bool button_take_request(void) {
 
 /* Watches BOOT in the background. One press raises one request: the button
  * fires on the falling edge (release) after BOOT_DEBOUNCE_MS, so a press that
- * bounces does not queue several runs. A press shorter than that is ignored.
- * BOOT_HOLD_MS is not a threshold any more -- it only stays for the retry
- * messages. */
+ * bounces does not queue several runs. A press shorter than that is ignored. */
 static void boot_task(void *argument) {
     (void)argument;
     int held = 0;

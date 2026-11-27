@@ -44,7 +44,7 @@ DATA		:=	data
 INCLUDES	:=	
 APP_TITLE	:=	civ-autoloader NX
 APP_AUTHOR	:=	civ-autoloader
-APP_VERSION	:=	0.1.0
+APP_VERSION	:=	$(shell python3 -c "import json;print(json.load(open('$(TOPDIR)/../../userland/version.json'))['version'])")
 ICON		:=	icon.jpg
 #ROMFS	:=	romfs
 

@@ -4,13 +4,15 @@ Installs Civ VII saves from a **second console** running homebrew, over the
 game's local-wireless (LDN) lobby. No PC, no `prod.keys`, no Wi-Fi/LAN.
 
 ```text
-civ-autoloader NX by sean v0.10
+civ-autoloader NX by sean v1.0 beta
 press ZR: install CivSwitch
 press R: install autoloader (kaiHEN)
 ```
 
-**Tested on hardware**: a Switch 1 running this NRO installs the save on a
-Switch 2 (23.0.1) over LDN, and `Load Game` reaches kaiHEN.
+**Hardware status**: the transport was tested with an earlier build: a
+Switch 1 running this NRO installs the save on a Switch 2 (23.0.1) over LDN,
+and `Load Game` reaches kaiHEN. The **1.0 beta** build is ready for the same
+test.
 
 Based on [xiaolizi23/civswitch-ldn-nx](https://github.com/xiaolizi23/civswitch-ldn-nx)
 (GPL-3.0-only).
@@ -81,6 +83,7 @@ Output: `civ-autoloader-nx.nro`. Copy it to the console:
 `tools/generate_assets.py` produces:
 
 ```text
+source/version.h                    version from packages/userland/version.json
 source/chat_payload.h               core.js + the UDP :9027 receiver
 source/installer_payload.h          CivSwitchFS persist bootstrap (R)
 source/installer_classic_payload.h  standard CivSwitch save (ZR)

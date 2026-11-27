@@ -1178,6 +1178,11 @@
         const PORT = 9026;
 
         const MAXSIZE = 500 * 1024;
+        // accept() is non-blocking on this stack. Two immediate misses used to
+        // rebuild the listener, a window of roughly one frame: a client that
+        // connected at the wrong moment was completed by the kernel and then
+        // dropped by close(). Wait a real interval, like the stage-two loader.
+        const ACCEPT_WAIT_MS = 30000;
 
         const F_Socket     = sdk_base + 0x14d4c0n;  // nn::socket::Socket(int, int, int)
         const F_Bind       = sdk_base + 0x14d3b0n;  // nn::socket::Bind(int, const sockaddr*, uint)
@@ -1252,9 +1257,30 @@
             addSink("loader-socket", function (record) {
                 if (_log_socket_fd === null) return;
                 try {
-                    const line = "\u000f:" + (record && record.text) + "\n";
-                    write_string(line_buf, line);
-                    send(_log_socket_fd, line_buf, text_encode(line).length, 0);
+                    // Same "<level>:<text>\n" protocol as the stage-two sink.
+                    // This used to hard-code the info marker, so every line on
+                    // the TCP channel -- failures included -- arrived as info.
+                    let bytes = text_encode(record.level + ":" +
+                        (record && record.text) + "\n");
+                    // line_buf is 2048 bytes and write_buffer does not bound
+                    // check. A stack trace can be longer; truncate at a newline
+                    // so a long line cannot corrupt the heap.
+                    if (bytes.length > 2047) {
+                        const kept = bytes.subarray(0, 2046);
+                        bytes = new Uint8Array(kept.length + 1);
+                        bytes.set(kept, 0);
+                        bytes[kept.length] = 0x0a;
+                    }
+                    write_buffer(line_buf, bytes);
+                    // send() may accept less than the whole line. Ignoring the
+                    // return value dropped the tail of a long line.
+                    let offset = 0;
+                    while (offset < bytes.length) {
+                        const sent = Number(send(_log_socket_fd,
+                            line_buf + BigInt(offset), bytes.length - offset, 0));
+                        if (sent <= 0) break;
+                        offset += sent;
+                    }
                 } catch (e) {}
             });
         }
@@ -1354,21 +1380,25 @@
 
                 const network_str = current_ip + ":" + PORT;
 
-                let acceptFails = 0;
                 let badConns = 0;
                 while (true) {
                     try {
-                        await log(":Awaiting payload at " + network_str);
+                        await log(":Awaiting payload at " + network_str);
 
-                        write32(addrlen, 16);
-                        const client_fd = accept(sock_fd, sockaddr_in, addrlen);
-
-                        if (client_fd === -1n) {
-                            acceptFails++;
-                            if (acceptFails >= 2) break;
-                            continue;
+                        const acceptDeadline = Date.now() + ACCEPT_WAIT_MS;
+                        let client_fd = -1n;
+                        while (Date.now() < acceptDeadline) {
+                            write32(addrlen, 16);
+                            client_fd = accept(sock_fd, sockaddr_in, addrlen);
+                            if (client_fd !== -1n) break;
+                            await sleep(50);
                         }
-                        acceptFails = 0;
+                        if (client_fd === -1n) {
+                            await log(":no payload connection in " +
+                                Math.round(ACCEPT_WAIT_MS / 1000) +
+                                "s - rebuilding the listener");
+                            break;
+                        }
 
                         let total_read = 0;
                         let read_error = false;
@@ -1394,7 +1424,9 @@
                         }
 
                         if (read_error || total_read === 0) {
-                            await log(read_error ? "connection dropped" : "No valid data received");
+                            await log("\u000f:" + (read_error
+                                ? "connection dropped"
+                                : "No valid data received"));
                             close(client_fd);
                             badConns++;
                             if (badConns >= 3) break;
@@ -1413,11 +1445,11 @@
                         setsockopt(client_fd, SOL_SOCKET, 0x800, enable, 4);
                         _log_socket_fd = client_fd;
 
-                        await log(":Executing payload...");
+                        await log(":Executing payload...");
                         try {
                             try {
                                 await eval(js_code);
-                                await log(":Executed successfully");
+                                await log(":Executed successfully");
                             } catch (e) {
                                 await log(":Error in payload: " + e.message);
                                 await log(e.stack);
@@ -1434,13 +1466,16 @@
                 }
 
                 close(sock_fd);
-                await log(":listener dead - rebuilding on port " + PORT);
+                await log(":listener dead - rebuilding on port " + PORT);
             }
         }
         remote_js_loader();        
         
     } catch (e) {                
-        await log('EXCEPTION: ' + e.message);
+        // The outer catch is the end of the run: without a level marker this
+        // reached the socket and never the panel, so a fatal exception looked
+        // like silence.
+        await log("\u0012:EXCEPTION: " + e.message);
         await log(e.stack);
     }
     

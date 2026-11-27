@@ -23,8 +23,10 @@
 #include <netinet/in.h>
 
 #define INSTALLER_PORT 9027
-#define CHUNK 1100              // base64 chars per datagram (matches ESP32)
-#define REPORT_LIMIT 96         // missing chunks requested per repair round
+// Base64 characters per datagram. The ESP32 uses 1400; this path keeps the
+// smaller value it was tested with, since libnx's LDN socket stack is a
+// different sender. The receiver does not care: chunks are concatenated.
+#define CHUNK 1100
 #define SEND_DELAY_NS 1000000ULL
 #define REPAIR_ROUNDS 90
 #define RECEIVE_WINDOW_NS 150000000ULL
@@ -71,6 +73,8 @@ typedef struct {
     struct sockaddr_in target;
     char *template_b64;
     char *apply_b64;
+    size_t template_b64_len;
+    size_t apply_b64_len;
     unsigned template_chunks;
     unsigned apply_chunks;
 } Link;
@@ -85,6 +89,7 @@ static int send_datagram(Link *link, const void *data, size_t size) {
 // Send one chunk as "<kind><index>:<base64>". Returns 0 on success.
 static int send_chunk(Link *link, char kind, unsigned index) {
     const char *body = kind == 'T' ? link->template_b64 : link->apply_b64;
+    size_t body_len = kind == 'T' ? link->template_b64_len : link->apply_b64_len;
     unsigned count = kind == 'T' ? link->template_chunks : link->apply_chunks;
     if (index >= count) return -1;
 
@@ -92,8 +97,11 @@ static int send_chunk(Link *link, char kind, unsigned index) {
     int prefix = snprintf(packet, sizeof(packet), "%c%u:", kind, index);
     if (prefix <= 0 || (size_t)prefix >= sizeof(packet)) return -1;
 
+    // Use the stored length. strlen(body + offset) rescanned the rest of the
+    // 1.5 MB string for every chunk, which made the send quadratic.
     size_t offset = (size_t)index * CHUNK;
-    size_t length = strlen(body + offset);
+    if (offset >= body_len) return -1;
+    size_t length = body_len - offset;
     if (length > CHUNK) length = CHUNK;
     memcpy(packet + prefix, body + offset, length);
     return send_datagram(link, packet, (size_t)prefix + length);
@@ -169,13 +177,14 @@ InstallerResult installer_run_over_ldn(LdnIpv4Address host, InstallerKind kind,
         goto finish;
     }
     link.template_b64[encoded] = 0;
+    link.template_b64_len = encoded;
     encoded = encode_base64(link.apply_b64, (const u8 *)apply_js,
                             strlen(apply_js));
     link.apply_b64[encoded] = 0;
+    link.apply_b64_len = encoded;
 
-    link.template_chunks = (unsigned)((encoded = strlen(link.template_b64)) +
-                                      CHUNK - 1) / CHUNK;
-    link.apply_chunks = (unsigned)((strlen(link.apply_b64) + CHUNK - 1) / CHUNK);
+    link.template_chunks = (unsigned)((link.template_b64_len + CHUNK - 1) / CHUNK);
+    link.apply_chunks = (unsigned)((link.apply_b64_len + CHUNK - 1) / CHUNK);
 
     // The console evaluates the chat payload and only then binds :9027.
     // Match the ESP32 firmware's settle time, and announce the stage so a

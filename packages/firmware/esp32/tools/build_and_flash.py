@@ -81,7 +81,9 @@ def main() -> int:
     # code, but nothing touches the DOM. Passed through to the assembler.
     payload_args = [py, os.path.join(HERE, "make_payload.py")]
     if args.core:
-        payload_args.append(args.core)
+        # A bare path used to be appended as a positional argument, which
+        # make_payload.py ignored: --core silently built the default payload.
+        payload_args += ["--core", args.core]
     if getattr(args, "no_ui", False):
         payload_args.append("--no-ui")
     run(payload_args)

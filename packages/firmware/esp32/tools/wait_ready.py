@@ -8,7 +8,7 @@ baseline.
 
   python3 tools/wait_ready.py                 # 300s default
   python3 tools/wait_ready.py --timeout 600
-  python3 tools/wait_ready.py --log /tmp/autoloader-live.log
+  python3 tools/wait_ready.py --log logs/autoloader-live.log
 
 Exit: 0 ready, 2 timeout.
 """
@@ -18,6 +18,8 @@ import argparse
 import os
 import sys
 import time
+
+from logdir import log_path
 
 READY_MARKERS = (
     "bridge: console ready",
@@ -35,7 +37,7 @@ def read_lines(path: str) -> list[str]:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--log", default="/tmp/autoloader-live.log")
+    ap.add_argument("--log", default=log_path("autoloader-live.log"))
     ap.add_argument("--timeout", type=float, default=300)
     ap.add_argument("--quiet", action="store_true",
                     help="only print ready/timeout markers")

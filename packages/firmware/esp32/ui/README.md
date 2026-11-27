@@ -3,9 +3,11 @@
 `index.html` 是**独立可预览**的版本：直接用浏览器打开就能看到两个阶段的
 完整流程（由 `runDemo()` 驱动，不需要主机）。
 
-游戏内实际运行的是 `third_party/CivSwitchFS/src/core/ui.mjs`，它是同一套
-样式的 JS 实现——因为 payload 在主机自己的 WebKit 视图里跑，不能加载外部
-文件。**两者要保持同步**：改配色或文案时两边一起改。
+游戏内实际运行的是 `packages/userland/lib/ui.mjs`（`third_party/CivSwitchFS/src/core/ui.mjs`
+只是转发），它是同一套样式的 JS 实现——因为 payload 在主机自己的 WebKit
+视图里跑，不能加载外部文件。**两者要保持同步**：改配色或文案时两边一起改。
+本预览是设计稿，可能落后于运行时文案；以 `lib/ui.mjs` 和 `lib/log-levels.mjs`
+为准。
 
 ## 为什么是"完全接管"
 

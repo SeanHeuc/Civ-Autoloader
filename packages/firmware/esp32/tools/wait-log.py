@@ -27,7 +27,12 @@ import termios
 import time
 import tty
 
+from logdir import log_path
+
 SUCCESS = (
+    # Stage one: the save is on the card.
+    "Restart Civ7 then Load Game",
+    # Stage two: the autoloader ran to the end.
     "AUTOLOADER: kaiHEN installation complete. You can close Civ7 now.",
 )
 # The board returns to N-Hole after every pass. It also comes up there at
@@ -40,6 +45,14 @@ FAILURE = (
     "AUTOLOADER: ERROR:",
     "AUTOLOADER: kaiHEN prepare failed:",
     "AUTOLOADER: HEN: auto failed:",
+    "Stopped after",
+    "Payload failed",
+    "Error in payload",
+    "Persist installer unavailable",
+    "Persist install failed",
+    "Classic install failed",
+    "PAYLOAD ERROR",
+    "Unexpected error",
     "PROMOTION: failed:",
     "UDP installer timed out",
     "LDN authentication failed",
@@ -83,8 +96,10 @@ def main() -> int:
         print("# close the other serial-log.py / monitor first", file=sys.stderr)
         return 2
 
-    log_path = args.log or f"/tmp/autoloader-{int(time.time())}.log"
-    log = open(log_path, "w", encoding="utf-8", buffering=1)
+    # One shared live log: console.py and wait_ready.py read the same path.
+    # Pass --log for a per-run file (read-serial.py -o appends instead).
+    out_path = args.log or log_path("autoloader-live.log")
+    log = open(out_path, "w", encoding="utf-8", buffering=1)
     fifo_fd = None
     try:
         if not os.path.exists(args.cmd_fifo):
@@ -102,7 +117,7 @@ def main() -> int:
         termios.tcsetattr(fd, termios.TCSANOW, attrs)
         return fd
 
-    print(f"# {args.port} @ {args.baud}; log={log_path}; timeout={args.timeout}s",
+    print(f"# {args.port} @ {args.baud}; log={out_path}; timeout={args.timeout}s",
           flush=True)
 
     pending = ""

@@ -15,9 +15,11 @@ import termios
 import time
 import tty
 
+from logdir import log_path
+
 SECONDS = float(sys.argv[1]) if len(sys.argv) > 1 else 600.0
 PORT = sys.argv[2] if len(sys.argv) > 2 else "/dev/cu.usbmodem2101"
-OUT = sys.argv[3] if len(sys.argv) > 3 else "/tmp/serial-run.log"
+OUT = sys.argv[3] if len(sys.argv) > 3 else log_path("serial-run.log")
 
 deadline = time.time() + SECONDS
 fd = None

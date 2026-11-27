@@ -21,6 +21,12 @@ ROOT = os.path.dirname(HERE)
 PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(ROOT)))
 CIV = os.path.join(PROJECT, "packages", "userland", "civswitch")
 INST_DIR = os.path.join(CIV, "installer-creator")
+# The codec is CommonJS; the userland package is ESM, so it has a .cjs name.
+COMPRESS_STAGE = os.path.join(INST_DIR, "compress_stage.cjs")
+# The pristine template is shared with the persist build; the installer-creator
+# copy is not vendored (it was a duplicate of this one).
+TEMPLATE = os.path.join(PROJECT, "third_party", "CivSwitchFS", "persist",
+                        "save_template.bin")
 
 
 def load_install_module():
@@ -38,14 +44,22 @@ def main():
     inst = load_install_module()
 
     core = io.open(core_path, encoding="utf-8").read().replace("\r\n", "\n")
-    wrapped = ("(async function() {\ntry{\n" + core +
+    # The classic core.js reads these in its banner. This path does not carry
+    # the shared log library, but the two variables are all it needs.
+    with open(os.path.join(PROJECT, "packages", "userland", "version.json"),
+              encoding="utf-8") as fh:
+        version = json.load(fh)["version"]
+    stamp = os.environ.get("CIV_BUILD_UTC") or "classic"
+    identity = ("var __CIV_VERSION__ = " + json.dumps(version) + ";\n" +
+                "var __CIV_BUILD_UTC__ = " + json.dumps(stamp) + ";\n")
+    wrapped = (identity + "(async function() {\ntry{\n" + core +
                "\n} catch (e) {\nawait log('EXCEPTION: ' + e.message);\nawait log(e.stack);\n}\n})();")
 
     tmp = tempfile.mkdtemp(prefix="civblob_")
     wrapped_path = os.path.join(tmp, "wrapped.js")
     io.open(wrapped_path, "w", encoding="utf-8", newline="\n").write(wrapped)
     hex_path = os.path.join(tmp, "stage.hex")
-    r = subprocess.run(["node", os.path.join(INST_DIR, "compress_stage.js"), wrapped_path, hex_path],
+    r = subprocess.run(["node", COMPRESS_STAGE, wrapped_path, hex_path],
                        capture_output=True, text=True)
     print(r.stdout.strip())
     if r.returncode != 0:
@@ -53,7 +67,7 @@ def main():
         return 2
     stage_hex = io.open(hex_path, encoding="utf-8").read().strip()
 
-    tpl = open(os.path.join(INST_DIR, "save_template.bin"), "rb").read()
+    tpl = open(TEMPLATE, "rb").read()
     if len(tpl) < 4096 or tpl[:4] != b"CIV7":
         print("E: bad save_template.bin", file=sys.stderr)
         return 3

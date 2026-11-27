@@ -2,23 +2,40 @@
 
 Autoloader for **Civilization VII** on Switch 2.
 
-A host joins the game's local-wireless lobby, delivers the CivSwitch userland
-loader, and installs the **autoloader save**. On the next `Load Game` the save
-runs CivSwitchFS, prepares kaiHEN, and boots it.
+A host joins the game's local-wireless (LDN) lobby and installs one save file,
+`XSTRIG.Civ7Save`. On the next **Load Game**, that save elevates the
+file-system service, prepares kaiHEN, and boots it into hbmenu.
+
+There are two stages, and they run in different game sessions:
+
+```text
+Stage 1 — install (one time)
+  host (ESP32 / Switch 1 / Linux)
+    -> LDN lobby -> chat payload -> userland exploit
+    -> UDP :9027 -> save template + save installer
+    -> writes XSTRIG.Civ7Save
+
+Stage 2 — autoload (every Load Game)
+  Civ VII -> XSTRIG.Civ7Save -> CivSwitchFS (FS elevation)
+    -> prepare kaiHEN -> boot kaiHEN -> hbmenu
+```
+
+The two stages are separate processes. Civ VII restarts between them, so the
+stage-two panel is built from scratch and the two stages have their own
+progress bar.
 
 ## Status
 
 | Entry | Host | Status |
 |---|---|---|
-| ESP32-S3 | fully offline board | **tested** (Switch 2, 23.0.1) |
-| Switch 1 NRO | second console | **tested** (Switch 2, 23.0.1) |
-| Linux PC | Linux + Wi-Fi radio | **not tested yet** |
+| **ESP32-S3** | fully offline board | **tested** — full auto, Switch 2 23.0.1 |
+| **Switch 1 NRO** | second console | transport tested; the **1.0 beta** build is ready for the same test |
+| **Linux PC** | Linux + Wi-Fi radio | builds; not tested on hardware yet |
 
-The ESP32 and Switch 1 NRO paths have both completed an install on hardware
-and reached `kaiHEN installation complete`. The Linux entry builds and shares
-the same payload and save, but nobody has completed an install with it yet.
-See [`packages/transport/README.md`](packages/transport/README.md) for each
-entry's requirements and caveats.
+The ESP32 path has completed the whole chain — install, `Load Game`,
+CivSwitchFS, kaiHEN, hbmenu. The NRO uses the same save and the same protocol
+over LDN; its current build only changes version strings and the chunk-length
+accounting, and needs one hardware pass to confirm.
 
 ## What you need
 
@@ -26,151 +43,152 @@ entry's requirements and caveats.
 |---|---|
 | Console | Switch 2, firmware **23.0.1** |
 | Game | Civilization VII **1.0.0 physical cartridge** |
-| Host | an ESP32-S3 (16 MB flash), **or** Linux with a Wi-Fi radio, **or** a Switch 1 with homebrew |
-| Keys | your own `prod.keys` (not needed for the Switch 1 NRO) |
-| SD card | **microSD Express**, formatted **exFAT** (recommended on an updated Switch 2) or **FAT32** for smaller cards |
+| Host | an ESP32-S3 (16 MB flash), **or** a Switch 1 with homebrew, **or** Linux with a Wi-Fi radio |
+| Keys | your own `prod.keys` (ESP32 and Linux only; the NRO does not need them) |
+| SD card | **microSD Express**, exFAT (recommended) or FAT32 for smaller cards |
 
-The SD card is required for kaiHEN (`hbmenu.nro` and `kaihen/`). Without it,
-the FS stage still runs, but kaiHEN preparation stops with an on-screen
-message.
+The SD card is required for kaiHEN (`hbmenu.nro`, `kaihen/`). Without it the
+FS stage still completes, but kaiHEN preparation stops with an on-screen
+message that names the missing files.
 
-## Layout
+## Quick start — ESP32 (tested)
 
-```text
-packages/
-  firmware/esp32/    ESP-IDF firmware (tested entry)
-  transport/
-    linux/           Linux PC entry (untested)
-    nro/             Switch 1 homebrew entry (untested)
-    build-payload.js shared chat payload builder
-    compress.js      shared chat compressor
-    list-engines.js  reads every engine.json
-  sdcard/            SD card staging and pinned prebuilt binaries
-  userland/          notes for the CivSwitch userland loader
-  fs/                notes for the CivSwitchFS stage
-  kaihen/            notes for the kaiHEN installer stage
-  orchestrator/      notes for the FS -> kaiHEN stage pipeline
-third_party/
-  CivSwitch/         fork: game-side userland loader
-  CivSwitchFS/       fork: FS elevation + autoloader overlay
-  kaihen/            fork: HEN / RO / bootstrap
-docs/                architecture, build, flashing, compatibility
-```
-
-Each entry declares itself in an `engine.json`:
-
-```sh
-node packages/transport/list-engines.js
-```
-
-```text
-id         name                                   platforms              port  status   tested
-esp32-ldn  ESP32-S3 board over local wireless     esp32s3                9027  present  yes
-linux-ldn  Linux PC over local wireless           linux-x64,linux-arm64  9027  present  no
-nro-ldn    Switch 1 homebrew over local wireless  switch1-homebrew       9027  present  no
-```
-
-## 1. Prepare the SD card
+### 1. Prepare the SD card
 
 ```sh
 python3 packages/sdcard/stage.py
 ```
 
 Copy the **contents** of `packages/sdcard/contents/` to the root of the SD
-card. The card must contain:
+card. It must look like this:
 
 ```text
 /hbmenu.nro
 /kaihen/bootstrap.bin
-/kaihen/bin/game/main
 /kaihen/bin/hen/main
 /kaihen/bin/ro/main
+/kaihen/bin/game/main
 /kaihen/hen-options.txt
 /licenses/...
 ```
 
-`kaihen/plugins/ftpd.nso` is optional (FTP server on port 5000).
+`kaihen/plugins/ftpd.nso` is optional (an FTP server on port 5000). Insert the
+card into the Switch 2 **before** `Load Game`.
 
-## 2. Build the save blobs
+### 2. Build and flash the board
 
-All three entries deliver the same two blobs. Build them once:
-
-```sh
-git submodule update --init --recursive
-
-# Build dependencies (once)
-(cd third_party/CivSwitchFS && npm ci)
-(cd third_party/CivSwitch/PicoSwitch && npm install)
-(cd third_party/CivSwitch/installer-creator && npm install)
-
-# Put your own prod.keys here (gitignored)
-cp /path/to/prod.keys packages/firmware/esp32/prod.keys
-
-cd packages/firmware/esp32
-source /path/to/esp-idf/export.sh          # ESP32 entry only
-python3 tools/build_and_flash.py --keys prod.keys
-```
-
-Outputs:
-
-```text
-blobs/blob_tpl.bin    save template
-blobs/blob_apply.bin  save installer + compressed CFS stage
-```
-
-The storage partition is 4 MB.
-
-kaiHEN only arms for **Switch 2 games**: titles whose program ID has the `0x04`
-family prefix (`0x04xxxxxxxxxxxxxx`). A Switch 1 game (`0x0100...`) runs from its
-own process and is not a supported target for this chain.
-
-## Clean install: wipe Civ VII first
-
-A console that has played Civ VII before may fail the install no matter which
-entry you use. The state that breaks it lives in the game's own data, not on
-the SD card, and clearing the save alone is usually not enough. This sequence
-was verified on a **HK (Hong Kong) Switch 2 on 23.0.1** after repeated
-failures with other approaches:
-
-1. `System Settings -> Data Management -> Quick Delete` (under **Software
-   Data**) and delete the **Civ VII** software data.
-2. Still in Data Management, open **Save Data** and also delete the Civ VII
-   save data.
-3. Start the game and create a fresh wireless lobby.
-4. Run the install for your entry (ESP32 / Linux / NS1 NRO).
-5. Restart the game completely.
-6. Choose **Load Game** and load `XSTRIG.Civ7Save` — this runs the autoloader.
-
-Deleting the software data is the step people skip; deleting only the save
-leaves the game in a state where the install reports success but `Load Game`
-never reaches the autoloader.
-
-## 3a. Install with the ESP32 (tested)
+Put your own `prod.keys` at `packages/firmware/esp32/prod.keys` (gitignored),
+then:
 
 ```sh
+source /path/to/esp-idf/export.sh
 cd packages/firmware/esp32
 python3 tools/build_and_flash.py --keys prod.keys \
   --port /dev/cu.usbmodemXXXX --flash
 ```
 
-1. Insert the SD card into the console.
-2. Start Civ VII.
-3. `MULTIPLAYER -> WIRELESS -> CREATE GAME -> HOST LOBBY`.
-4. Power the board (USB power is enough). It comes up as the **N-Hole**
+`build_and_flash.py` does everything in one run: generates `keys.h`, assembles
+the chat payload, rebuilds the persist save blobs, builds the firmware, and
+flashes the app + installer. Use `--no-build` to skip `idf.py`, or `--flash`
+alone to write an existing build.
+
+For a normal release build leave `CIV7_HOLD_LOBBY` off. A debug build can be
+made with `--debug` (`-DCIV7_HOLD_LOBBY=ON`): the board then stays in the lobby
+after the pass so console log lines keep arriving over LDN, and **BOOT** leaves
+the lobby.
+
+### 3. Install the save
+
+1. On the Switch 2: start Civ VII, then
+   `MULTIPLAYER -> WIRELESS -> CREATE GAME -> HOST LOBBY`. Leave the lobby open.
+2. Power the board (USB power is enough). It comes up as the **N-Hole**
    hotspot.
-5. Hold **BOOT** for 1.5 s: the board leaves the hotspot, scans and installs.
-6. Wait for `PERSIST INSTALL DONE - restart the game, then Load Game`.
-7. Close Civ VII completely, reopen it, choose **Load Game**, and load
-   `XSTRIG.Civ7Save`.
+3. Press **BOOT once** (a ~50 ms tap is enough; it is not a long hold). The
+   board leaves the hotspot, scans, joins the lobby, sends the payload, and
+   streams the save over UDP 9027.
+4. Wait for the console to show:
 
-The install ends back in the **N-Hole** hotspot, which serves a Nintendo-aware
-DNS sinkhole and a mini HTTP responder (the nanodns policy). While it is
-scanning and no lobby is visible, another BOOT hold returns to the hotspot; once
-the board has joined a lobby the button is ignored until the pass ends. N-Hole
-has no uplink, so it answers Nintendo names only — see
-[`packages/firmware/esp32/README.md`](packages/firmware/esp32/README.md#n-hole).
+   ```text
+   Install finished
+   Restart Civ7 then Load Game
+   ```
 
-## 3b. Install with a Linux PC (not tested yet)
+   The board prints `N-Hole up: ...` when it is back in the hotspot. In a debug
+   build it stays in the lobby until BOOT is pressed again.
+
+5. **Close Civ VII completely**, start it again, choose **Load Game**, and
+   load `XSTRIG.Civ7Save`.
+
+### 4. Watch stage two
+
+The screen switches to the autoloader panel and runs:
+
+```text
+Civ-Autoloader v1.0 beta (build ...)
+Preparing file-system access...
+...
+Preparing kaiHEN...
+Loading kaiHEN...
+kaiHEN booted.
+Autoloader finished. You can close Civ7 now.
+```
+
+The bar ends green at 100% and the header says `finished`. hbmenu comes up.
+
+> **After a successful FS stage Civ VII may not close normally.** This is a
+> known consequence of the elevated fsp-srv handle that is deliberately left
+> open for kaiHEN. Hold the power button for ~15 seconds to power off.
+
+## Switch 1 NRO
+
+A second console runs the installer as homebrew, so no PC and no `prod.keys`
+are needed. Both consoles must be close together (local wireless only).
+
+Requirements: Switch 1 homebrew, `ldn_mitm` (or any `ldn:u` MITM) **removed**
+and the console rebooted, Civ VII 1.0.0 on the Switch 2.
+
+Build:
+
+```sh
+cd packages/transport/nro
+export DEVKITPRO=/path/to/devkitpro
+
+# Rebuild the embedded payloads, then the NRO.
+python3 tools/generate_assets.py
+make
+
+# Or compile with the assets already checked in:
+# python3 tools/generate_assets.py --no-build && make
+```
+
+Output: `civ-autoloader-nx.nro`. Copy it to the **Switch 1** SD card:
+
+```text
+/switch/civ-autoloader-nx.nro
+```
+
+Launch it from the Album (applet mode). The app shows:
+
+```text
+civ-autoloader NX by sean v1.0 beta
+press ZR: install CivSwitch
+press R: install autoloader (kaiHEN)
+```
+
+| Button | Save | What `Load Game` does next |
+|---|---|---|
+| **ZR** | standard CivSwitch save | the plain CivSwitch loader comes back on TCP `:9026` (native UI) |
+| **R** | autoloader save | CivSwitchFS -> prepare kaiHEN -> boot hbmenu (the autoloader panel) |
+
+With no lobby joined, pressing either button scans immediately. When exactly
+one Civ VII room is visible it joins and installs without further input. When
+several rooms are visible, pick one with Up/Down and press **A**.
+
+The NRO blocks with instructions if `ldn_mitm` is resident, and refuses
+application mode (hold-R title override) unless the overridden title is Civ VII
+itself.
+
+## Linux PC (not tested yet)
 
 Requirements: real Linux (not WSL), one Wi-Fi radio with nl80211,
 NetworkManager, Python 3.12+, `libcap2-bin`.
@@ -182,106 +200,319 @@ cp /path/to/prod.keys prod.keys
 node index.js --verbose
 ```
 
-Keep the Civ VII wireless lobby open. The script temporarily releases the
-Wi-Fi radio, joins the lobby over LDN, sends the payload, streams the save over
-UDP 9027, and restores networking when it finishes. Then close Civ VII,
-reopen it, and `Load Game`.
+Keep the Civ VII wireless lobby open. The script releases the Wi-Fi radio,
+joins the lobby over LDN, sends the chat payload, streams the save over UDP
+9027, and restores networking. Then close Civ VII, reopen it, and `Load Game`.
 
-See [`packages/transport/linux/README.md`](packages/transport/linux/README.md).
+The Linux entry builds and shares the protocol code, but nobody has completed
+an install with it yet.
 
-## 3c. Install with a Switch 1 NRO
+## Build from source
 
-**Tested on hardware** with a Switch 1 running the NRO and a Switch 2 on
-23.0.1: the save installs over LDN and `Load Game` reaches kaiHEN.
+### Prerequisites
 
-Requirements: Switch 1 homebrew, `ldn_mitm` removed and the console rebooted,
-both consoles close together (local wireless only), Civ VII 1.0.0 on the
-Switch 2.
+- ESP-IDF **v6.1** (with `idf.py` and `esptool`) for the ESP32 firmware
+- Node.js 20+ and npm
+- Python 3.10+
+- devkitPro + libnx for the Switch 1 NRO
+- A microSD card prepared with `packages/sdcard/stage.py`
+
+### Submodules and Node dependencies
+
+```sh
+git submodule update --init --recursive
+
+(cd third_party/CivSwitchFS && npm ci)
+```
+
+`third_party/CivSwitchFS` is the FS elevation payload and the autoloader
+overlay. `third_party/kaihen` is the HEN/RO/bootstrap runtime; it is already
+staged into `packages/sdcard/contents/` by `stage.py`, so you only rebuild it if
+you change the native side.
+
+The game-side CivSwitch loader is vendored in this repository at
+`packages/userland/civswitch/core.js`; there is no `third_party/CivSwitch`
+submodule any more.
+
+### ESP32
+
+```sh
+source /path/to/esp-idf/export.sh
+cd packages/firmware/esp32
+cp /path/to/prod.keys prod.keys        # gitignored, never commit it
+python3 tools/build_and_flash.py --keys prod.keys
+```
+
+Outputs:
+
+```text
+blobs/blob_tpl.bin        save template (u32 length + base64)
+blobs/blob_apply.bin      save installer + compressed CFS stage
+build/esp32-ldn-civ7.bin  firmware image
+```
+
+To flash an existing build without rebuilding:
+
+```sh
+python3 tools/flash.py            # app + installer
+python3 tools/flash.py --all      # also bootloader, partition table, template
+```
+
+`flash.py` refuses to run while another process (a serial reader) holds the
+port, because a reader and the flasher cannot share `/dev/cu.usbmodem*`.
+
+### Switch 1 NRO
 
 ```sh
 cd packages/transport/nro
-export DEVKITPRO=/opt/devkitpro
-make
+export DEVKITPRO=/path/to/devkitpro
+python3 tools/generate_assets.py      # version.h + chat/classic/persist assets
+make clean all
 ```
 
-Copy `civ-autoloader-nx.nro` to `/sdcard/switch/` and launch it from the
-Album. The app shows two install options:
+`generate_assets.py` produces:
 
 ```text
-civ-autoloader NX by sean v0.10
-press ZR: install CivSwitch
-press R: install autoloader (kaiHEN)
+source/version.h                    version from packages/userland/version.json
+source/chat_payload.h               core.js + UDP :9027 receiver
+source/installer_payload.h          CivSwitchFS persist bootstrap (R)
+source/installer_classic_payload.h  standard CivSwitch save (ZR)
+data/save_template.bin              pristine save template
 ```
 
-| Button | Save | What `Load Game` does next |
+The NRO's `.nacp` version also comes from `packages/userland/version.json`.
+After changing the version, rerun `generate_assets.py` and `make`; `main.c`
+includes `source/version.h`.
+
+### Version and build stamps
+
+`packages/userland/version.json` is the single source of truth:
+
+```json
+{"version": "1.0 beta"}
+```
+
+It feeds the chat payload banner, the persist payload banner, the NRO banner,
+and the NRO `.nacp`. The build stamp comes from `CIV_BUILD_UTC`;
+`build_and_flash.py` sets one stamp for both payloads so the two stages report
+the same time. `generate_assets.py` does the same for the NRO.
+
+## What gets installed
+
+The installer writes one file, `XSTRIG.Civ7Save`, and **replaces every
+Civilization VII single-player save**. Back them up first. The save is the
+hand-off point; the same-session CFS stage is intentionally not used because
+running CFS immediately after the save install can freeze the console.
+
+A clean install is sometimes required. If `Load Game` never reaches the
+autoloader, wipe the game data first:
+
+1. `System Settings -> Data Management -> Quick Delete` (under **Software
+   Data**) and delete the **Civ VII** software data.
+2. In the same menu, open **Save Data** and delete the Civ VII save data too.
+3. Start the game and create a fresh wireless lobby.
+4. Run the install for your entry.
+5. Restart the game completely, then `Load Game`.
+
+Deleting only the save is often not enough; the software data is the step
+people skip.
+
+## Logs and diagnostics
+
+All run logs go to the repository's `logs/` directory, which is gitignored.
+The tools create it on demand:
+
+```text
+logs/autoloader-live.log      wait-log.py, console.py, wait_ready.py (shared)
+logs/serial-run.log           serial-record.py
+logs/serial-live.log          read-serial.py (appends)
+```
+
+`packages/firmware/esp32/build/log/` is ESP-IDF's own build log. It stays under
+`build/`, which is gitignored; it is not a run log.
+
+### Serial console
+
+```sh
+cd packages/firmware/esp32
+python3 tools/read-serial.py                 # live, also appends logs/serial-live.log
+python3 tools/wait-log.py --port /dev/cu.usbmodem2101
+python3 tools/console.py tail 30             # last lines of the live log
+```
+
+`wait-log.py` exits on the stage-one success line (`Restart Civ7 then Load
+Game`), the stage-two success line, or the failure lines. It reopens the port when the board resets and
+USB-Serial/JTAG re-enumerates. Use **one** serial reader at a time.
+
+`console.py` sends bridge commands and shows the new log lines:
+
+```sh
+python3 tools/console.py send "dev on"
+python3 tools/console.py run "dev on" "launchloop:180" "henboot:240"
+```
+
+### Stage-two TCP log (manual payload mode)
+
+The embedded save does not open a TCP port; it runs the payload immediately and
+the only output is the screen. For development, build the manual payload and
+send it from the PC:
+
+```sh
+# 1. Build the listener + payload (from the repository root)
+(cd third_party/CivSwitchFS && node tools/persist-build.mjs --manual-payload)
+
+# 2. Put the listener into the save blobs
+(cd packages/firmware/esp32 && python3 tools/make_persist_blobs.py --no-build)
+python3 tools/flash.py
+
+# 3. After Load Game, the save prints "Awaiting payload at <ip>:9026"
+python3 packages/userland/tools/tcp-payload.py <console-ip> \
+  --out logs/stage2.log
+```
+
+The console sends `<level>:<text>` lines back over the same socket. The client
+must **not** half-close its write side: the loader reads a 4-byte little-endian
+length, then exactly that many bytes, so the end of the message is explicit.
+The body starts with a format byte (`0` = plain JS, `1` = raw deflate). `--raw`
+sends plain JS; `--watch` keeps retrying until the listener appears; `--resend`
+is not recommended (one run per connection).
+
+### Log levels
+
+Every line carries one of:
+
+```text
+debug   development channel only (serial / TCP); never on the panel
+info    on screen, plain
+stage   on screen, amber; a step in progress
+ok      on screen, green; a result
+err     on screen, red
+```
+
+The producer declares the level at the call site. The panel hides `debug`; the
+serial relay and the stage-two socket carry everything. An unmarked line is
+developer detail and is treated as `debug`, which is how the per-wave timing
+tables stay out of the panel.
+
+A red line is not necessarily the end of the run: a rejected chunk, a failed
+attempt, or a listener setup failure is retried. The panel ends red only on the
+explicit stop lines (`Stopped after ...`, `kaiHEN prepare failed`, `HEN: auto
+failed`, `PAYLOAD ERROR`, `EXCEPTION`, and the stage-one install failures).
+
+## Automatic timing learning
+
+The save carries a 60-byte timing record in a ` XCFG:1:<120 hex>` segment
+(role delays, guard delays, a win counter, and a CRC32). It is installed
+zeroed.
+
+- On a successful canary flip, the schedule the winning attempt ran with is
+  written into the record:
+  `TIMING: winning schedule recorded for the next boot`.
+- On the next boot, the record is read before the race:
+  `TIMING: recorded schedule loaded (win N); starting from it.`
+  and `Using the recorded race timing schedule (win N).`
+- A missing, corrupt, out-of-range, or non-monotonic record is ignored and the
+  built-in table is used. Recording is best-effort and never blocks a
+  successful run.
+- Reinstalling the save resets the record to zero.
+
+## Manual payload mode vs embedded mode
+
+| | Embedded (default) | Manual (`--manual-payload`) |
 |---|---|---|
-| **ZR** | standard CivSwitch save | CivSwitch loader is back on TCP `:9026` |
-| **R** | autoloader save | CivSwitchFS -> prepare kaiHEN -> boot hbmenu |
+| Stage in the save | ~166 KB (payload embedded) | ~24 KB (listener only) |
+| Save bootstrap | ~189 KB | ~47 KB |
+| Payload on the wire | none (already in the save) | ~359 KB source, ~117 KB deflated |
+| TCP `:9026` | not opened | listener waits for a payload |
+| Logs | screen only | screen + TCP socket |
+| Use | release / full auto | development, debugging a payload |
 
-With no lobby joined, pressing either button scans immediately and, when only
-one Civ VII room is visible, joins it and installs without further input. With
-several rooms visible, pick one with Up/Down and press **A**.
+The embedded build inserts the standalone at the top of `remote_js_loader()`
+and `return`s before the listener loop. The manual build leaves the listener
+running; `tcp-payload.py` supplies the payload and receives the log.
 
-After `Save installer: Persistent trigger save installed`, close Civ VII on the
-Switch 2, reopen it, and choose `Load Game`.
+The manual build **replaces** `dist/persist/`. Before building a release save,
+run `node tools/persist-build.mjs` again (no flag) so the embedded standalone is
+back in `dist/persist/`, then rebuild the blobs.
 
-**Warning:** this replaces every Civilization VII single-player save.
-
-See [`packages/transport/nro/README.md`](packages/transport/nro/README.md).
-
-## 4. After the install
-
-The save runs:
-
-```text
-CivSwitchFS -> prepare kaiHEN -> boot kaiHEN -> hbmenu
-```
-
-When it finishes, the console shows:
-
-```text
-AUTOLOADER: kaiHEN installation complete. You can close Civ7 now.
-```
-
-The save is offline: it does not wait for a network after the autoloader.
-The same-session CFS stage is intentionally not used because running CFS
-immediately after the save install can freeze the console. The save is the
-hand-off point.
-
-## Fallback
-
-If the persistent autoloader save causes FS canary failures, the standard
-CivSwitch save is a fallback: use `make_install_blobs.py` and the `save`
-stage. The default build keeps the persistent save because it is the
-one-click path.
-
-## Dev / manual mode
-
-For manual testing, set `devMode` to `true` in
-`third_party/CivSwitchFS/src/core/autoloader.mjs`, rebuild, and reflash:
-
-```js
-const CONFIG = {
-    modules: ["fs", "kaihen"],
-    kaihenAuto: true,
-    devMode: true
-};
-```
-
-The autoloader then only prepares kaiHEN and keeps the FS bridge alive; it
-prints `dev mode; kaiHEN boot skipped`. Use the bridge's manual commands to
-inspect or boot HEN.
-
-The kaiHEN SD log is **off by default**. To enable it, uncomment `log-sd` in
-`/kaihen/hen-options.txt`.
+The startup buffer is `MAXSIZE = 500 KiB` in both builds and is part of the
+heap layout the exploit is calibrated against. `MAX_PAYLOAD_BYTES = 500000` in
+the bundler matches it. Do not grow either without a full hardware run; the
+build warns above 480 KB and fails above 500 KB.
 
 ## Troubleshooting
 
-- The console shows the autoloader progress on screen.
-- The ESP32 serial log is available with `tools/wait-log.py`.
-- No SD log is written before kaiHEN starts.
-- If the SD card is missing, the FS stage still completes and the console
-  reports which kaiHEN files are missing.
+| Symptom | What to check |
+|---|---|
+| `Stopped after N attempts ... Reason: ...` | the FS race did not qualify. Restart Civ VII before another run; the elevated handle changes the heap the race is calibrated against. |
+| `kaiHEN prepare failed: SD card is missing ...` | copy `packages/sdcard/contents/` to the card root and reinsert it. |
+| `HEN: auto failed: ...` | check `/kaihen/bin/hen/main`, `/kaihen/bin/ro/main`, `/kaihen/bin/game/main`, and `/kaihen/bootstrap.bin`. |
+| `This game session already ran the autoloader` | one exploit per game session; restart Civ VII. |
+| `Awaiting payload at ...` (manual mode) | run `tcp-payload.py` against that IP; use `--watch` if you started it too early. |
+| Panel never appears, screen stays on the leader portrait | the payload did not reach the panel mount; check the build/version on the serial log. |
+| `Timed out repairing installer chunks` (NRO) | a chunk did not arrive; restart the game and repeat. Check that the consoles are close together. |
+| `flash.py` says the port is in use | stop `read-serial.py` / `wait-log.py` / any serial monitor; one reader only. |
+| Board is stuck in N-Hole | it is the idle state. Press **BOOT** once for a run; a debug build stays in the lobby until BOOT. |
+
+The board's serial log is the complete record, including lines the console's UI
+never shows. Start `read-serial.py` or `wait-log.py` **before** entering the
+lobby.
+
+## Known limitations
+
+- **One exploit per game session.** After a successful FS stage the elevated
+  fsp-srv handle is deliberately left open; a second run in the same process
+  starts from a different heap and the canary never flips.
+- **Civ VII may not close normally after stage two.** Hold power for ~15
+  seconds.
+- **All single-player saves are replaced** by the installer.
+- **The embedded build has no TCP log.** Use the screen or a manual build.
+- **The Linux entry is untested** on hardware.
+- **The Switch 1 NRO 1.0 beta build needs a hardware pass.** The transport was
+  tested with an earlier build.
+- **The heap layout is calibrated.** The 500 KiB payload buffer, the worker
+  roles, and the timing table are part of the exploit; changes need a full run.
+- **The NRO needs `ldn_mitm` removed** and applet mode (or a Civ VII title
+  override).
+- **The `ui/index.html` file is a design preview**, not the runtime panel. The
+  runtime is `packages/userland/lib/ui.mjs`; the preview may lag the copy.
+
+## Project layout
+
+```text
+packages/
+  firmware/esp32/        ESP-IDF firmware (tested entry)
+  transport/
+    linux/               Linux PC entry (untested)
+    nro/                 Switch 1 homebrew entry
+    build-payload.js     shared chat payload assembler
+    list-engines.js      reads every engine.json
+  userland/
+    lib/                 log protocol, pipeline, and panel
+    civswitch/core.js    vendored game-side userland loader
+    civswitch/installer-creator/  vendored classic save installer
+    version.json         the one version string
+  sdcard/                SD card staging and pinned prebuilt binaries
+  fs/ kaihen/ orchestrator/   notes for the stage pipeline
+third_party/
+  CivSwitchFS/           FS elevation + autoloader overlay
+  kaihen/                HEN / RO / bootstrap
+docs/                    architecture, build, divergence, compatibility
+logs/                    run logs (gitignored, created on demand)
+```
+
+Each transport declares itself in an `engine.json`:
+
+```sh
+node packages/transport/list-engines.js
+```
+
+```text
+id         name                                   platforms              port  status   tested
+esp32-ldn  ESP32-S3 board over local wireless     esp32s3                9027  present  yes
+linux-ldn  Linux PC over local wireless           linux-x64,linux-arm64  9027  present  no
+nro-ldn    Switch 1 homebrew over local wireless  switch1-homebrew       9027  present  no
+```
 
 ## Standing on the shoulders of giants
 

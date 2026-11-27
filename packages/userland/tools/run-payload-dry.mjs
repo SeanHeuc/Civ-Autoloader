@@ -41,7 +41,13 @@ if (!coreText.includes(ENTRY)) {
 }
 coreText = coreText.replace(ENTRY, readFileSync(channel, "utf8"));
 
+const version = JSON.parse(readFileSync(
+    path.join(USERLAND, "version.json"), "utf8")).version;
+const identity = "var __CIV_VERSION__ = " + JSON.stringify(version) + ";\n" +
+    "var __CIV_BUILD_UTC__ = \"dry-run\";\n";
+
 const source = [
+    identity,
     flatten(lib("log-levels.mjs")),
     flatten(lib("log.mjs")),
     flatten(lib("ui.mjs")),

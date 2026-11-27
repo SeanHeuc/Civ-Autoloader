@@ -10,7 +10,7 @@ Two things this does that a plain `cat` does not:
 
 usage:
     python3 tools/read-serial.py                 # forever, live
-    python3 tools/read-serial.py -o run.log      # forever, also to a file
+    python3 tools/read-serial.py -o logs/run.log # forever, also to a file
     python3 tools/read-serial.py 60              # for 60 seconds
     python3 tools/read-serial.py --port /dev/cu.usbmodem2101
 
@@ -23,6 +23,8 @@ import sys
 import termios
 import time
 import tty
+
+from logdir import log_path
 
 BAUD = 115200
 RETRY_S = 0.25
@@ -57,8 +59,9 @@ def main() -> int:
     ap.add_argument("seconds", nargs="?", type=float, default=0.0,
                     help="how long to read; 0 (default) means forever")
     ap.add_argument("--port", default="/dev/cu.usbmodem2101")
-    ap.add_argument("-o", "--out", default="",
-                    help="also append everything to this file")
+    ap.add_argument("-o", "--out", default=log_path("serial-live.log"),
+                    help="also append everything to this file "
+                         "(default logs/serial-live.log, empty disables)")
     args = ap.parse_args()
 
     deadline = time.time() + args.seconds if args.seconds > 0 else None

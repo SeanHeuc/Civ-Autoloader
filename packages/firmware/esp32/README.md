@@ -1,5 +1,11 @@
 # ESP32 LDN installer
 
+> **Current flow (1.0 beta):** the board installs the persistent autoloader
+> save; `Load Game` runs CivSwitchFS -> prepare kaiHEN -> boot hbmenu. The root
+> [`README.md`](../../../README.md) is authoritative. Some sections below still
+> describe the older same-session CFS/TCP flow and are kept for hardware and
+> serial-log details.
+
 An ESP32-S3 that joins the console's **Civ VII wireless lobby** and injects the
 CivSwitch payload over **local wireless** — no PC, no USB HID typing, no Wi-Fi
 or LAN access, and **no system-language or controller-layout changes**.
@@ -11,8 +17,7 @@ TCP loader on `:9026`.
 When an install finishes the board switches its radio back to an access point
 called **N-Hole**, which serves a Nintendo-aware DNS sinkhole and a mini HTTP
 responder (the nanodns policy, on the board). The hotspot is the board's idle
-state: it comes up at power-on, and a **BOOT** hold runs one LDN install and
-returns to it.
+state: it comes up at power-on, and a **BOOT** press runs one LDN install and returns to it.
 
 ## Why another board firmware?
 
@@ -84,34 +89,35 @@ in ROM download mode).
 
 ## Run it
 
-The board's idle state is the hotspot. A BOOT hold runs one install:
+The board's idle state is the hotspot. One BOOT press runs one install:
 
 ```text
 power on -> N-Hole hotspot
-         -> hold BOOT 1.5 s -> LDN flow (scan, join, install) -> N-Hole
+         -> press BOOT -> LDN flow (scan, join, install) -> N-Hole
          -> ...
 ```
 
 1. Power the board (USB power is enough; it does not need to be plugged into
    the console). It comes up as the `N-Hole` hotspot right away.
 2. Start Civ VII and open `MULTIPLAYER → WIRELESS → CREATE GAME → HOST LOBBY`.
-3. Hold **BOOT** for 1.5 s. The board leaves the hotspot and starts scanning.
+3. Press **BOOT once** (~50 ms is enough; it is not a long hold). The board
+   leaves the hotspot and starts scanning.
 4. The board scans, joins, authenticates and sends the payload automatically.
-The original CivSwitch save is installed first. After that the board streams
-CivSwitchFS over the same LDN channel and the console evaluates it in RAM; the
-CivSwitchFS save installer is **not** used. If the CFS stage is absent the
-firmware behaves as before.
+   It installs the **persistent autoloader save**: the save template plus the
+   CivSwitchFS persist bootstrap. `Load Game` runs that bootstrap; the
+   same-session CFS stage is not used.
 
 5. The console shows:
 
 ```text
-civ-autoloader
-CivSwitch 1.0 by Gezine
-UDP PAYLOAD CHANNEL :9027
-UDP header tpl=1406 js=219 cfs=0 s=0 (nak)
-RUNNING PERSIST (...)
-PERSIST INSTALL DONE - restart the game, then Load Game
-PERSIST RETURNED
+Civ-Autoloader v1.0 beta by sean (build ...)
+Running userland exploit...
+...
+Installer downloaded.
+Installing Autoloader save...
+...
+Install finished
+Restart Civ7 then Load Game
 ```
 
 6. The board prints `N-Hole up: ssid=N-Hole ip=192.168.4.1` and is back in the
@@ -119,12 +125,12 @@ PERSIST RETURNED
 7. Restart the game, choose **Load Game**, and load `XSTRIG.Civ7Save`.
    The save runs CivSwitchFS, prepares kaiHEN, and boots it.
 
-Each install needs a fresh lobby, which means a fresh BOOT hold. After the save
-is installed, later runs only need Load Game.
+Each install needs a fresh lobby, which means a fresh BOOT press. After the
+save is installed, later runs only need Load Game.
 
 ### What BOOT does, and when
 
-| State | BOOT hold (1.5 s) |
+| State | BOOT press (~50 ms) |
 |---|---|
 | In the hotspot | leave the hotspot and run one LDN install |
 | Scanning, **no lobby visible** | cancel the scan and go back to the hotspot |
@@ -257,8 +263,9 @@ The LDN board mirrors the console-side loader log back over the same LDN UDP
 channel. The board prints those lines on its USB-Serial/JTAG console as:
 
 ```text
-console: RUNNING PERSIST (...)
-console: PERSIST INSTALL DONE - restart the game, then Load Game
+console: Installing Autoloader save...
+console: Install finished
+console: Restart Civ7 then Load Game
 console: AUTOLOADER: BUILD: ...
 console: KAIHEN PREP: required SD files are present
 console: AUTOLOADER: HEN: boot sequence complete
@@ -277,11 +284,11 @@ run:
 python3 tools/wait-log.py --port /dev/cu.usbmodem2101
 ```
 
-`wait-log.py` exits on `PERSIST INSTALL DONE` or
-`AUTOLOADER: HEN: boot sequence complete` (success), or on the failure lines.
+`wait-log.py` exits on `Restart Civ7 then Load Game` or
+`AUTOLOADER: kaiHEN installation complete` (success), or on the failure lines.
 `--board-ready` additionally exits on `N-Hole up:`, i.e. as soon as the board is
 back in the hotspot (it is off by default: that line also appears at power-on).
-It writes the full run to `/tmp/autoloader-*.log`.
+It writes the full run to `logs/autoloader-live.log` (repo root, gitignored); pass `--log` for a per-run file.
 It reopens the port automatically when the board resets and USB-Serial/JTAG
 re-enumerates, so start it before pressing RESET.
 
@@ -301,11 +308,11 @@ and the console payload logs share the same serial stream.
 | `no FireRPLY/NetWelcome` | the console left the lobby; restart the game |
 | `UDP incomplete missT=...` | the board is re-sending; check `rx=` growth |
 | `binding failed` / `udp bind failed` | port 9027 already in use in the game |
-| `N-Hole failed to start` | radio did not leave LDN cleanly; hold BOOT 1.5 s to retry |
+| `N-Hole failed to start` | radio did not leave LDN cleanly; press BOOT once to retry |
 | Console shows nothing | the chat XSS did not render; check the lobby chat |
 | Board not detected by esptool | hold BOOT, tap RESET, release BOOT |
 | Board ignores BOOT after boot | BOOT is held at reset -> ROM download mode; tap RESET to boot the firmware |
-| Board did not react to BOOT | hold it for the full 1.5 s; a shorter press is ignored by design |
+| Board did not react to BOOT | press for at least 50 ms; a shorter tap is ignored by design |
 
 ## Persistent autoloader save (Load Game)
 

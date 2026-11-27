@@ -4,7 +4,7 @@
 
 ```text
 ESP32 LDN transport
-  -> CivSwitch userland loader (third_party/CivSwitch/core.js)
+  -> CivSwitch userland loader (packages/userland/civswitch/core.js)
   -> CivSwitchFS elevation (third_party/CivSwitchFS + overlay)
   -> kaiHEN installer/boot (autoloader-kaihen.mjs)
   -> hbmenu
@@ -18,7 +18,7 @@ FS or kaiHEN logic.
 
 ### userland
 
-`third_party/CivSwitch/core.js` provides the game-side exploit and the loader
+`packages/userland/civswitch/core.js` provides the game-side exploit and the loader
 API:
 
 ```text
