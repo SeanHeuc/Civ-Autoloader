@@ -164,7 +164,11 @@ static uint32_t blob_len(uint32_t off) {
  *
  * One fast pass plus a NAK repair window: the console starts the installer as
  * soon as the last chunk lands instead of waiting for blind retransmissions. */
-#define UDP_CHUNK 1100
+/* 1400 bytes: the receiver's buffer is 2048 and the prefix is 6, so this is
+ * the largest chunk that still fits with room to spare. Fewer packets means
+ * less of the 1 ms-per-chunk pacing and fewer chances for the radio to drop
+ * one: the template alone is 1406 packets at 1100 bytes. */
+#define UDP_CHUNK 1400
 #define UDP_PORT 9027
 
 #define KIND_TPL 0
