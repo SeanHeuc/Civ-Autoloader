@@ -300,13 +300,23 @@
                                 continue;
                             }
                             const token = "ldn";
-                            for (let i = 0; i < needT; i++) {
-                                const part = tpl[i] || "";
-                                if (!part) continue;
-                                window.__cfsPersistInstaller.stageChunk(
-                                    token, i, i * 1100, part);
-                            }
                             try {
+                                // Offset is the sum of the chunks actually
+                                // received, not index * 1100. The ESP32 sends
+                                // 1400-byte chunks (the NRO sends 1100), and the
+                                // hard-coded 1100 put every chunk at the wrong
+                                // offset: the last one landed at 1214400 instead
+                                // of 1545600, its "=" padding looked invalid,
+                                // and the install aborted silently at
+                                // "Installer downloaded.".
+                                let offset = 0;
+                                for (let i = 0; i < needT; i++) {
+                                    const part = tpl[i] || "";
+                                    if (!part) continue;
+                                    window.__cfsPersistInstaller.stageChunk(
+                                        token, i, offset, part);
+                                    offset += part.length;
+                                }
                                 // Say so *before* the write. installFromTemplate
                                 // assembles 1.2 MB, hashes it and writes it, and
                                 // used to report nothing until it was done -- the
