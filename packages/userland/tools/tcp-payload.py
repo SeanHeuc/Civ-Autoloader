@@ -23,6 +23,7 @@ import os
 import socket
 import struct
 import sys
+import zlib
 import time
 
 PORT = 9026
@@ -44,8 +45,23 @@ COLOURS = {
 RESET = "\033[0m"
 
 
-def send_payload(connection: socket.socket, data: bytes) -> None:
-    """Send one length-prefixed payload.
+def encode_body(data: bytes, compress: bool) -> bytes:
+    """One format byte, then the payload.
+
+    0 is plain JS text, 1 is raw deflate. Compression is the reason the payload
+    can grow without the console's receive buffer growing: that buffer is
+    allocated before the exploit and its size is part of the heap the race is
+    calibrated against. 358 KiB of JS goes to 117 KiB.
+    """
+    if not compress:
+        return b"\x00" + data
+    deflater = zlib.compressobj(9, zlib.DEFLATED, -15)
+    return b"\x01" + deflater.compress(data) + deflater.flush()
+
+
+def send_payload(connection: socket.socket, data: bytes,
+                 compress: bool = True) -> None:
+    """Send one framed payload.
 
     The console reads a 4-byte little-endian length and then exactly that many
     bytes, so the end of the payload is explicit and needs no FIN. That matters
@@ -55,13 +71,14 @@ def send_payload(connection: socket.socket, data: bytes) -> None:
     channel must never do. No shutdown now: the connection stays open in both
     directions for as long as the payload runs.
     """
-    frame = struct.pack("<I", len(data)) + data
+    body = encode_body(data, compress)
+    frame = struct.pack("<I", len(body)) + body
     total = len(frame)
     sent = 0
     while sent < total:
         sent += connection.send(frame[sent:])
-    print(f"payload sent: {len(data)} bytes (+4 byte header)", file=sys.stderr,
-          flush=True)
+    print(f"payload sent: {len(data)} bytes -> {len(body)} on the wire "
+          f"({'deflate' if compress else 'raw'})", file=sys.stderr, flush=True)
 
 
 def follow(connection: socket.socket, sink, quiet: bool) -> None:
@@ -117,6 +134,9 @@ def main() -> int:
     ap.add_argument("--out", default="", help="append raw lines to this file")
     ap.add_argument("--watch", action="store_true",
                     help="keep retrying until the console is listening")
+    ap.add_argument("--raw", action="store_true",
+                    help="send the payload uncompressed (the console still "
+                         "accepts it; useful when the decoder is suspect)")
     ap.add_argument("--resend", action="store_true",
                     help="send the payload again after each run (default: once)")
     ap.add_argument("--quiet", action="store_true",
@@ -153,7 +173,7 @@ def main() -> int:
             sink.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} "
                        f"connected to {args.host}:{PORT} ---\n")
             sink.flush()
-        send_payload(connection, data)
+        send_payload(connection, data, compress=not args.raw)
         follow(connection, sink, args.quiet)
         # One payload per connection by default. The console's loader loops
         # back to accept() when the payload returns, so a --watch that resends

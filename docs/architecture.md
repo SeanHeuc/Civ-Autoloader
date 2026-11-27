@@ -105,16 +105,27 @@ sends `dist/persist/tcp-payload.js`.
 console                                     workstation
   panel: "Waiting for the payload..."
   accept :9026            <───────────────  tcp-payload.py connects
-  recv 4-byte LE length + N bytes
+  recv u32 LE length + N bytes
+       body[0] = format, body[1..] = payload
+       format 0 = JS text, 1 = raw deflate
   eval(payload)
   log sink ─────────────── log lines ──────>  follow(), --out file
 ```
 
-Two details matter:
+Three details matter:
 
 - The payload is **length-prefixed**. Upstream's loader treats the peer's FIN as
   end-of-message, which requires a half-close to leave the other direction
   writable; a length prefix removes that dependency.
+- The body carries a **format byte**. `tcp-payload.py` deflates by default
+  (484 KiB of JS becomes 106 KiB), and the standalone inflates it with the same
+  decoder the save stage uses. Compression is not about transfer time: the
+  receive buffer is allocated before the exploit, and its size is part of the
+  heap the race is calibrated against, so growing the payload must not grow the
+  buffer. `--raw` sends format 0 for when the decoder itself is suspect.
+- The payload is **identifier-minified at packaging time**. The sources keep
+  their names; `--keep-names` builds without shortening them. It is 26% of the
+  payload, and it happens after the exploit runs, so it cannot affect the race.
 - The log sink is registered on the shared pipeline and pointed at the client
   socket **before** the payload is evaluated, so a crash still leaves every line
   it managed to send. The sink is mandatory: if the build forgets to publish
