@@ -21,6 +21,10 @@
     }
     window.__xs_loaded = true;
 
+    // Same R1 debug input as stage two. The listener is non-blocking: the
+    // exploit starts immediately and the mode turns on when R1 is seen.
+    if (typeof installDebugInput === "function") installDebugInput();
+
     Sound.volumeSetMaster(0);
 
     document.body.innerHTML='';

@@ -72,6 +72,7 @@ function library({ui = true} = {}) {
         buildIdentity(),
         flattenModule(path.join(lib, "log-levels.mjs")),
         flattenModule(path.join(lib, "log.mjs")),
+        flattenModule(path.join(lib, "debug-input.mjs")),
     ];
     if (ui) parts.push(flattenModule(path.join(lib, "ui.mjs")));
     parts.push("installLog();");
