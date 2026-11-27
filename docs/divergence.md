@@ -55,20 +55,23 @@ provided. Run it after every merge.
 
 ## Debug mode (R1 at Load Game)
 
-`persist/core.js` reads the standard gamepad before it replaces the game's UI:
-holding R1 (button 5) while choosing **Load Game** sets
-`globalThis.__AUTOLOADER_DEBUG__` for that run.
+`persist/core.js` polls the standard gamepad for a short window before it
+replaces the game's UI: tap R1 (button 5) repeatedly after choosing **Load
+Game**, until the panel appears. The Load Game menu may consume the first
+press, so a single hold is not enough. A press after the panel is also caught
+by the gamepad poll and the engine's R1 action names.
 
 - `src/core/autoloader-fs.mjs` stops filtering its address-level detail to the
   milestone prefixes.
 - `packages/userland/lib/ui.mjs` shows `debug` lines (dim) and stops running the
   copy table over them, so a diagnostic line containing "Cleanup failed" cannot
   end the panel.
-- `src/core/visuals.mjs` still polls the gamepad; the first R1 press latches the
-  same flag if the early read missed it.
+- `src/core/visuals.mjs` still polls the gamepad and accepts the engine's R1
+  action names; the first R1 press latches the same flag if the early poll
+  missed it.
 - The verbose **collection** stays on in every run (`VERBOSE_LOGGING = true`);
-  R1 changes what is shown, not the heap/timing. Y still toggles verbose
-  emission at runtime.
+  R1 changes what is shown, not the heap/timing. Y only toggles verbose
+  emission at runtime; it is not a debug trigger.
 
 The old startup line `Verbose logging is on (controller Y toggles the mode).` is
 gone; the debug run announces itself once.
