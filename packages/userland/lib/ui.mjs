@@ -493,6 +493,10 @@ export function installAutoloaderUI() {
         // first made both lines green and left nothing to read as the result.
         else if (record.text === STAGE_ONE_DONE) state.finish(true);
         else if (described && described.percent === 100) state.finish(true);
+        // A milestone is written now rather than on the next animation frame:
+        // the pipeline follows it with a real frame, and the work that comes
+        // next is a synchronous ROP chain that will not yield again.
+        if (level !== "info" && level !== "debug") state.flush();
         return true;
     };
 

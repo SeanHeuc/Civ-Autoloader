@@ -125,7 +125,18 @@ function reportBroken(sink, error) {
 const YIELD_EVERY = 8;
 let sinceYield = 0;
 
-function nextFrame() {
+function nextFrame(force) {
+    if (force) {
+        // A milestone has to be on screen before the next blocking section.
+        // The exploit's phases are synchronous ROP chains, so only a real
+        // frame lets the compositor run; a microtask does not.
+        sinceYield = 0;
+        return new Promise(function (resolve) {
+            const raf = globalThis.requestAnimationFrame;
+            if (raf) raf(function () { setTimeout(resolve, 0); });
+            else setTimeout(resolve, 0);
+        });
+    }
     if (++sinceYield < YIELD_EVERY) {
         // A microtask still lets promise continuations interleave; it just does
         // not wait for a timer.
@@ -180,7 +191,10 @@ function emit(message) {
             reportBroken(sink, error);
         }
     }
-    return nextFrame();
+    // Stage, ok and err are the lines a person is waiting for. Info lines are
+    // progress detail and keep the cheap batching.
+    return nextFrame(record.level === "stage" || record.level === "ok" ||
+        record.level === "err");
 }
 
 /// Replaces whatever logger is present. Safe to call twice.

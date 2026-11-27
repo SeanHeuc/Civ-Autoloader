@@ -149,7 +149,6 @@ const STAGE_TWO = [
     // TCP logs; a person watching an install does not read timing tables. Those
     // lines carry no level marker at all, and an unmarked line is never shown.
     ["--- Load Game", "stage", 2, "Autoloading..."],
-    ["AUTOLOADER: BUILD:", "info", 4, null],
     // The console is listening for the workstation to send the payload. This is
     // the one stage-two line a person has to act on, so it is a stage line and
     // not a detail: the bar starts moving and the header names what is being
@@ -177,13 +176,15 @@ const STAGE_TWO = [
     ["USER STORAGE ACCESS VERIFIED", "info", 88, "User storage access verified."],
     ["You just Civ Sevened your machine, congrats", "ok", 92,
         "File-system payload complete."],
-    ["AUTOLOADER: handoff completed", "info", 93, null],
-    ["SD layout verified", "info", 94, null],
-    ["RO donor captured", "info", 96, null],
+    // The four kaiHEN milestones, matched against the text the overlay
+    // actually emits. The wording on screen is ours; the match strings are the
+    // original log lines.
+    ["AUTOLOADER: KAIHEN PREP: required SD files are present", "stage", 94,
+        "Preparing kaiHEN..."],
+    ["AUTOLOADER: LOOP: mount 1 before", "stage", 96, "Loading kaiHEN..."],
     ["HEN: boot sequence complete", "ok", 98, "kaiHEN booted."],
     ["AUTOLOADER: kaiHEN installation complete", "ok", 100,
-        "Autoloader finished. You can close Civ7 now."],
-    ["Autoloader finished.", "ok", 100, "Autoloader finished."]
+        "Autoloader finished. You can close Civ7 now."]
 ];
 
 // Failures end the run and turn the bar red, whichever stage they belong to.

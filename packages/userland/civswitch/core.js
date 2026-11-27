@@ -37,7 +37,8 @@
     // yield a frame inside the game's own startup sequence, and the exploit
     // depends on that sequence having completed.
     try {
-        log("\u000f:Civ-Autoloader v1.0 by sean");
+        log("\u000f:Civ-Autoloader v" + __CIV_VERSION__ + " by sean (build " +
+            __CIV_BUILD_UTC__ + ")");
         log("\u0010:Running userland exploit...");
         log("\u000f:CivSwitch by Gezine");
     } catch (ignored) {}
@@ -68,6 +69,10 @@
         try {
             var panel = mountAutoloaderUI();
             _panelMounted = !!panel;
+            // Write the panel now: the install that follows blocks the thread
+            // in ROP calls, and the next animation frame is the only chance
+            // this screen gets.
+            if (panel && typeof panel.flush === "function") panel.flush();
             if (!panel) _panelError = "returned null";
         } catch (e) {
             // The panel is not load-bearing: the install must finish whether or

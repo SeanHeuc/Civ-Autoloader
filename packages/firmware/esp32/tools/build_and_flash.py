@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -63,18 +62,12 @@ def main() -> int:
     py = sys.executable
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     print(f"build time (UTC): {stamp}", flush=True)
+    # Every payload reports this stamp: the chat payload and the persist
+    # payload both read CIV_BUILD_UTC at assembly time.
+    os.environ["CIV_BUILD_UTC"] = stamp
     build_h = os.path.join(ROOT, "main", "build_time.h")
     with open(build_h, "w", encoding="utf-8") as fh:
         fh.write('#pragma once\n#define BUILD_UTC "' + stamp + '"\n')
-    overlay_src = os.path.join(args.cfs, "src", "core", "autoloader.mjs")
-    overlay_original = None
-    if os.path.exists(overlay_src):
-        overlay_original = open(overlay_src, encoding="utf-8").read()
-        text = re.sub(r'const BUILD_UTC = "[^"]*";',
-                      'const BUILD_UTC = "' + stamp + '";', overlay_original, count=1)
-        open(overlay_src, "w", encoding="utf-8").write(text)
-        print(f"overlay build time: {stamp}", flush=True)
-
     keys_h = os.path.join(ROOT, "main", "keys.h")
     if os.path.exists(args.keys):
         run([py, os.path.join(HERE, "make_keys.py"), args.keys])
@@ -92,16 +85,10 @@ def main() -> int:
     if getattr(args, "no_ui", False):
         payload_args.append("--no-ui")
     run(payload_args)
-    try:
-        # Default install: the persistent autoloader save. The save runs CFS
-        # on the next Load Game; the same-session CFS stage is not used.
-        run([py, os.path.join(HERE, "make_persist_blobs.py"),
-             "--cfs", args.cfs])
-    finally:
-        # BUILD_UTC is a build-time value.  Do not leave the stamped overlay
-        # in the working tree; the next build stamps it again.
-        if overlay_original is not None:
-            open(overlay_src, "w", encoding="utf-8").write(overlay_original)
+    # Default install: the persistent autoloader save. The save runs the persist
+    # standalone on the next Load Game; the same-session CFS stage is not used.
+    run([py, os.path.join(HERE, "make_persist_blobs.py"),
+         "--cfs", args.cfs])
 
     if not args.no_build:
         # --debug turns the lobby hold on at compile time: the board then stays

@@ -51,9 +51,25 @@ function flattenModule(file) {
 /// window.log. log.mjs is not optional: ui.mjs imports addSink from it, the
 /// flatten step drops the import, and a payload without it mounts a panel that
 /// silently never receives a record.
+/// The version and build stamp every stage reports.
+///
+/// version.json is the one source of truth: the chat payload, the persist
+/// payload and the docs all read it from there. The build stamp comes from the
+/// firmware build (CIV_BUILD_UTC), so both stages of one release say the same
+/// thing.
+function buildIdentity() {
+    const meta = JSON.parse(fs.readFileSync(
+        path.join(USERLAND, "version.json"), "utf8"));
+    const stamp = (process.env.CIV_BUILD_UTC || new Date().toISOString())
+        .replace(/\.\d+Z$/, "Z");
+    return "var __CIV_VERSION__ = " + JSON.stringify(meta.version) + ";\n" +
+        "var __CIV_BUILD_UTC__ = " + JSON.stringify(stamp) + ";\n";
+}
+
 function library({ui = true} = {}) {
     const lib = path.join(USERLAND, "lib");
     const parts = [
+        buildIdentity(),
         flattenModule(path.join(lib, "log-levels.mjs")),
         flattenModule(path.join(lib, "log.mjs")),
     ];

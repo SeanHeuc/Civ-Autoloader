@@ -93,6 +93,9 @@
             let needT = 0, needJ = 0, needC = 0, needS = 0;
             let gotT = 0, gotJ = 0, gotC = 0, gotS = 0;
             let rx = 0, connected = false, finished = false, headerLogged = false;
+            // Retransmission bookkeeping. "UDP repairing" used to be debug-only,
+            // so a lossy lobby looked like a transfer that simply took longer.
+            let repairRounds = 0, repairChunks = 0;
             // Damaged-packet counters. A chunk that arrives with the wrong
             // length used to be stored anyway, so the corruption surfaced much
             // later as "Base64 chunk invalid" during the write, with nothing
@@ -269,7 +272,8 @@
                 await log(LOG_I + "rx " + rx + " packets, " +
                     (gotT + gotJ + gotC + gotS) + " chunks stored, " +
                     badRx + " unreadable, " + badChunks + " rejected, " +
-                    (Date.now() - started) + " ms");
+                    repairRounds + " repair round(s) for " + repairChunks +
+                    " chunk(s), " + (Date.now() - started) + " ms");
                 for (let k = 0; k < 3; k++) udp_tx("D");
                 if (stages.includes("dev"))
                     globalThis.__CIVSWITCH_DEV__ = true;
@@ -415,6 +419,8 @@
                 const n = Number(recv(fd, buf, 2048, 0));
                 if (n <= 0) continue;
                 rx++;
+                if (rx === 1)
+                    await log(LOG_I + "receiving the installer from the board");
                 if (finished) continue;
                 let s;
                 try { s = fast_str(buf, n); } catch (e) { s = ""; }
@@ -504,7 +510,10 @@
                         }
                         const miss = request_missing();
                         if (miss) {
-                            await log(LOG_D + "UDP repairing " + miss + " chunk(s) rx=" + rx);
+                            repairRounds++;
+                            repairChunks += miss;
+                            await log(LOG_I + "UDP repairing " + miss +
+                                " chunk(s) rx=" + rx);
                         } else {
                             await try_finish();
                         }
