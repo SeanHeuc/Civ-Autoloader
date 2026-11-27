@@ -303,6 +303,24 @@ void installer_udp_rx(const uint8_t *data, size_t len) {
         if (m > sizeof(line) - 1) m = sizeof(line) - 1;
         memcpy(line, p + off, m);
         line[m] = 0;
+        /* The relay prefixes the line with its level control character. Turn
+         * that into a word before printing: a raw 0x0e is SO on a terminal and
+         * can switch the character set, and "debug:" is easier to read. */
+        if (m >= 2 && line[1] == ':') {
+            const char *level = NULL;
+            switch ((unsigned char)line[0]) {
+                case 0x0e: level = "debug"; break;
+                case 0x0f: level = "info"; break;
+                case 0x10: level = "stage"; break;
+                case 0x11: level = "ok"; break;
+                case 0x12: level = "err"; break;
+                default: break;
+            }
+            if (level) {
+                ESP_LOGI("console", "%s:%s", level, line + 2);
+                return;
+            }
+        }
         ESP_LOGI("console", "%s", line);
         return;
     }
