@@ -57,22 +57,22 @@ function flattenModule(file) {
 /// payload and the docs all read it from there. The build stamp comes from the
 /// firmware build (CIV_BUILD_UTC), so both stages of one release say the same
 /// thing.
-function buildIdentity() {
+function buildIdentity(debugUi) {
     const meta = JSON.parse(fs.readFileSync(
         path.join(USERLAND, "version.json"), "utf8"));
     const stamp = (process.env.CIV_BUILD_UTC || new Date().toISOString())
         .replace(/\.\d+Z$/, "Z");
     return "var __CIV_VERSION__ = " + JSON.stringify(meta.version) + ";\n" +
-        "var __CIV_BUILD_UTC__ = " + JSON.stringify(stamp) + ";\n";
+        "var __CIV_BUILD_UTC__ = " + JSON.stringify(stamp) + ";\n" +
+        "var __CIV_DEBUG_UI__ = " + (debugUi === true) + ";\n";
 }
 
-function library({ui = true} = {}) {
+function library({ui = true, debugUi = false} = {}) {
     const lib = path.join(USERLAND, "lib");
     const parts = [
-        buildIdentity(),
+        buildIdentity(debugUi),
         flattenModule(path.join(lib, "log-levels.mjs")),
         flattenModule(path.join(lib, "log.mjs")),
-        flattenModule(path.join(lib, "debug-input.mjs")),
     ];
     if (ui) parts.push(flattenModule(path.join(lib, "ui.mjs")));
     parts.push("installLog();");
@@ -94,6 +94,10 @@ function parseArgs(argv) {
         } else if (arg === "--plain") {
             // Leave remote_js_loader() in place: the loader opens TCP :9026.
             opts.plain = true;
+        } else if (arg === "--debug-ui") {
+            // Debug build: show debug lines on the panel and stop filtering
+            // the overlay's address-level detail. Normal builds leave this off.
+            opts.debugUi = true;
         } else if (arg === "--help" || arg === "-h") {
             opts.help = true;
         } else {
@@ -103,7 +107,8 @@ function parseArgs(argv) {
     return opts;
 }
 
-async function build({ core, loader, plain, library: useLibrary = true, ui = true } = {}) {
+async function build({ core, loader, plain, library: useLibrary = true, ui = true,
+    debugUi = process.env.CIV_DEBUG_UI === "1" } = {}) {
     const corePath = core || DEFAULT_CORE;
     const source = fs.readFileSync(corePath, "utf8");
     let combined = source;
@@ -113,7 +118,7 @@ async function build({ core, loader, plain, library: useLibrary = true, ui = tru
             throw new Error(`Entry point ${JSON.stringify(ENTRY)} not found in ${corePath}`);
         combined = source.replace(ENTRY, fs.readFileSync(loaderPath, "utf8"));
     }
-    if (useLibrary) combined = library({ui}) + "\n" + combined;
+    if (useLibrary) combined = library({ui, debugUi}) + "\n" + combined;
 
     // The codec is shared with the ESP32 build: same lines, same decoder.
     const codec = require(CODEC);
@@ -129,7 +134,7 @@ async function main(argv = process.argv.slice(2)) {
     const opts = parseArgs(argv);
     if (opts.help) {
         console.log("Usage: node build-payload.js [--core path] [--loader path] " +
-            "[--out lines.json] [--plain] [--no-ui]");
+            "[--out lines.json] [--plain] [--no-ui] [--debug-ui]");
         return 0;
     }
     const { lines, stats } = await build(opts);

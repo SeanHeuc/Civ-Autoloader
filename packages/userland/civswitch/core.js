@@ -21,9 +21,10 @@
     }
     window.__xs_loaded = true;
 
-    // Same R1 debug input as stage two. The listener is non-blocking: the
-    // exploit starts immediately and the mode turns on when R1 is seen.
-    if (typeof installDebugInput === "function") installDebugInput();
+    // --debug-ui build flag. Normal builds leave the panel at info+; the
+    // debug build shows the debug lines and the overlay's address detail.
+    if (typeof __CIV_DEBUG_UI__ !== "undefined" && __CIV_DEBUG_UI__ === true)
+        globalThis.__AUTOLOADER_DEBUG__ = true;
 
     Sound.volumeSetMaster(0);
 

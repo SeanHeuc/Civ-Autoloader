@@ -71,8 +71,8 @@ node tools/persist-build.mjs --manual-payload
 主机上：
 
 ```sh
-cd /path/to/Projects/ns2
-python3 civ-autoloader/packages/userland/tools/tcp-payload.py \
+cd <repo>
+python3 packages/userland/tools/tcp-payload.py \
     <console-ip> --watch --out logs/stage2.log
 ```
 

@@ -11,7 +11,7 @@ included lib/log.mjs and installLog(), the Node one did not, so a payload built
 by the Node path mounted a panel whose addSink was undefined and which never
 received a line. One assembler, one answer.
 
-usage: python3 tools/make_chat_payload.py [--out FILE] [--no-ui]
+usage: python3 tools/make_chat_payload.py [--out FILE] [--no-ui] [--debug-ui]
 """
 from __future__ import annotations
 
@@ -59,9 +59,8 @@ def main() -> int:
     # apart from a FS bug by building the same code both ways.
     ap.add_argument("--no-ui", action="store_true",
                     help="omit lib/ui.mjs; the native logger draws instead")
-    ap.add_argument("--plain", action="store_true",
-                    help="leave remote_js_loader() in place; the game opens "
-                         "TCP :9026 instead of running the UDP installer")
+    ap.add_argument("--debug-ui", action="store_true",
+                    help="debug build: show debug lines and overlay detail")
     args = ap.parse_args()
 
     if not os.path.exists(BUILD_PAYLOAD):
@@ -76,8 +75,8 @@ def main() -> int:
             command += ["--core", args.core]
         if args.no_ui:
             command.append("--no-ui")
-        if args.plain:
-            command.append("--plain")
+        if args.debug_ui:
+            command.append("--debug-ui")
         run = subprocess.run(command, capture_output=True, text=True)
         if run.stderr.strip():
             print(run.stderr.strip(), file=sys.stderr)

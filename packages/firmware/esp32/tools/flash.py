@@ -24,9 +24,15 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-PORT = "/dev/cu.usbmodem2101"
-IDF_EXPORT = "/path/to/Projects/ns2/tools/esp-idf/export.sh"
-IDF_TOOLS = "/path/to/Projects/pa/tools/.espressif"
+# Everything machine-specific comes from the environment. The defaults work
+# for a normal macOS USB-Serial/JTAG port and an ESP-IDF on PATH.
+PORT = os.environ.get("ESPPORT", "/dev/cu.usbmodem2101")
+IDF_TOOLS = os.environ.get("IDF_TOOLS_PATH", "")
+IDF_EXPORT = os.environ.get("IDF_EXPORT", "")
+if not IDF_EXPORT and os.environ.get("IDF_PATH"):
+    candidate = os.path.join(os.environ["IDF_PATH"], "export.sh")
+    if os.path.exists(candidate):
+        IDF_EXPORT = candidate
 
 # address, file. The save template only changes when the vendored template does,
 # so it is behind --all: rewriting 1.5 MB for an unchanged file is minutes of

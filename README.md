@@ -284,6 +284,21 @@ The NRO's `.nacp` version also comes from `packages/userland/version.json`.
 After changing the version, rerun `generate_assets.py` and `make`; `main.c`
 includes `source/version.h`.
 
+### Debug build
+
+Normal builds keep the panel at info+ and filter the overlay to its milestones.
+For a diagnostic run, add `--debug-ui`:
+
+```sh
+python3 tools/build_and_flash.py --keys prod.keys --debug-ui --flash
+# or, for an existing persist build:
+cd third_party/CivSwitchFS && CIV_DEBUG_UI=1 node tools/persist-build.mjs
+```
+
+The flag writes `__CIV_DEBUG_UI__` into both payloads; `core.js` maps it to
+`__AUTOLOADER_DEBUG__`, so the panel shows debug lines (dim) and the overlay's
+address-level detail. It is a build choice, not an input gesture.
+
 ### Version and build stamps
 
 `packages/userland/version.json` is the single source of truth:
@@ -474,8 +489,6 @@ lobby.
   roles, and the timing table are part of the exploit; changes need a full run.
 - **The NRO needs `ldn_mitm` removed** and applet mode (or a Civ VII title
   override).
-- **The `ui/index.html` file is a design preview**, not the runtime panel. The
-  runtime is `packages/userland/lib/ui.mjs`; the preview may lag the copy.
 
 ## Project layout
 

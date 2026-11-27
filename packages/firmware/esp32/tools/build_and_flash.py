@@ -54,6 +54,8 @@ def main() -> int:
     ap.add_argument("--no-build", action="store_true", help="skip idf.py build")
     ap.add_argument("--no-ui", action="store_true",
                     help="build the chat payload without the log surface")
+    ap.add_argument("--debug-ui", action="store_true",
+                    help="debug build: show debug lines and overlay detail")
     ap.add_argument("--debug", action="store_true",
                     help="debug build: stay in the lobby after an install so "
                          "the console's log lines keep arriving (BOOT leaves)")
@@ -86,6 +88,10 @@ def main() -> int:
         payload_args += ["--core", args.core]
     if getattr(args, "no_ui", False):
         payload_args.append("--no-ui")
+    if getattr(args, "debug_ui", False):
+        payload_args.append("--debug-ui")
+        # The persist build reads this env; the flag covers both stages.
+        os.environ["CIV_DEBUG_UI"] = "1"
     run(payload_args)
     # Default install: the persistent autoloader save. The save runs the persist
     # standalone on the next Load Game; the same-session CFS stage is not used.

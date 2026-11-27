@@ -68,12 +68,12 @@ python3 tools/build_and_flash.py \
 ```
 
 `--cfs` defaults to `third_party/CivSwitchFS` and `--core` defaults to
-`third_party/CivSwitch/core.js`.
+`packages/userland/civswitch/core.js`.
 
 What it does:
 
 1. `main/keys.h` from your `prod.keys` (`tools/make_keys.py`);
-2. `main/chat_payload.h` from `third_party/CivSwitch/core.js` + the UDP
+2. `main/chat_payload.h` from `packages/userland/civswitch/core.js` + the UDP
    installer channel (`tools/make_payload.py`);
 3. `blobs/blob_tpl.bin` (save template, base64) and `blobs/blob_apply.bin`
    (persistent save installer + compressed CFS stage, base64) via
@@ -249,7 +249,7 @@ packages/firmware/esp32/
   tools/
     build_and_flash.py     one-click
     make_keys.py           prod.keys -> main/keys.h (gitignored)
-    make_payload.py        third_party/CivSwitch/core.js -> main/chat_payload.h (gitignored)
+    make_payload.py        packages/userland/civswitch/core.js -> main/chat_payload.h (gitignored)
     make_persist_blobs.py  persistent save -> blobs/ (default)
     make_cfs_blob.py       optional current-session CFS blob
     make_install_blobs.py  standard save fallback

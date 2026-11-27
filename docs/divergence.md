@@ -41,7 +41,7 @@ provided. Run it after every merge.
 | `FIELD_MINIMUM_CACHE_HELD` | `0x2810` | `0x2690` | At `0x2690` the alias copy is complete here: `readback=aliased`, snapshot captured, 13 candidates, address verified, user storage verified, kaiHEN booted. At `0x2810` every wave was rejected and the step never ran. |
 | `workerRoles` | 11 roles (no fillers) | 13 roles | With 11 the cache holds `0x690` — below even the `0x2600` floor — so every control wave is rejected with `reject=pre-release` and the campaign never reaches the positive waves. The two filler roles are worth exactly `0x2000`. |
 | worker priority | `base + index` | `base` | Staggering makes the trigger (role 12) the lowest priority of the set. One wave was observed where it never signalled its gates: the guards waited, `svcWaitSynchronization` timed out after five seconds, and the run ended "worker state unsafe" with cleanup skipped (hard reboot). Equal priorities round-robin, so no role can be starved. |
-| `VERBOSE_LOGGING` | `false` | `true`, not a flag | The per-wave timing tables are what diagnoses a failed window. They are debug-level: the panel hides them in a normal run and shows them in the R1 debug run. It is not a build flag because the collection allocates strings on the same heap the race is calibrated against: on/off is a different heap, not a different log level. Every verified run had it on. |
+| `VERBOSE_LOGGING` | `false` | `true`, not a flag | The per-wave timing tables are what diagnoses a failed window. They are debug-level: the panel hides them in a normal run and shows them in the --debug-ui build. It is not a build flag because the collection allocates strings on the same heap the race is calibrated against: on/off is a different heap, not a different log level. Every verified run had it on. |
 
 ## UI and logging
 
@@ -53,61 +53,23 @@ provided. Run it after every merge.
   wraps `window.log`; we register a sink on the shared pipeline instead, because
   wrapping was how one layer silently replaced another.
 
-## Debug mode (R1 at Load Game)
+## Debug UI build flag
 
-The Gamepad API exists in the save payload but returns **zero pads**, so
-`navigator.getGamepads()` cannot see R1. The game's own input system exposes
-R1 as the `navigate-input` event `nav-shell-next`:
+Debug output is a build flag, not an input gesture:
 
-```text
-InputNavigationAction.SHELL_NEXT = 64
-InputKeys.PAD_RSHOULDER = 134
-```
+- `--debug-ui` on `build_and_flash.py` / `make_payload.py` /
+  `persist-build.mjs`, or `CIV_DEBUG_UI=1` for the persist build;
+- the flag writes `__CIV_DEBUG_UI__` into the payload identity; `core.js`
+  maps it to `__AUTOLOADER_DEBUG__`;
+- normal builds keep the panel at info+ and filter the overlay to the
+  milestones; the debug build shows debug lines (dim) and the overlay's
+  address-level detail.
 
-`src/core/visuals.mjs` listens for `navigate-input` and calls
-`requestDebugMode()` on `nav-shell-next` START/HOLD. L1 is
-`nav-shell-previous` (`SHELL_PREVIOUS = 128`). Press R1 after the panel
-appears; no Gamepad polling and no guessed action names are involved.
-
-The verbose **collection** stays on in every run (`VERBOSE_LOGGING = true`);
-R1 changes what is shown, not the heap/timing. Y only toggles verbose emission
-at runtime; it is not a debug trigger.
-
-### Debug chat path (separate from the autoloader)
-
-`python3 tools/make_payload.py --plain` builds a chat payload that leaves
-`remote_js_loader()` in place. The board sends it over the lobby; the game runs
-the userland exploit and opens TCP `:9026`. From the Mac:
-
-```sh
-python3 packages/userland/tools/tcp-raw-payload.py <console-ip> \
-    packages/userland/tools/input-probe2.js --out logs/input-probe2.log
-```
-
-This is the stage-one raw/FIN protocol, not the stage-two length-prefixed one.
-No save is installed and no autoloader stage runs. The probe discovered the
-input API above; keep it for future game-API work. Restore the normal chat
-payload with `python3 tools/make_payload.py` (no `--plain`) afterwards.
-
-### Timezone (probe result)
-
-The game's WebKit has **no `Intl`**, and its `Date` is UTC
-(`getTimezoneOffset() == 0`, `GMT+0000`). The only local time is the game's
-`time:u` service:
-
-```text
-SM GetService "time:u"
-  command 0 -> clock service
-  command 3 -> timezone service
-clock command 0 -> current POSIX seconds
-timezone command 101 (ToCalendarTime) -> offset at reply+0x1C, in seconds
-```
-
-`udp_loader.js` `probe_game_time()` does exactly this and stores
-`__AUTOLOADER_TZ_OFFSET = offset / 60` (minutes); the panel adds it to
-`Date.now()`. Probe result on this console: `offsetSeconds=32400`,
-`offsetMinutes=540` — **UTC+9**. The sign is "seconds east of UTC", so the UI
-adds it directly.
+The timezone comes from the game's `time:u` service: the WebKit has no `Intl`
+and its `Date` is UTC. `ui.mjs` re-reads `__AUTOLOADER_TZ_OFFSET` until the
+probe publishes it, so a panel mounted before the probe still switches to
+local time. The probe scripts and the exact input-API findings are kept
+outside this repository.
 
 ## Upstream sync log
 
@@ -125,8 +87,8 @@ Kept our side where it owns a measured behavior:
 - `wave/orchestration.js`: equal worker priorities (`scheduling.priority`, not
   `+ wi`).
 - `logger.mjs`: level-tagged `log`/`verboseLog`/`emitInfo`/`emitOk`/`emitError`.
-- `visuals.mjs`: our R1/`onDebugMode` input control.
-- `src/core.js`: timing record, credit line, debug wiring, overlay hook.
+- `visuals.mjs`: the upstream input controls (no debug input).
+- `src/core.js`: timing record, credit line, debug flag, overlay hook.
 - `tools/bundle.mjs` / `persist-build.mjs`: payload limits, panel prelude,
   `CORE_SHA256`, `coreSha256`, manual payload.
 

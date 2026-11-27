@@ -39,11 +39,6 @@ export function logLine(level, text) {
     return char + ":" + text;
 }
 
-export function progressLine(percent, label) {
-    const clamped = Math.max(0, Math.min(100, percent));
-    return PROGRESS_CHAR + ":" + clamped + ":" + (label || "");
-}
-
 // --- normalization ---------------------------------------------------------
 
 const TAG = /^[\u000e-\u0012\u001f]:/;
@@ -74,14 +69,6 @@ export function parseLogLine(message) {
         return {kind: "progress", percent, label: rest.slice(colon + 1) || null};
     }
     return null;
-}
-
-/// Strips the tag, for a renderer that shows raw text.
-export function stripLogTags(message) {
-    const parsed = parseLogLine(message);
-    if (!parsed) return message;
-    return parsed.kind === "line" ? parsed.text
-        : (parsed.label || String(parsed.percent) + "%");
 }
 
 // --- copy ------------------------------------------------------------------
