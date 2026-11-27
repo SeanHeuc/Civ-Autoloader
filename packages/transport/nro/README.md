@@ -9,10 +9,8 @@ press ZR: install CivSwitch
 press R: install autoloader (kaiHEN)
 ```
 
-**Hardware status**: the transport was tested with an earlier build: a
-Switch 1 running this NRO installs the save on a Switch 2 (23.0.1) over LDN,
-and `Load Game` reaches kaiHEN. The **1.0 beta** build is ready for the same
-test.
+**Hardware status**: **tested** — a Switch 1 running the 1.0 beta NRO installs
+the save on a Switch 2 (23.0.1) over LDN, and `Load Game` reaches kaiHEN.
 
 Based on [xiaolizi23/civswitch-ldn-nx](https://github.com/xiaolizi23/civswitch-ldn-nx)
 (GPL-3.0-only).

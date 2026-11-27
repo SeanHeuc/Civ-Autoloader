@@ -10,7 +10,7 @@ AUTOLOADER: kaiHEN installation complete. You can close Civ7 now.
 | Entry | Host | Status |
 |---|---|---|
 | ESP32-S3 board | fully offline | **tested** (Switch 2, 23.0.1) |
-| Switch 1 NRO | second console | transport tested; **1.0 beta** build pending |
+| Switch 1 NRO | second console | **tested** — 1.0 beta |
 | Linux PC | Linux + Wi-Fi radio | **not tested yet** |
 
 Both the ESP32 and the Switch 1 NRO have completed an install on hardware and
