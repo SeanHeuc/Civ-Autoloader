@@ -72,13 +72,14 @@ def main() -> int:
     dist = os.path.join(root, "dist")
     if not args.no_build:
         # `dist/` is gitignored, so it survives checkouts and resets. A stale
-        # build from another revision would be silently reused (persist:build
-        # overwrites its own outputs but does not prune the tree), producing a
-        # blob that mixes two payloads. Start from nothing every time.
+        # build from another revision would be silently reused (the persist
+        # build overwrites its own outputs but does not prune the tree),
+        # producing a blob that mixes two payloads. Start from nothing every
+        # time.
         if os.path.isdir(dist):
             shutil.rmtree(dist)
             print(f"removed stale build: {dist}")
-        subprocess.run(["npm", "run", "persist:build"], cwd=root, check=True)
+        subprocess.run(["node", "tools/persist-build.mjs"], cwd=root, check=True)
     else:
         mismatch = check_build_matches_source(root, dist)
         if mismatch:

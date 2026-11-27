@@ -92,6 +92,9 @@ def main() -> int:
         payload_args.append("--debug-ui")
         # The persist build reads this env; the flag covers both stages.
         os.environ["CIV_DEBUG_UI"] = "1"
+    else:
+        # A normal build must not inherit CIV_DEBUG_UI=1 from the shell.
+        os.environ.pop("CIV_DEBUG_UI", None)
     run(payload_args)
     # Default install: the persistent autoloader save. The save runs the persist
     # standalone on the next Load Game; the same-session CFS stage is not used.
@@ -103,9 +106,14 @@ def main() -> int:
         # in the lobby after an install instead of dropping the LDN link, so
         # the console's log lines keep arriving. A normal build compiles it out.
         build = ["idf.py"]
+        # Always set the option explicitly. CMake caches it, so a normal build
+        # after a --debug build would otherwise keep HOLD_LOBBY=ON and the
+        # board would stay in the lobby instead of returning to N-Hole.
         if getattr(args, "debug", False):
             build += ["-DCIV7_HOLD_LOBBY=ON"]
             print("debug build: HOLD_LOBBY on (BOOT leaves the lobby)")
+        else:
+            build += ["-DCIV7_HOLD_LOBBY=OFF"]
         build.append("build")
         run(build, cwd=ROOT)
 
