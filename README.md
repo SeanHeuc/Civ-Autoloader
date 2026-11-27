@@ -521,10 +521,6 @@ lobby.
 
 ## Known limitations
 
-- **One exploit per game session.** After a successful FS stage the elevated
-  fsp-srv handle is deliberately left open; a second run in the same process
-  starts from a different heap and the canary never flips. Restart Civ VII
-  before another run.
 - **All single-player saves are replaced** by the installer.
 - **The embedded build has no TCP log.** Use the screen or a manual build.
 - **The Linux entry is untested** on hardware.
