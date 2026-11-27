@@ -203,9 +203,6 @@ export function installLog() {
     installed = true;
     nativeLog = globalThis.log || null;
     globalThis.log = emit;
-    // The persist bootstrap is a separate eval with no module scope: this is
-    // how it reaches the same diagnostic dump on a failed install.
-    globalThis.__CIV_DUMP_DIAGNOSTICS__ = dumpDiagnostics;
     return emit;
 }
 
@@ -213,25 +210,3 @@ export function isInstalled() {
     return installed;
 }
 
-/// Re-emits the last developer-detail records as visible lines.
-///
-/// The reason a run failed is almost always in the debug channel: "Canary not
-/// qualified (... controls failed=extent ...)", "Memory alias step 1/7
-/// rejected after 10 waves". Those never reach the panel, and on the console
-/// the panel is the only thing a person can photograph. Called once from a
-/// failure path, with the count kept small: the records are long and the panel
-/// holds about thirty rows.
-export function dumpDiagnostics(count) {
-    const wanted = count || 4;
-    const tail = [];
-    for (let i = history.length - 1; i >= 0 && tail.length < wanted; i--) {
-        const record = history[i];
-        if (record.level === "debug" && record.kind === "line")
-            tail.push(record);
-    }
-    if (!tail.length) return 0;
-    tail.reverse();
-    emit("\u0012:developer detail follows (screenshot this screen):");
-    for (const record of tail) emit("\u0012:  " + record.text);
-    return tail.length;
-}
