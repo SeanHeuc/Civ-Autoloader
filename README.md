@@ -28,14 +28,14 @@ progress bar.
 
 | Entry | Host | Status |
 |---|---|---|
-| **ESP32-S3** | fully offline board | **tested** — full auto, Switch 2 23.0.1 |
-| **Switch 1 NRO** | second console | transport tested; the **1.0 beta** build is ready for the same test |
+| **ESP32-S3** | fully offline board | **tested** — full auto, local time, Switch 2 23.0.1 |
+| **Switch 1 NRO** | second console | transport tested; **1.0 beta** is on the Switch 1 SD, hardware test in progress |
 | **Linux PC** | Linux + Wi-Fi radio | builds; not tested on hardware yet |
 
 The ESP32 path has completed the whole chain — install, `Load Game`,
-CivSwitchFS, kaiHEN, hbmenu. The NRO uses the same save and the same protocol
-over LDN; its current build only changes version strings and the chunk-length
-accounting, and needs one hardware pass to confirm.
+CivSwitchFS, kaiHEN, hbmenu — and the panel now shows the console's local
+time. The NRO uses the same save and the same protocol over LDN; the current
+1.0 beta NRO is on the Switch 1 SD and is the last hardware pass to confirm.
 
 ## What you need
 
@@ -483,8 +483,8 @@ lobby.
 - **All single-player saves are replaced** by the installer.
 - **The embedded build has no TCP log.** Use the screen or a manual build.
 - **The Linux entry is untested** on hardware.
-- **The Switch 1 NRO 1.0 beta build needs a hardware pass.** The transport was
-  tested with an earlier build.
+- **The Switch 1 NRO 1.0 beta build is on the Switch 1 SD; the current hardware
+  pass is in progress.** The transport was tested with an earlier build.
 - **The heap layout is calibrated.** The 500 KiB payload buffer, the worker
   roles, and the timing table are part of the exploit; changes need a full run.
 - **The NRO needs `ldn_mitm` removed** and applet mode (or a Civ VII title
