@@ -52,11 +52,11 @@ FS stage still completes, but kaiHEN preparation stops with an on-screen
 message that names the missing files.
 
 The ESP32 firmware is built for the **ESP32-S3 with 16 MB flash**. PSRAM is
-disabled, so an N16 module (16 MB flash, no PSRAM) is sufficient and the R8
-PSRAM is unused. 8 MB and 4 MB modules are not supported by the current build;
-they would need a rebuild with a different flash size and partition table.
-**ESP32-S2 is not supported**: the firmware targets the S3, and the S2 has no
-USB Serial/JTAG console and only one core.
+disabled, so the R8/R2 PSRAM on the module is unused; any 16 MB flash S3
+module is sufficient. 8 MB and 4 MB modules are not supported by the current
+build; they would need a rebuild with a different flash size (and, for 4 MB, a
+smaller partition table). **ESP32-S2 is not supported**: the firmware targets
+the S3, and the S2 has no USB Serial/JTAG console and only one core.
 
 ## Quick start — ESP32
 
