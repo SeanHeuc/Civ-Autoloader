@@ -148,10 +148,6 @@ Autoloader finished. You can close Civ7 now.
 
 The bar ends green at 100% and the header says `finished`. hbmenu comes up.
 
-> **After a successful FS stage Civ VII may not close normally.** This is a
-> known consequence of the elevated fsp-srv handle that is deliberately left
-> open for kaiHEN. Hold the power button for ~15 seconds to power off.
-
 ## N-Hole: the ESP32's fake network
 
 N-Hole is the board's second job, independent of the save installer. After an
@@ -527,9 +523,8 @@ lobby.
 
 - **One exploit per game session.** After a successful FS stage the elevated
   fsp-srv handle is deliberately left open; a second run in the same process
-  starts from a different heap and the canary never flips.
-- **Civ VII may not close normally after stage two.** Hold power for ~15
-  seconds.
+  starts from a different heap and the canary never flips. Restart Civ VII
+  before another run.
 - **All single-player saves are replaced** by the installer.
 - **The embedded build has no TCP log.** Use the screen or a manual build.
 - **The Linux entry is untested** on hardware.
