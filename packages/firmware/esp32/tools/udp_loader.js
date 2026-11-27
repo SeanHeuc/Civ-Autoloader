@@ -74,6 +74,10 @@
             // logging anything at all. "ROP setup finished" is not late enough
             // -- call_rop() is still used for the whole install that follows.
             //
+            // Set the console timezone before the panel mounts. The first
+            // stamped line would otherwise cache UTC.
+            await probe_game_time();
+
             // Debug level: the panel drops it (it is a control message, not a
             // line of the transcript) and the serial log keeps it.
             await log(LOG_D + "MOUNT NOW");
@@ -251,8 +255,6 @@
                 addSink("serial", relay, true);
             }
 
-
-            await probe_game_time();
 
             async function eval_payload(label, base64) {
                 const src = b64d(base64);

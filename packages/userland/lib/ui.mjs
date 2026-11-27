@@ -118,14 +118,19 @@ const STAGE_ONE_DONE = "Restart Civ7 then Load Game";
 let clockOffsetMinutes = null;
 
 function resolveClockOffset() {
-    if (clockOffsetMinutes !== null) return clockOffsetMinutes;
-    clockOffsetMinutes = 0;
+    // The stage-one panel can mount before probe_game_time() has run, and the
+    // stage-two panel mounts before the exploit primitives exist. Re-read the
+    // global until a valid offset is published, then keep it.
     const raw = Number(globalThis.__AUTOLOADER_TZ_OFFSET);
     if (Number.isFinite(raw) && raw !== 0) {
         const quarters = raw / 15;
-        if (Math.abs(raw) <= 14 * 60 && Math.abs(quarters - Math.round(quarters)) < 0.01)
+        if (Math.abs(raw) <= 14 * 60 &&
+            Math.abs(quarters - Math.round(quarters)) < 0.01) {
             clockOffsetMinutes = Math.round(raw);
+            return clockOffsetMinutes;
+        }
     }
+    if (clockOffsetMinutes === null) clockOffsetMinutes = 0;
     return clockOffsetMinutes;
 }
 

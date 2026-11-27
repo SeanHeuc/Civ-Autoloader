@@ -89,6 +89,26 @@ No save is installed and no autoloader stage runs. The probe discovered the
 input API above; keep it for future game-API work. Restore the normal chat
 payload with `python3 tools/make_payload.py` (no `--plain`) afterwards.
 
+### Timezone (probe result)
+
+The game's WebKit has **no `Intl`**, and its `Date` is UTC
+(`getTimezoneOffset() == 0`, `GMT+0000`). The only local time is the game's
+`time:u` service:
+
+```text
+SM GetService "time:u"
+  command 0 -> clock service
+  command 3 -> timezone service
+clock command 0 -> current POSIX seconds
+timezone command 101 (ToCalendarTime) -> offset at reply+0x1C, in seconds
+```
+
+`udp_loader.js` `probe_game_time()` does exactly this and stores
+`__AUTOLOADER_TZ_OFFSET = offset / 60` (minutes); the panel adds it to
+`Date.now()`. Probe result on this console: `offsetSeconds=32400`,
+`offsetMinutes=540` — **UTC+9**. The sign is "seconds east of UTC", so the UI
+adds it directly.
+
 ## Upstream sync log
 
 ### 2026-11-27 — CivSwitchFS `ui`
