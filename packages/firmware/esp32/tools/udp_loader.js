@@ -222,8 +222,12 @@
                     // The level character is rebuilt from the record so the
                     // board sees the same tagged stream it always has: the
                     // serial log is the diagnostic view and keeps the level.
+                    // This used to hard-code the info marker, so every serial
+                    // line -- debug and errors included -- arrived as info.
+                    const levelChar = (typeof LEVEL_CHARS !== "undefined" &&
+                        LEVEL_CHARS[record.level]) || "\u000f";
                     const packet = "L" + (++_relay_seq) + ":" +
-                        "\u000f:" + line + stats;
+                        levelChar + ":" + line + stats;
                     // Sent once, not three times.
                     //
                     // udp_tx writes the line byte by byte through write8, and
