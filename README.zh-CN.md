@@ -164,7 +164,7 @@ mode（按住 R 覆盖启动），除非被覆盖的标题就是 Civ VII。
 N-Hole 是 ESP32 的空闲状态：一个开放 Wi-Fi 热点 `192.168.4.1`，带
 Nintendo 相关域名的 DNS sinkhole 和 HTTP responder。Civ VII 会看到“网络正常”
 并保持离线可用；Switch 2 不会连上互联网。PC 也可以加入这个假 LAN，访问
-console 的 FTP 服务器。按一下 **BOOT** 离开 N-Hole，执行一次安装。
+console 的服务。按一下 **BOOT** 离开 N-Hole，执行一次安装。
 
 ## 故障排查
 

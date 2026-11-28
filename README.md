@@ -37,7 +37,7 @@ Stage 2 — autoload (once per boot)
 | Game | Civilization VII **1.0.0 physical cartridge** |
 | Host | an **ESP32-S3 (16 MB flash)** board, **or** a Switch 1 with homebrew |
 | Keys | your own `prod.keys` for the ESP32 path; the NRO does not need it |
-| SD card | recommend microSD Express tho general ones work; use exFAT if supported, otherwise FAT32 |
+| SD card | microSD Express recommended; general microSD cards also work. Use exFAT if supported, otherwise FAT32. |
 
 
 ## Quick start — ESP32 (recommended)
@@ -97,7 +97,7 @@ run the command again.
 
 5. **Close Civ VII completely**, start it again, choose **Load Game**.
 
-### 5. Autoloding to kaiHen
+### 5. Autoloading to kaiHEN
 
 The screen switches to the autoloader panel and runs:
 
@@ -156,8 +156,8 @@ itself.
 N-Hole is the ESP32's idle state: an open Wi-Fi access point at
 `192.168.4.1` with a Nintendo-aware DNS sinkhole and HTTP responder. Civ VII
 sees a working connectivity check and stays responsive offline; the console is
-kept off the internet. A PC can join the same fake LAN for the console's FTP
-server. Press **BOOT** once to leave N-Hole for one install.
+kept off the internet. A PC can join the same fake LAN to reach the console's
+services. Press **BOOT** once to leave N-Hole for one install.
 
 ## Troubleshooting
 
