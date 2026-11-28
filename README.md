@@ -28,9 +28,9 @@ progress bar.
 
 ## Why Civ-Autoloader
 
-- **No PC at runtime.** The ESP32-S3 board or a Switch 1 NRO installs the save
-  over local wireless. After that, `Load Game` runs the whole chain on the
-  console: no PC, no TCP listener, no 90DNS setup.
+- **No PC at the save install or at runtime.** The ESP32-S3 board or a Switch 1
+  NRO installs the save over local wireless. After that, `Load Game` runs the
+  whole chain on the console: no PC, no TCP listener, no 90DNS setup.
 - **Switch 1 and Switch 2 games.** The bundled HEN includes the Switch 1 title
   support: hold R while opening either a Switch 1 or a Switch 2 game and hbmenu
   opens. Stock HEN only armed Switch 2 titles.
