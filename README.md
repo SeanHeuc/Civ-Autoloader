@@ -1,5 +1,7 @@
 # Civ-Autoloader
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 ![Civ-Autoloader stage two finished](docs/images/stage-two-finished.jpg)
 
 Autoloader for **Civilization VII** on Switch 2.
