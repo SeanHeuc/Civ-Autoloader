@@ -33,6 +33,13 @@ The resulting SD layout:
 /licenses/...
 ```
 
+## hbloader and fsp-ldr
+
+`game/main` is the kaiHEN 20261127.1 `nx-hbloader`. It passes HEN's fsp-ldr
+root to launched NROs. Older hbloaders do not, so KaiDump reports
+"ExeFS access is unavailable" even when the kaiHEN protocol is current.
+Update `game/main` from the release SD zip when this changes.
+
 ## Switch 1 titles
 
 `hen/main` carries the [kaihen-switch1-titles][s1] change: holding R on a

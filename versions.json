@@ -45,7 +45,8 @@
   "sdcard": {
     "game/main": {
       "project": "ouncebrew/ounce-hbloader",
-      "sha256": "f72ac5f94b8263a83e2ae698ca5ef91b192127d01778105293419d896247563c"
+      "release": "kaiHEN-20261127.1",
+      "sha256": "b988d45167ac52e1fa777fe71fcde1a21c92d29512f0540c1f7402a3462e161e"
     },
     "hbmenu.nro": {
       "project": "ouncebrew/ounce-hbmenu",
