@@ -50,7 +50,10 @@ def main() -> int:
     ap.add_argument("--port", default=os.environ.get("ESPPORT", ""),
                     help="serial port for flashing, e.g. /dev/cu.usbmodemXXXX")
     ap.add_argument("--flash", action="store_true", help="flash after building")
-    ap.add_argument("--erase", action="store_true", help="erase the whole flash first")
+    ap.add_argument("--erase", action="store_true",
+                    help="full chip erase (default with --flash; kept for compatibility)")
+    ap.add_argument("--no-erase", action="store_true",
+                    help="skip the full chip erase (development only)")
     ap.add_argument("--no-build", action="store_true", help="skip idf.py build")
     ap.add_argument("--no-ui", action="store_true",
                     help="build the chat payload without the log surface")
@@ -127,7 +130,11 @@ def main() -> int:
 
     esptool = [py, "-m", "esptool", "--chip", "esp32s3", "-p", args.port, "-b", "460800",
                "--before", "default-reset", "--after", "hard-reset"]
-    if args.erase:
+    # Full erase is the default: a partial flash can leave stale blobs or a
+    # stale partition table behind, and the UDP installer then stalls in a
+    # repair loop. --no-erase is only for development iterations.
+    if not args.no_erase:
+        print("full chip erase (use --no-erase to skip)")
         run(esptool + ["erase-flash"])
     run(esptool + ["write-flash", "--flash-mode", "dio", "--flash-freq", "80m",
                    "--flash-size", "16MB",

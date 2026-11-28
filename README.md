@@ -513,6 +513,7 @@ build warns above 480 KB and fails above 500 KB.
 | `This game session already ran the autoloader` | one exploit per game session; restart Civ VII. |
 | `Awaiting payload at ...` (manual mode) | run `tcp-payload.py` against that IP; use `--watch` if you started it too early. |
 | Panel never appears, screen stays on the leader portrait | the payload did not reach the panel mount; check the build/version on the serial log. |
+| `UDP repairing 96 chunk(s)` repeats | 96 is the per-round NAK cap, not the total. The console is missing at least 96 chunks every round. Full-flash the board (default) and reinstall the save; if it persists, check the board's serial for `chunk ... corrupt in flash` and whether `rx=` grows. A few repair rounds are normal. |
 | `Timed out repairing installer chunks` (NRO) | a chunk did not arrive; restart the game and repeat. Check that the consoles are close together. |
 | `flash.py` says the port is in use | stop `read-serial.py` / `wait-log.py` / any serial monitor; one reader only. |
 | Board is stuck in N-Hole | it is the idle state. Press **BOOT** once for a run; a debug build stays in the lobby until BOOT. |

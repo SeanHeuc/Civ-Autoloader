@@ -81,8 +81,13 @@ What it does:
 4. `idf.py build`;
 5. `esptool write-flash`: bootloader + partition table + app + blobs.
 
-Options: `--erase` (full chip erase first), `--no-build` (regenerate assets
-only), `--core path` (use a different `core.js`), `--port $ESPPORT`.
+By default `--flash` does a **full chip erase** first, then writes the
+bootloader, partition table, app and blobs. A partial flash can leave stale
+blobs or a stale partition table behind, and the UDP installer then stalls in a
+repair loop. Use `--no-erase` only for development iterations.
+
+Options: `--no-erase` (skip the full chip erase), `--no-build` (regenerate
+assets only), `--core path` (use a different `core.js`), `--port $ESPPORT`.
 
 After flashing, **press RESET** on the board (esptool's reset can leave the chip
 in ROM download mode).
@@ -307,6 +312,7 @@ and the console payload logs share the same serial stream.
 | `LDN authentication failed` | wrong `prod.keys` or the lobby changed |
 | `no FireRPLY/NetWelcome` | the console left the lobby; restart the game |
 | `UDP incomplete missT=...` | the board is re-sending; check `rx=` growth |
+| `UDP repairing 96 chunk(s)` repeats | 96 is the per-round NAK cap; the console is missing at least 96 chunks every round. Full-flash the board (default) and reinstall the save. |
 | `binding failed` / `udp bind failed` | port 9027 already in use in the game |
 | `N-Hole failed to start` | radio did not leave LDN cleanly; press BOOT once to retry |
 | Console shows nothing | the chat XSS did not render; check the lobby chat |

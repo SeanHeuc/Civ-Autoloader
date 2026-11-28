@@ -9,7 +9,9 @@ python3 tools/build_and_flash.py --keys prod.keys \
   --port /dev/cu.usbmodemXXXX --flash
 ```
 
-Add `--erase` for a full chip erase. The board resets after flashing.
+A full chip erase is the default. Use `--no-erase` only for development
+iterations; a partial flash can leave stale blobs behind and the UDP installer
+then stalls in a repair loop. The board resets after flashing.
 
 ## Prepare the SD card
 
