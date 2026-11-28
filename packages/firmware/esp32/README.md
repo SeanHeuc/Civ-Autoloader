@@ -1,10 +1,11 @@
 # ESP32 LDN installer
 
 > **Current flow (1.0 beta):** the board installs the persistent autoloader
-> save; `Load Game` runs CivSwitchFS -> prepare kaiHEN -> boot hbmenu. The root
-> [`README.md`](../../../README.md) is authoritative. Some sections below still
-> describe the older same-session CFS/TCP flow and are kept for hardware and
-> serial-log details.
+> save; `Load Game` runs CivSwitchFS -> prepare kaiHEN -> boot hbmenu. The
+> detailed guide is [`readme_dev.md`](../../../readme_dev.md); the root
+> [`README.md`](../../../README.md) is the quick install flow. Some sections
+> below still describe the older same-session CFS/TCP flow and are kept for
+> hardware and serial-log details.
 
 An ESP32-S3 that joins the console's **Civ VII wireless lobby** and injects the
 CivSwitch payload over **local wireless** — no PC, no USB HID typing, no Wi-Fi
