@@ -1,5 +1,7 @@
 # Civ-Autoloader
 
+![Civ-Autoloader stage two finished](docs/images/stage-two-finished.jpg)
+
 Autoloader for **Civilization VII** on Switch 2.
 
 A host joins the game's local-wireless (LDN) lobby and installs one save file,
