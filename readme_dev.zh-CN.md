@@ -57,12 +57,12 @@ Switch 2 上的 **Civilization VII** 自动加载器。
 | 入口 | 主机 | 状态 |
 |---|---|---|
 | **ESP32-S3** | 完全离线板 | **已测试** — 全自动、离线、Switch 2 23.0.1 |
-| **Switch 1 NRO** | 第二台主机 | **已测试** — 1.1 beta、Switch 2 23.0.1 |
+| **Switch 1 NRO** | 第二台主机 | **已测试** — 1.11 beta、Switch 2 23.0.1 |
 | **Linux PC** | Linux + Wi-Fi 网卡 | 可构建；尚未在硬件上测试 |
 
 ESP32 路径已经跑完整条链 — 安装、`Load Game`、CivSwitchFS、kaiHEN、
 hbmenu — 面板现在会显示主机的本地时间。Switch 1 NRO 使用同一个存档和同一套
-LDN 协议；1.1 beta NRO 也已经在硬件上跑完整条链。
+LDN 协议；1.11 beta NRO 也已经在硬件上跑完整条链。
 
 ## 你需要什么
 
@@ -171,7 +171,7 @@ payload、重建持久化存档 blob、构建固件，并刷写 app + installer 
 屏幕会切换到 autoloader 面板，并运行：
 
 ```text
-Civ-Autoloader v1.1 beta by sean (build ...)
+Civ-Autoloader v1.111 beta by sean (build ...)
 Preparing file-system access...
 ...
 Preparing kaiHEN...
@@ -241,7 +241,7 @@ make
 从 Album（applet 模式）启动。应用会显示：
 
 ```text
-civ-autoloader NX by sean v1.1 beta
+civ-autoloader NX by sean v1.111 beta
 press ZR: install CivSwitch
 press R: install autoloader (kaiHEN)
 ```
@@ -371,7 +371,7 @@ cd third_party/CivSwitchFS && CIV_DEBUG_UI=1 node tools/persist-build.mjs
 `packages/userland/version.json` 是唯一版本来源：
 
 ```json
-{"version": "1.1 beta"}
+{"version": "1.11 beta"}
 ```
 
 它会用于生成 chat payload banner、persist payload banner、NRO banner 和 NRO
@@ -533,7 +533,7 @@ guard 延迟、成功计数和 CRC32）。安装时这段记录是全零。
 - 安装器会**替换所有单机存档**。
 - **嵌入构建没有 TCP 日志。** 用屏幕，或者构建手动模式。
 - **Linux 入口尚未在硬件上测试。**
-- **Switch 1 NRO 1.1 beta 已测试。** 它使用和 ESP32 路径相同的存档与协议。
+- **Switch 1 NRO 1.11 beta 已测试。** 它使用和 ESP32 路径相同的存档与协议。
 - **堆布局是校准过的。** 500 KiB payload buffer、worker 角色和时序表都是
   exploit 的一部分；改动需要完整跑一次硬件测试。
 - **NRO 需要移除 `ldn_mitm`**，并使用 applet 模式（或 Civ VII title override）。
