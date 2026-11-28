@@ -33,7 +33,7 @@ AGPL = os.path.join(ROOT, "LICENSE-AGPL-3.0.txt")
 IMAGES = [
     ("build/bootloader/bootloader.bin", "bootloader.bin"),
     ("build/partition_table/partition-table.bin", "partition-table.bin"),
-    ("build/esp32-ldn-civ7.bin", "esp32-ldn-civ7.bin"),
+    ("build/esp32-ldn-civ7.bin", "civ-autoloader-esp32.bin"),
     ("blobs/blob_tpl.bin", "blob_tpl.bin"),
     ("blobs/blob_apply.bin", "blob_apply.bin"),
 ]
