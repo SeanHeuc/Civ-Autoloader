@@ -26,6 +26,31 @@ The two stages are separate processes. Civ VII restarts between them, so the
 stage-two panel is built from scratch and the two stages have their own
 progress bar.
 
+## Why Civ-Autoloader
+
+- **No PC at runtime.** The ESP32-S3 board or a Switch 1 NRO installs the save
+  over local wireless. After that, `Load Game` runs the whole chain on the
+  console: no PC, no TCP listener, no 90DNS setup.
+- **Switch 1 and Switch 2 games.** The bundled HEN includes the Switch 1 title
+  support: hold R while opening either a Switch 1 or a Switch 2 game and hbmenu
+  opens. Stock HEN only armed Switch 2 titles.
+- **N-Hole fake network.** The ESP32 becomes an open hotspot with a Nintendo-
+  aware DNS sinkhole and HTTP responder. Civ VII stays responsive offline, the
+  console is kept off the internet, and a PC can join the same fake LAN for FTP.
+- **One panel for both stages.** The same info+ log surface, milestones, local
+  time, and 100% bar in stage one and stage two; `--debug-ui` adds debug lines
+  and overlay detail.
+- **Automatic timing learning.** The working wave schedule is recorded and
+  reused on the next boot; no manual delay tuning.
+- **Semi-untethered.** The save and HEN survive until the console restarts; no
+  dongle or PC stays attached.
+- **Three transports.** ESP32-S3 (fully offline), Switch 1 homebrew NRO, and a
+  Linux LDN entry (builds; hardware test pending).
+- **One-click build and flash.** `build_and_flash.py` assembles the payloads and
+  blobs, builds the firmware, and flashes with a full chip erase by default.
+- **Persistent save installer.** Install the save once; every later `Load Game`
+  runs CivSwitchFS -> prepare kaiHEN -> boot kaiHEN -> hbmenu.
+
 ## Status
 
 | Entry | Host | Status |
