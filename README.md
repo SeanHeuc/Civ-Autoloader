@@ -4,9 +4,8 @@
 
 Autoloader for **Civilization VII** on Switch 2.
 
-A host joins the game's local-wireless (LDN) lobby and installs one save file,
-`XSTRIG.Civ7Save`. On the next **Load Game**, that save elevates the
-file-system service, prepares kaiHEN, and boots it into hbmenu.
+A host joins the game's local-wireless (LDN) lobby and installs one save file.
+On the next **Load Game**, that save boots kaiHEN automatically.
 
 There are two stages, and they run in different game sessions:
 
@@ -15,11 +14,12 @@ Stage 1 — install (one time)
   host (ESP32 / Switch 1 / Linux)
     -> LDN lobby -> chat payload -> userland exploit
     -> UDP :9027 -> save template + save installer
-    -> writes XSTRIG.Civ7Save
+    -> overwrites the save
 
 Stage 2 — autoload (every Load Game)
-  Civ VII -> XSTRIG.Civ7Save -> CivSwitchFS (FS elevation)
-    -> prepare kaiHEN -> boot kaiHEN -> hbmenu
+  Civ VII -> Load Game -> userland -> FS exploit
+    -> prepare kaiHEN -> boot kaiHEN
+    -> hold R on any Switch 1 or Switch 2 game to start hbmenu
 ```
 
 The two stages are separate processes. Civ VII restarts between them, so the
@@ -48,8 +48,6 @@ progress bar.
   Linux LDN entry (builds; hardware test pending).
 - **One-click build and flash.** `build_and_flash.py` assembles the payloads and
   blobs, builds the firmware, and flashes with a full chip erase by default.
-- **Persistent save installer.** Install the save once; every later `Load Game`
-  runs CivSwitchFS -> prepare kaiHEN -> boot kaiHEN -> hbmenu.
 
 ## Status
 
