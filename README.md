@@ -74,7 +74,8 @@ a **full chip erase**, writes the firmware, writes your keys into the separate
 `keys` partition, and resets the board.
 
 - `--check` validates everything without touching the board.
-- On Windows the port looks like `COM5`; omit `--port` to auto-detect.
+- On Windows use `py -3 flash_prebuilt.py ...`; the port looks like `COM5`,
+  and `--port` can be omitted to auto-detect.
 
 If esptool cannot connect, hold **BOOT**, tap **RESET**, release **BOOT**, and
 run the command again.

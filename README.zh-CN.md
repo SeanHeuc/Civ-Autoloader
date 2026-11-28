@@ -87,7 +87,8 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
 固件，把你的 key 写进独立的 `keys` 分区，最后重启板子。
 
 - `--check` 只校验，不刷写。
-- Windows 的串口类似 `COM5`；不传 `--port` 时 esptool 会自动探测。
+- Windows 用 `py -3 flash_prebuilt.py ...`，串口类似 `COM5`；不传 `--port` 时
+  esptool 会自动探测。
 
 如果 esptool 连不上：按住 **BOOT**，点一下 **RESET**，松开 **BOOT**，再跑一次。
 
