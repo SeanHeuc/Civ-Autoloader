@@ -16,6 +16,7 @@
 #include "freertos/task.h"
 #include "freertos/queue.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "esp_wifi.h"
 #include "esp_netif.h"
 #include "esp_partition.h"
@@ -34,6 +35,11 @@ static const char *TAG = "install";
 #define APPLY_OFF 0x180000
 #define CFS_OFF 0x1C0000
 #define LOADERJS_OFF 0x230000
+#define TPL_REGION (APPLY_OFF - TPL_OFF)
+#define APPLY_REGION (CFS_OFF - APPLY_OFF)
+#define CFS_REGION (LOADERJS_OFF - CFS_OFF)
+#define STORAGE_SIZE 0x400000
+#define LOADER_REGION (STORAGE_SIZE - LOADERJS_OFF)
 
 static const esp_partition_t *s_part;
 static char s_stages[160] = "persist";
@@ -147,9 +153,13 @@ static int run_js(int fd, const char *prefix, uint32_t blob_off, size_t blob_len
     return 0;
 }
 
-static uint32_t blob_len(uint32_t off) {
+/* A blob is a u32 LE base64 length followed by that many bytes. Reject
+ * erased/corrupt lengths and anything that would run into the next region. */
+static uint32_t blob_len(uint32_t off, uint32_t region) {
     uint32_t v = 0;
+    if (region <= 4) return 0;
     if (esp_partition_read(s_part, off, &v, 4) != ESP_OK) return 0;
+    if (v == 0 || (v & 3) || v > region - 4) return 0;
     return v;
 }
 
@@ -189,6 +199,9 @@ static volatile bool s_install_ok;
 /* How many chunks were found corrupt before transmission. Logged, so a bad
  * flash read can be told apart from a bad packet. */
 static int s_bad_chunks;
+/* Set when a chunk read from flash is not valid base64. The receiver will
+ * reject it forever, so stop instead of feeding the repair loop. */
+static volatile bool s_blob_corrupt;
 
 static uint32_t kind_off(int kind) {
     return kind == KIND_TPL ? TPL_OFF : kind == KIND_JS ? APPLY_OFF :
@@ -254,6 +267,7 @@ static void send_chunk(int kind, int i) {
             if (!ok) { bad++; }
         }
         if (bad) {
+            s_blob_corrupt = true;
             if (s_bad_chunks < 8) {
                 s_bad_chunks++;
                 ESP_LOGE(TAG, "chunk %c%d corrupt in flash: %d bad byte(s) "
@@ -261,6 +275,7 @@ static void send_chunk(int kind, int i) {
                          kind_tag(kind), i, bad, (unsigned)len,
                          (unsigned)off);
             }
+            return;
         }
     }
 
@@ -364,17 +379,28 @@ void installer_set_stages(const char *value) {
     ESP_LOGD(TAG, "stages set to %s", s_stages);
 }
 
-void installer_udp_run(void) {
+bool installer_udp_run(void) {
     s_part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "storage");
-    if (!s_part) { ESP_LOGE(TAG, "no storage partition"); return; }
-    s_tpl_len = blob_len(TPL_OFF);
-    s_js_len = blob_len(APPLY_OFF);
-    s_cfs_len = strstr(s_stages, "cfs") ? blob_len(CFS_OFF) : 0;
+    if (!s_part) { ESP_LOGE(TAG, "no storage partition"); return false; }
+    s_tpl_len = blob_len(TPL_OFF, TPL_REGION);
+    s_js_len = blob_len(APPLY_OFF, APPLY_REGION);
+    s_cfs_len = strstr(s_stages, "cfs") ? blob_len(CFS_OFF, CFS_REGION) : 0;
     s_start_len = (strstr(s_stages, "hen") || strstr(s_stages, "tcp"))
-        ? blob_len(LOADERJS_OFF) : 0;
+        ? blob_len(LOADERJS_OFF, LOADER_REGION) : 0;
     ESP_LOGD(TAG, "UDP installer: tpl %u, js %u, cfs %u, start %u",
              s_tpl_len, s_js_len, s_cfs_len, s_start_len);
-    if (!s_tpl_len || !s_js_len) { ESP_LOGE(TAG, "blobs missing"); return; }
+    if (!s_tpl_len || !s_js_len) {
+        ESP_LOGE(TAG, "blobs missing or invalid; full-flash the board");
+        return false;
+    }
+    if (strstr(s_stages, "cfs") && !s_cfs_len) {
+        ESP_LOGE(TAG, "CFS blob missing or invalid; full-flash the board");
+        return false;
+    }
+    if ((strstr(s_stages, "hen") || strstr(s_stages, "tcp")) && !s_start_len) {
+        ESP_LOGE(TAG, "loader blob missing or invalid; full-flash the board");
+        return false;
+    }
 
     /* The payload binds its UDP receiver while it is still evaluating the chat
      * lines, so this overlaps with the tail of civ7_run(). 500 ms was measured
@@ -390,10 +416,11 @@ void installer_udp_run(void) {
     s_install_done = false;
     s_install_ok = false;
     s_bad_chunks = 0;
+    s_blob_corrupt = false;
     /* One pass leaves nothing behind: a BOOT re-run must not stack queues. */
     if (s_req_q) { vQueueDelete(s_req_q); s_req_q = NULL; }
     s_req_q = xQueueCreate(512, sizeof(uint32_t));
-    if (!s_req_q) { ESP_LOGE(TAG, "queue create failed"); return; }
+    if (!s_req_q) { ESP_LOGE(TAG, "queue create failed"); return false; }
 
     uint8_t ip[4] = {0};
     civ7_get_local_ip(ip);
@@ -415,21 +442,25 @@ void installer_udp_run(void) {
              hdr, s_need_t, s_need_j, s_need_c, s_need_s);
 
     /* One fast pass: the receiver NAKs whatever the radio dropped. */
-    for (int i = 0; i < s_need_j && !s_done; i++) {
+    for (int i = 0; i < s_need_j && !s_done && !s_blob_corrupt; i++) {
         send_chunk(KIND_JS, i);
         vTaskDelay(pdMS_TO_TICKS(1));
     }
-    for (int i = 0; i < s_need_t && !s_done; i++) {
+    for (int i = 0; i < s_need_t && !s_done && !s_blob_corrupt; i++) {
         send_chunk(KIND_TPL, i);
         vTaskDelay(pdMS_TO_TICKS(1));
     }
-    for (int i = 0; i < s_need_c && !s_done; i++) {
+    for (int i = 0; i < s_need_c && !s_done && !s_blob_corrupt; i++) {
         send_chunk(KIND_CFS, i);
         vTaskDelay(pdMS_TO_TICKS(1));
     }
-    for (int i = 0; i < s_need_s && !s_done; i++) {
+    for (int i = 0; i < s_need_s && !s_done && !s_blob_corrupt; i++) {
         send_chunk(KIND_START, i);
         vTaskDelay(pdMS_TO_TICKS(1));
+    }
+    if (s_blob_corrupt) {
+        ESP_LOGE(TAG, "flash blob corrupt; full-flash the board");
+        return false;
     }
     ESP_LOGD(TAG, "pass done, waiting for NAKs");
 
@@ -439,18 +470,26 @@ void installer_udp_run(void) {
      * "I:OK" when it is done. Leaving at "D" drops the LDN link, and the
      * console's next serial-relay send (the first line of the installer
      * bootstrap) blocks inside send() -- the screen froze at "Downloading
-     * Autoloader Installer..." with the install never starting. 300 rounds is
-     * 45 s; a save write is normally well under that. */
+     * Autoloader Installer..." with the install never starting. Use a real
+     * wall-clock deadline: 300 rounds plus 96 resends per round is over two
+     * minutes, not the 45 s the old round count implied. */
+    const int64_t deadline = esp_timer_get_time() + 45LL * 1000 * 1000;
     int rounds = 0;
-    while (!s_install_done && rounds < 300) {
+    while (!s_install_done && !s_blob_corrupt &&
+           esp_timer_get_time() < deadline) {
         civ7_udp_send(UDP_PORT, (const uint8_t *)"G", 1);
         vTaskDelay(pdMS_TO_TICKS(150));
         uint32_t v;
         while (xQueueReceive(s_req_q, &v, 0) == pdTRUE) {
             send_chunk((int)((v >> 16) & 0xff), (int)(v & 0xffff));
             vTaskDelay(pdMS_TO_TICKS(2));
+            if (s_blob_corrupt) break;
         }
         rounds++;
+    }
+    if (s_blob_corrupt) {
+        ESP_LOGE(TAG, "flash blob corrupt; full-flash the board");
+        return false;
     }
     if (s_install_done && s_install_ok) {
         /* "I:OK" is sent before the console's last two lines. Stay for them so
@@ -462,13 +501,14 @@ void installer_udp_run(void) {
                  ? (s_install_ok ? "acknowledged" : "rejected")
                  : "timed out",
              rounds);
+    return s_install_done && s_install_ok;
 }
 
 void installer_run(void) {
     s_part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "storage");
     if (!s_part) { ESP_LOGE(TAG, "no storage partition"); return; }
-    uint32_t tpl_len = blob_len(TPL_OFF);
-    uint32_t apply_len = blob_len(APPLY_OFF);
+    uint32_t tpl_len = blob_len(TPL_OFF, TPL_REGION);
+    uint32_t apply_len = blob_len(APPLY_OFF, APPLY_REGION);
     ESP_LOGD(TAG, "storage: template %u, apply %u", tpl_len, apply_len);
     if (!tpl_len || !apply_len) { ESP_LOGE(TAG, "blobs missing"); return; }
 
@@ -516,7 +556,7 @@ void installer_run(void) {
 void installer_loaderjs_run(void) {
     s_part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "storage");
     if (!s_part) { ESP_LOGE(TAG, "no storage partition"); return; }
-    uint32_t len = blob_len(LOADERJS_OFF);
+    uint32_t len = blob_len(LOADERJS_OFF, LOADER_REGION);
     if (!len || len > 0x7000) { ESP_LOGE(TAG, "loaderjs blob missing/oversized (%u)", len); return; }
     if (!sta_connect()) return;
     int fd = find_loader();

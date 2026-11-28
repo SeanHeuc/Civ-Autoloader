@@ -30,8 +30,11 @@ ROOT = os.path.dirname(HERE)
 PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(ROOT)))
 CFS = os.path.join(PROJECT, "third_party", "CivSwitchFS")
 BLOBS = os.path.join(ROOT, "blobs")
-MAX_TEMPLATE = 2_000_000
-MAX_BOOTSTRAP = 500_000
+# The firmware writes the blobs at fixed offsets:
+#   TPL_OFF 0x000000, APPLY_OFF 0x180000, CFS_OFF 0x1C0000, LOADERJS_OFF 0x230000.
+# The encoded blob (including its u32 length) must fit its own region.
+MAX_TEMPLATE_ENCODED = 0x180000 - 4
+MAX_BOOTSTRAP_ENCODED = 0x40000 - 4
 
 
 def write_blob(path: str, data: bytes) -> int:
@@ -90,11 +93,15 @@ def main() -> int:
                                  "save-template.bin"), "rb").read()
     bootstrap = open(os.path.join(dist, "persist",
                                   "persist-bootstrap.js"), "rb").read()
-    if not template or len(template) > MAX_TEMPLATE:
-        print(f"E: template is {len(template)} bytes", file=sys.stderr)
+    template_encoded = 4 + ((len(template) + 2) // 3) * 4
+    bootstrap_encoded = 4 + ((len(bootstrap) + 2) // 3) * 4
+    if not template or template_encoded > MAX_TEMPLATE_ENCODED:
+        print(f"E: template needs {template_encoded} bytes; region holds "
+              f"{MAX_TEMPLATE_ENCODED}", file=sys.stderr)
         return 1
-    if not bootstrap or len(bootstrap) > MAX_BOOTSTRAP:
-        print(f"E: bootstrap is {len(bootstrap)} bytes", file=sys.stderr)
+    if not bootstrap or bootstrap_encoded > MAX_BOOTSTRAP_ENCODED:
+        print(f"E: bootstrap needs {bootstrap_encoded} bytes; region holds "
+              f"{MAX_BOOTSTRAP_ENCODED}", file=sys.stderr)
         return 1
 
     os.makedirs(args.out, exist_ok=True)

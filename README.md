@@ -296,6 +296,7 @@ an install with it yet.
 git submodule update --init --recursive
 
 (cd third_party/CivSwitchFS && npm ci)
+(cd packages/userland && npm ci)
 ```
 
 `third_party/CivSwitchFS` is the FS elevation payload and the autoloader

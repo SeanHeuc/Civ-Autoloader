@@ -276,6 +276,7 @@ Linux 入口可以构建并复用协议代码，但目前还没有人用它完�
 git submodule update --init --recursive
 
 (cd third_party/CivSwitchFS && npm ci)
+(cd packages/userland && npm ci)
 ```
 
 `third_party/CivSwitchFS` 是 FS 提权 payload 和 autoloader overlay。

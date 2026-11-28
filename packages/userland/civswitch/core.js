@@ -115,6 +115,13 @@
         };
     }
 
+    // The dry-run harness stops before the exploit and exercises only the
+    // panel mount. This hook is undefined in every real payload.
+    if (globalThis.__STOP_AFTER_MOUNT__ === true) {
+        mountPanel("dry-run");
+        return;
+    }
+
     // The exploit begins immediately. There used to be a wait here, to let the
     // browser paint a panel mounted above; the panel is now mounted later (see
     // mountPanel), so this pause only delayed the exploit and yielded the

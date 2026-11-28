@@ -204,7 +204,13 @@ const FAILURES = [
     "Unexpected error",
     "This game session already ran the autoloader",
     "PAYLOAD ERROR",
-    "EXCEPTION:"
+    "EXCEPTION:",
+    // Stage two's terminal cleanup verdicts. They are emitted at info level,
+    // so without these the panel stays "running" after the payload stopped.
+    "STATE IS UNKNOWN",
+    "STATE IS UNSAFE",
+    "STATE IS SAFE TO RESTART",
+    "Could not start an attempt"
 ];
 
 const RULES = STAGE_ONE.concat(STAGE_TWO)

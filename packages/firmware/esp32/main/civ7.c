@@ -9,6 +9,7 @@
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
@@ -34,6 +35,9 @@ static volatile bool s_done;
 static uint8_t *s_tx[TX_RING];
 static uint16_t s_tx_len[TX_RING];
 static uint64_t s_tx_seq[TX_RING];
+/* The frame buffer and the retransmit ring are shared by the main task and
+ * the Wi-Fi RX callback (resend/control replies). One lock covers both. */
+static SemaphoreHandle_t s_send_lock;
 
 static void ip_reversed(const uint8_t ip[4], uint8_t out[4]) {
     out[0] = ip[3]; out[1] = ip[2]; out[2] = ip[1]; out[3] = ip[0];
@@ -55,7 +59,7 @@ static uint16_t ip_checksum(const uint8_t *d, size_t n) {
     return (uint16_t)~sum;
 }
 
-static int udp_send_port(uint16_t dport, const uint8_t *payload, size_t len) {
+static int udp_send_port_locked(uint16_t dport, const uint8_t *payload, size_t len) {
     static uint8_t frame[1600];
     size_t udp_len = 8 + len;
     size_t ip_len = 20 + udp_len;
@@ -102,6 +106,26 @@ static int udp_send_port(uint16_t dport, const uint8_t *payload, size_t len) {
     return r;
 }
 
+/* Main-task send: wait briefly if the RX callback is using the frame. */
+static int udp_send_port(uint16_t dport, const uint8_t *payload, size_t len) {
+    if (s_send_lock &&
+        xSemaphoreTake(s_send_lock, pdMS_TO_TICKS(50)) != pdTRUE)
+        return -1;
+    int r = udp_send_port_locked(dport, payload, len);
+    if (s_send_lock) xSemaphoreGive(s_send_lock);
+    return r;
+}
+
+/* Wi-Fi RX callback send: never block the Wi-Fi task. Dropping a resend is
+ * safe; the console will NAK the chunk again. */
+static int udp_send_port_try(uint16_t dport, const uint8_t *payload, size_t len) {
+    if (s_send_lock && xSemaphoreTake(s_send_lock, 0) != pdTRUE)
+        return -1;
+    int r = udp_send_port_locked(dport, payload, len);
+    if (s_send_lock) xSemaphoreGive(s_send_lock);
+    return r;
+}
+
 static int udp_send(const uint8_t *payload, size_t len) {
     return udp_send_port(CIV7_PORT, payload, len);
 }
@@ -117,18 +141,31 @@ void civ7_get_local_ip(uint8_t out[4]) {
 /* ------------------------------------------------------------- transport */
 
 static void store(uint64_t seq, const uint8_t *pkt, size_t len) {
+    if (s_send_lock &&
+        xSemaphoreTake(s_send_lock, portMAX_DELAY) != pdTRUE)
+        return;
     int i = (int)(seq % TX_RING);
     free(s_tx[i]);
     s_tx[i] = malloc(len);
-    if (!s_tx[i]) return;
-    memcpy(s_tx[i], pkt, len);
-    s_tx_len[i] = len;
-    s_tx_seq[i] = seq;
+    if (s_tx[i]) {
+        memcpy(s_tx[i], pkt, len);
+        s_tx_len[i] = len;
+        s_tx_seq[i] = seq;
+    } else {
+        s_tx_len[i] = 0;
+        s_tx_seq[i] = 0;
+    }
+    if (s_send_lock) xSemaphoreGive(s_send_lock);
 }
 
 static void resend(uint64_t seq) {
+    /* Called from the Wi-Fi RX callback: if the main task owns the frame,
+     * drop this resend instead of blocking the Wi-Fi task. */
+    if (s_send_lock && xSemaphoreTake(s_send_lock, 0) != pdTRUE) return;
     int i = (int)(seq % TX_RING);
-    if (s_tx[i] && s_tx_seq[i] == seq) udp_send(s_tx[i], s_tx_len[i]);
+    if (s_tx[i] && s_tx_seq[i] == seq)
+        udp_send_port_locked(CIV7_PORT, s_tx[i], s_tx_len[i]);
+    if (s_send_lock) xSemaphoreGive(s_send_lock);
 }
 
 /* packet = reversed(dst ip) + kind + body */
@@ -151,7 +188,7 @@ static void send_control(char kind, uint64_t seq) {
     ip_reversed(s_host_ip, pkt);
     pkt[4] = (uint8_t)kind;
     for (int i = 0; i < 8; i++) pkt[5 + i] = (seq >> (8 * i)) & 0xff;
-    udp_send(pkt, sizeof(pkt));
+    udp_send_port_try(CIV7_PORT, pkt, sizeof(pkt));
 }
 
 static void queue_msg(const uint8_t *payload, size_t len) {
@@ -291,7 +328,7 @@ static void send_arp(void) {
     ESP_LOGD(TAG, "ARP warmup sent");
 }
 
-void civ7_run(void) {
+bool civ7_run(void) {
     ESP_LOGD(TAG, "Civ7 handshake: host %u.%u.%u.%u -> %u.%u.%u.%u",
              s_host_ip[0],s_host_ip[1],s_host_ip[2],s_host_ip[3],
              s_local_ip[0],s_local_ip[1],s_local_ip[2],s_local_ip[3]);
@@ -320,7 +357,7 @@ void civ7_run(void) {
     }
     if (!s_welcome) {
         ESP_LOGE(TAG, "no FireRPLY/NetWelcome");
-        return;
+        return false;
     }
     ESP_LOGI(TAG, "lobby joined, slot %u; sending 19 chat messages", s_slot);
 
@@ -348,12 +385,17 @@ void civ7_run(void) {
     ESP_LOGD(TAG, ">>> ALL %d CHAT MESSAGES SENT", CHAT_LINE_COUNT);
     vTaskDelay(pdMS_TO_TICKS(300));
     ESP_LOGD(TAG, "LDN stays open for the UDP installer channel");
+    return true;
 }
 
 bool civ7_done(void) { return s_done; }
 
 void civ7_set_net(const uint8_t local_ip[4], const uint8_t host_ip[4],
                   const uint8_t host_mac[6], const uint8_t sta_mac[6]) {
+    if (!s_send_lock) {
+        s_send_lock = xSemaphoreCreateMutex();
+        if (!s_send_lock) ESP_LOGE(TAG, "send lock create failed");
+    }
     memcpy(s_local_ip, local_ip, 4);
     memcpy(s_host_ip, host_ip, 4);
     memcpy(s_host_mac, host_mac, 6);

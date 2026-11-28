@@ -23,6 +23,7 @@ branch.
 
 ```sh
 (cd third_party/CivSwitchFS && npm ci)
+(cd packages/userland && npm ci)
 ```
 
 ## Keys

@@ -140,6 +140,10 @@ if (failure) {
 
 const ui = globalThis.__CIV_UI_STATS__;
 console.log("panel:", ui ? "mounted" : "not mounted");
+if (!ui) {
+    console.error("run-payload-dry: the panel did not mount");
+    process.exitCode = 1;
+}
 if (ui) {
     console.log("  received:", ui.received ?? 0,
                 " rows:", (ui.lines || []).length,

@@ -252,7 +252,7 @@ def main() -> int:
         "%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
 
     if not args.no_build:
-        subprocess.run(["npm", "run", "persist:build"], cwd=args.cfs, check=True)
+        subprocess.run(["node", "tools/persist-build.mjs"], cwd=args.cfs, check=True)
     else:
         mismatch = check_build_matches_source(args.cfs)
         if mismatch:

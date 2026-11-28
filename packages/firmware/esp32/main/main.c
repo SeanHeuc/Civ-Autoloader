@@ -43,6 +43,8 @@ static const char *TAG = "ldnpoc";
 #define SCAN_CHANNELS {1, 6, 11}
 #define DWELL_MS 600
 #define FRAME_MAX 1392
+/* LDN advertisements for this target have a fixed 0x500-byte payload. */
+#define ADV_PAYLOAD_SIZE 0x500
 
 /* ---- prod.keys entries: generated from the user's prod.keys (see tools/build_and_flash.py) ---- */
 #include "keys.h"
@@ -380,7 +382,7 @@ static bool adv_find_ip(void) {
     if (f[69] != 2) return false;
     uint16_t size = (f[70] << 8) | f[71];
     int ct_len = 32 + size;
-    if (size == 0 || 76 + ct_len > len) return false;
+    if (size != ADV_PAYLOAD_SIZE || 76 + ct_len > len) return false;
     uint8_t *plain = malloc(ct_len);
     if (!plain) return false;
     memcpy(plain, f + 76, ct_len);
@@ -620,6 +622,12 @@ static void derive_and_associate(void) {
     const uint8_t *nonce = f + 72;             /* 4 bytes */
     ESP_LOGD(TAG, "format=%d size=0x%x nonce=%02x%02x%02x%02x",
              format, size, nonce[0],nonce[1],nonce[2],nonce[3]);
+    if (format != 2 || size != ADV_PAYLOAD_SIZE ||
+        (size_t)len < 76 + 32 + (size_t)size) {
+        ESP_LOGE(TAG, "invalid advertisement format/size");
+        s_state = ST_IDLE;
+        return;
+    }
 
     uint8_t ssid16[16];
     memcpy(ssid16, network_id + 16, 16);       /* ssid at network_id[16..31] */
@@ -870,8 +878,14 @@ static bool ldn_pass(void) {
         } else if (!s_sent) {
             s_sent = true;
             civ7_set_net(s_local_ip, s_host_ip, s_peer, s_sta_mac);
-            civ7_run();
-            installer_udp_run();
+            if (!civ7_run()) {
+                ESP_LOGE(TAG, "LDN handshake failed; back to %s", NHOLE_SSID);
+                return false;
+            }
+            if (!installer_udp_run()) {
+                ESP_LOGE(TAG, "installer failed; back to %s", NHOLE_SSID);
+                return false;
+            }
             ESP_LOGI(TAG, "installer flow done");
             HOLD_AFTER_INSTALL();
             return true;

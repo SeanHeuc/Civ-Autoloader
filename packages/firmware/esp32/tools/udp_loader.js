@@ -286,14 +286,18 @@
                 // Keep the caller informed: "I:OK" / "I:ERR" is what the PC
                 // and NRO entry points wait for instead of reading the screen.
                 let installOk = null;
+                let installAttempted = false;
+                let installFailed = false;
                 const report = ok => {
                     installOk = ok;
+                    if (!ok) installFailed = true;
                     for (let i = 0; i < 3; i++) udp_tx(ok ? "I:OK" : "I:ERR");
                 };
                 for (const stage of stages) {
                     if (stage === "dev") {
                         continue;
                     } else if (stage === "persist") {
+                        installAttempted = true;
                         if (needJ && gotJ >= needJ && needT && gotT >= needT) {
                             await eval_payload("PERSIST", js.slice(0, needJ).join(""));
                             if (!window.__cfsPersistInstaller) {
@@ -342,6 +346,7 @@
                             report(false);
                         }
                     } else if (stage === "save") {
+                        installAttempted = true;
                         if (needJ && gotJ >= needJ && needT && gotT >= needT) {
                             window.__tpl = tpl.slice(0, needT);
                             globalThis.__CIVCLASSIC_DONE = false;
@@ -382,8 +387,12 @@
                         await log(LOG_D + "unknown stage " + stage);
                     }
                 }
-                await log(LOG_O + "Install finished");
-                await log(LOG_O + "Restart Civ7 then Load Game");
+                if (installAttempted && (!installOk || installFailed)) {
+                    await log(LOG_E + "Install failed; the save was not written");
+                } else {
+                    await log(LOG_O + "Install finished");
+                    await log(LOG_O + "Restart Civ7 then Load Game");
+                }
                 // The loader below blocks inside recv() -- a synchronous ROP
                 // call -- so the main thread never gets another chance to paint.
                 // Everything written in the seconds after the last write() call
