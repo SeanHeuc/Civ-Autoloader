@@ -37,9 +37,9 @@ packages/firmware/esp32/prod.keys
 It is gitignored. Never commit it.
 
 The app does not compile the keys in. `build_and_flash.py` turns them into
-`blobs/keys.bin`, a small CRC-checked blob that is flashed into the `keys`
-partition at `0x510000`. This is what lets a prebuilt app image be shared
-without keys.
+`blobs/keys.bin`, a 76-byte CRC-checked blob (four 16-byte keys plus a header
+and CRC) that is flashed into the 256-byte `keys` partition at `0x510000`.
+This is what lets a prebuilt app image be shared without keys.
 
 ## Firmware
 

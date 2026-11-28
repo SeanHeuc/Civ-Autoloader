@@ -22,7 +22,7 @@ DEFAULT_OUT = os.path.join(ROOT, "blobs", "keys.bin")
 
 MAGIC = b"CIVK"
 VERSION = 1
-PARTITION_SIZE = 0x1000
+PARTITION_SIZE = 0x100
 NEEDED = [
     "aes_kek_generation_source",
     "aes_key_generation_source",
@@ -71,7 +71,7 @@ def build_blob(keys: dict[str, bytes]) -> bytes:
     blob = body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF)
     if len(blob) > PARTITION_SIZE:
         raise ValueError("key blob is larger than the keys partition")
-    return blob.ljust(PARTITION_SIZE, b"\xff")
+    return blob
 
 
 def main() -> int:

@@ -277,7 +277,7 @@ scan LDN advertisements (channels 1/6/11)
 ```text
 packages/firmware/esp32/
   CMakeLists.txt
-  partitions.csv           app 1 MB + 4 MB storage + 4 KB keys
+  partitions.csv           app 1 MB + 4 MB storage + 256-byte keys
   sdkconfig.defaults
   main/
     main.c                 scan/associate/auth/IP, drives civ7 + installer; BOOT/run loop

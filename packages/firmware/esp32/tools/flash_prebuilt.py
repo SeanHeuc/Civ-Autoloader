@@ -38,7 +38,7 @@ DEFAULT_REPO = "SeanHeuc/civ-autoloader"
 
 MAGIC = b"CIVK"
 VERSION = 1
-PARTITION_SIZE = 0x1000
+PARTITION_SIZE = 0x100
 NEEDED = [
     "aes_kek_generation_source",
     "aes_key_generation_source",
@@ -100,7 +100,9 @@ def build_key_blob(keys: dict[str, bytes]) -> bytes:
         keys["master_key_12"],
     )
     blob = body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF)
-    return blob.ljust(PARTITION_SIZE, b"\xff")
+    if len(blob) > PARTITION_SIZE:
+        raise ValueError("key blob is larger than the keys partition")
+    return blob
 
 
 # ---------------------------------------------------------------------------

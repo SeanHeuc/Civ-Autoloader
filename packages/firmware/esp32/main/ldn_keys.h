@@ -9,7 +9,6 @@
 #define LDN_KEYS_PARTITION_LABEL "keys"
 #define LDN_KEYS_PARTITION_SUBTYPE 0x40
 #define LDN_KEYS_VERSION 1
-#define LDN_KEYS_BLOB_SIZE 0x1000
 
 extern uint8_t g_kek_gen[16];
 extern uint8_t g_key_gen[16];

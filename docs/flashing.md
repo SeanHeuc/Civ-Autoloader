@@ -19,7 +19,8 @@ the current folder instead (offline), add `--local .`; to pin a tag, use
 The package contains no keys. The script does a full chip erase by default,
 writes the firmware and your keys, and resets the board. The keys go into a
 separate `keys` partition, so the prebuilt app image never contains console
-keys.
+keys. Only the four LDN keys (64 bytes) plus a small header and CRC are stored;
+the 256-byte partition is just the flash slot, not a copy of `prod.keys`.
 
 `--no-erase` skips the erase for an already-erased board. `--check` validates
 the package and keys without touching the board.

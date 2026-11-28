@@ -4,5 +4,7 @@ phy_init, data, phy,     0xf000,   0x1000,
 factory,  app,  factory, 0x10000,  0x100000,
 storage,  data, spiffs,  0x110000, 0x400000,
 # LDN keys, written by tools/make_keys_bin.py from the user's prod.keys.
-# Kept outside the storage partition so a normal blob rewrite cannot erase it.
-keys,     data, 0x40,    0x510000, 0x1000,
+# Only 4 x 16-byte keys plus a header and CRC are stored; the rest of the
+# 256-byte partition stays erased. Kept outside the storage partition so a
+# normal blob rewrite cannot erase it.
+keys,     data, 0x40,    0x510000, 0x100,
