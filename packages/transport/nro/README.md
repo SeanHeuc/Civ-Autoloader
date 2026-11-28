@@ -4,12 +4,12 @@ Installs Civ VII saves from a **second console** running homebrew, over the
 game's local-wireless (LDN) lobby. No PC, no `prod.keys`, no Wi-Fi/LAN.
 
 ```text
-civ-autoloader NX by sean v1.0 beta
+civ-autoloader NX by sean v1.1 beta
 press ZR: install CivSwitch
 press R: install autoloader (kaiHEN)
 ```
 
-**Hardware status**: **tested** — a Switch 1 running the 1.0 beta NRO installs
+**Hardware status**: **tested** — a Switch 1 running the 1.1 beta NRO installs
 the save on a Switch 2 (23.0.1) over LDN, and `Load Game` reaches kaiHEN.
 
 Based on [xiaolizi23/civswitch-ldn-nx](https://github.com/xiaolizi23/civswitch-ldn-nx)

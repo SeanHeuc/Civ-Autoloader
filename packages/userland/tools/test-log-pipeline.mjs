@@ -113,7 +113,7 @@ function flatten(file) {
 }
 
 const source = [
-    'var __CIV_VERSION__ = "1.0 beta";',
+    'var __CIV_VERSION__ = "1.1 beta";',
     flatten("lib/log-levels.mjs"),
     flatten("lib/log.mjs"),
     flatten("lib/ui.mjs"),
@@ -155,7 +155,7 @@ console.log("\ncopy table");
 // The exact lines the payload produces, in the order it produces them. Taken
 // from the serial logs of a real run, so this is the real input.
 const STAGE_ONE_LINES = [
-    "Civ-Autoloader v1.0 beta by sean",
+    "Civ-Autoloader v1.1 beta by sean",
     "Running userland exploit...",
     "CivSwitch by Gezine",
     "UDP transmitting, port 9027",
@@ -273,7 +273,7 @@ check("bar is green at the end",
 {
     const opening = panel.lines.slice(0, 3).map(line => line.text);
     check("opening banner is the three greeting lines",
-        opening[0] === "Civ-Autoloader v1.0 beta by sean" &&
+        opening[0] === "Civ-Autoloader v1.1 beta by sean" &&
         opening[1] === "Running userland exploit..." &&
         opening[2] === "CivSwitch by Gezine", opening.join(" | "));
 }

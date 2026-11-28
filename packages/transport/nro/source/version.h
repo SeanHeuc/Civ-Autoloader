@@ -4,6 +4,6 @@
 #define CIV_AUTOLOADER_VERSION_H
 
 #define APP_TITLE "civ-autoloader NX by sean"
-#define APP_VERSION "1.0 beta"
+#define APP_VERSION "1.1 beta"
 
 #endif
