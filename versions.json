@@ -80,6 +80,11 @@
       "project": "SeanHeuc/kaihen",
       "sha256": "3ebdf2613f9ef27c3c449dee84abac68d40745684ec44906e5f0f4cc32a153d6"
     },
+    "switch/ounceshell/ounceshell.nro": {
+      "project": "kurumuz/ounceshell",
+      "release": "kaiHEN-20261127.1",
+      "sha256": "f84cd7ec9851c1bdd27102e5524c2270ce972fcc3f9b13058b71918e8064b0ea"
+    },
     "plugins/ftpd.nso": {
       "project": "OunceShell/switch2/third_party/ftpd",
       "sha256": "17e50a96491f4ec49dfc5be3ea05141a106aee6e401c7c6d468da932a3490cee"

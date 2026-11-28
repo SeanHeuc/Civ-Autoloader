@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Build the user-facing SD card zip for a release.
 
-The local `stage.py` keeps the optional FTP plugin so hardware tests can use
-it. Release SD zips must not ship that plugin, so this script stages a copy of
-`contents/`, removes the FTP binary and its license, and writes:
+The local `stage.py` keeps the optional background FTP plugin so hardware
+tests can use it. Release SD zips must not ship that plugin, so this script
+stages a copy of `contents/` and removes only `kaihen/plugins/ftpd.nso`.
+OunceShell is an app, not a background plugin, and stays in the release.
 
-  dist/civ-autoloader-sd-<version>.zip
-
-The zip keeps the SD layout at its root (hbmenu.nro, kaihen/, licenses/), so
-the user copies the zip contents straight to the card.
+The zip keeps the SD layout at its root (hbmenu.nro, kaihen/, switch/,
+licenses/), so the user copies the zip contents straight to the card.
 
   python3 packages/sdcard/tools/make_package.py
 """
@@ -30,10 +29,9 @@ PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 CONTENTS = os.path.join(ROOT, "contents")
 VERSION_JSON = os.path.join(PROJECT, "packages", "userland", "version.json")
 
-# Local testing keeps these; the release zip does not.
+# Local testing keeps the background plugin; the release zip does not.
 EXCLUDE = {
     "kaihen/plugins/ftpd.nso",
-    "licenses/ftpd-Unlicense.txt",
 }
 
 

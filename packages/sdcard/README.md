@@ -9,6 +9,7 @@ vendor/                 pinned prebuilt files (tracked)
   bootstrap.bin         kaiHEN bootstrap
   lib/*.so              kaiHEN 20261127.1 shared libraries
   hen-options.txt       kaiHEN options
+  ounceshell/ounceshell.nro  OunceShell app (kaiHEN 20261127.1)
   plugins/ftpd.nso      optional local FTP plugin (not in the release zip)
 licenses/               third-party license texts
 contents/               generated staging (gitignored)
@@ -31,6 +32,7 @@ The resulting SD layout:
 /kaihen/bin/ro/main
 /kaihen/lib/...
 /kaihen/hen-options.txt
+/switch/ounceshell/ounceshell.nro
 /kaihen/plugins/ftpd.nso   (optional, local test only)
 /licenses/...
 ```
@@ -69,6 +71,7 @@ If you replace the file yourself, take it from a kaiHEN release, not from a
 raw ounce-hbmenu checkout: the Switch 2 build needs portlibs that the plain
 devkitPro image does not ship.
 
-OunceShell is intentionally not included: it bundles an FTP server, and the
-release SD zip excludes FTP. Local test staging can still add the standalone
-`ftpd.nso` plugin.
+OunceShell is included as `/switch/ounceshell/ounceshell.nro`; it is a hbmenu
+app, not a background service. The separate `kaihen/plugins/ftpd.nso` is the
+background FTP plugin and stays local-test-only; the release SD zip excludes
+it.

@@ -42,6 +42,8 @@ def main() -> int:
              os.path.join(CONTENTS, "kaihen", "plugins", "ftpd.nso"))
     shutil.copytree(os.path.join(VENDOR, "lib"),
                     os.path.join(CONTENTS, "kaihen", "lib"))
+    copy(os.path.join(VENDOR, "ounceshell", "ounceshell.nro"),
+         os.path.join(CONTENTS, "switch", "ounceshell", "ounceshell.nro"))
     shutil.copytree(os.path.join(HERE, "licenses"),
                     os.path.join(CONTENTS, "licenses"))
 
