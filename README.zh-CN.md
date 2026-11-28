@@ -90,7 +90,7 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
 - Windows 用 `py -3 flash_prebuilt.py ...`，串口类似 `COM5`；不传 `--port` 时
   esptool 会自动探测。
 
-如果 esptool 连不上：按住 **BOOT**，点一下 **RESET**，松开 **BOOT**，再跑一次。
+刷写脚本使用 USB-JTAG 复位序列，正常情况下不需要按 BOOT 或 RESET。如果 esptool 仍然连不上：按住 **BOOT**，点一下 **RESET**，松开 **BOOT**，再跑一次。
 
 ### 4. 安装存档
 

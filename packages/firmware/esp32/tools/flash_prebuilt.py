@@ -227,9 +227,9 @@ def main() -> int:
         "-b",
         str(args.baud),
         "--before",
-        "default-reset",
+        "usb-reset",
         "--after",
-        "hard-reset",
+        "watchdog-reset",
         "--connect-attempts",
         "3",
     ]

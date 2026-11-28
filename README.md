@@ -77,8 +77,7 @@ a **full chip erase**, writes the firmware, writes your keys into the separate
 - On Windows use `py -3 flash_prebuilt.py ...`; the port looks like `COM5`,
   and `--port` can be omitted to auto-detect.
 
-If esptool cannot connect, hold **BOOT**, tap **RESET**, release **BOOT**, and
-run the command again.
+The helper uses the USB-JTAG reset sequence, so you should not need to press BOOT or RESET. If esptool still cannot connect, hold **BOOT**, tap **RESET**, release **BOOT**, and run the command again.
 
 ### 4. Install the save
 
