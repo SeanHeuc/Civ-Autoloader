@@ -2,13 +2,14 @@
 
 ```text
 vendor/                 pinned prebuilt files (tracked)
-  hbmenu.nro            ounce-hbmenu
-  game/main             ounce-hbloader
-  hen/main              kaiHEN HEN
+  hbmenu.nro            ounce-hbmenu (kaiHEN 20261127.1)
+  game/main             ounce-hbloader (kaiHEN 20261127.1)
+  hen/main              kaiHEN HEN (Switch 1 titles)
   ro/main               kaiHEN RO
   bootstrap.bin         kaiHEN bootstrap
+  lib/*.so              kaiHEN 20261127.1 shared libraries
   hen-options.txt       kaiHEN options
-  plugins/ftpd.nso      optional FTP plugin
+  plugins/ftpd.nso      optional local FTP plugin (not in the release zip)
 licenses/               third-party license texts
 contents/               generated staging (gitignored)
 ```
@@ -28,8 +29,9 @@ The resulting SD layout:
 /kaihen/bin/game/main
 /kaihen/bin/hen/main
 /kaihen/bin/ro/main
+/kaihen/lib/...
 /kaihen/hen-options.txt
-/kaihen/plugins/ftpd.nso   (optional)
+/kaihen/plugins/ftpd.nso   (optional, local test only)
 /licenses/...
 ```
 
@@ -59,14 +61,14 @@ have HEN build it again.
 
 ## hbmenu version
 
-`hbmenu.nro` is from the **kaiHEN 20261116** release: ounce-hbmenu
-`43845d2`, which no longer looks up the system language at startup. The
-previous build (`d7e10c0`) called `setMakeLanguage`, which returns
-2345-0011 on consoles whose language is not in the settings service's list
-for applications, and the menu then did not start.
+`hbmenu.nro` is from the **kaiHEN 20261127.1** release. It includes the
+language fix introduced in 20261116 (no `setMakeLanguage` lookup) and the
+load-failure explanations added for the 20261127 release.
 
 If you replace the file yourself, take it from a kaiHEN release, not from a
 raw ounce-hbmenu checkout: the Switch 2 build needs portlibs that the plain
 devkitPro image does not ship.
 
-OunceShell is intentionally not included.
+OunceShell is intentionally not included: it bundles an FTP server, and the
+release SD zip excludes FTP. Local test staging can still add the standalone
+`ftpd.nso` plugin.

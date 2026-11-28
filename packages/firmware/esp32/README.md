@@ -1,6 +1,6 @@
 # ESP32 LDN installer
 
-> **Current flow (1.11 beta):** the board installs the persistent autoloader
+> **Current flow (1.2 beta):** the board installs the persistent autoloader
 > save; `Load Game` runs CivSwitchFS -> prepare kaiHEN -> boot hbmenu. The
 > detailed guide is [`readme_dev.md`](../../../readme_dev.md); the root
 > [`README.md`](../../../README.md) is the quick install flow. Some sections
@@ -147,7 +147,7 @@ power on -> N-Hole hotspot
 5. The console shows:
 
 ```text
-Civ-Autoloader v1.111 beta by sean (build ...)
+Civ-Autoloader v1.21 beta by sean (build ...)
 Running userland exploit...
 ...
 Installer downloaded.

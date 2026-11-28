@@ -26,7 +26,7 @@ Stage 2 — autoload (once per boot)
 | Entry | Host | Status |
 |---|---|---|
 | **ESP32-S3** | fully offline board | **tested** — full auto, offline, Switch 2 23.0.1 |
-| **Switch 1 NRO** | second console | **tested** — 1.11 beta, Switch 2 23.0.1 |
+| **Switch 1 NRO** | second console | **tested** — 1.2 beta, Switch 2 23.0.1 |
 | **Linux PC** | Linux + Wi-Fi radio | builds; not tested on hardware yet |
 
 ## What you need
@@ -102,7 +102,7 @@ The helper uses the USB-JTAG reset sequence, so you should not need to press BOO
 The screen switches to the autoloader panel and runs:
 
 ```text
-Civ-Autoloader v1.111 beta by sean (build ...)
+Civ-Autoloader v1.21 beta by sean (build ...)
 Preparing file-system access...
 ...
 Preparing kaiHEN...
@@ -131,7 +131,7 @@ are needed. Both consoles must be close together (local wireless only).
 4. Launch it from the Album (applet mode). The app shows:
 
    ```text
-   civ-autoloader NX by sean v1.111 beta
+   civ-autoloader NX by sean v1.21 beta
    press ZR: install CivSwitch
    press R: install autoloader (kaiHEN)
    ```

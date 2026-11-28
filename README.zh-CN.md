@@ -26,7 +26,7 @@ kaiHEN。
 | 入口 | 主机 | 状态 |
 |---|---|---|
 | **ESP32-S3** | 完全离线的板子 | **已测试** — 全自动、离线、Switch 2 23.0.1 |
-| **Switch 1 NRO** | 第二台破解 Switch 1 | **已测试** — 1.11 beta、Switch 2 23.0.1 |
+| **Switch 1 NRO** | 第二台破解 Switch 1 | **已测试** — 1.2 beta、Switch 2 23.0.1 |
 | **Linux PC** | Linux + Wi-Fi 网卡 | 能构建；尚未完成硬件测试 |
 
 ## 你需要什么
@@ -113,7 +113,7 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
 屏幕会切到 autoloader 面板并运行：
 
 ```text
-Civ-Autoloader v1.111 beta by sean (build ...)
+Civ-Autoloader v1.21 beta by sean (build ...)
 Preparing file-system access...
 ...
 Preparing kaiHEN...
@@ -142,7 +142,7 @@ Autoloader finished. You can close Civ7 now.
 4. 从 Album 启动（applet 模式）。界面显示：
 
    ```text
-   civ-autoloader NX by sean v1.111 beta
+   civ-autoloader NX by sean v1.21 beta
    press ZR: install CivSwitch
    press R: install autoloader (kaiHEN)
    ```

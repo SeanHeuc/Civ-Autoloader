@@ -40,6 +40,8 @@ def main() -> int:
          os.path.join(CONTENTS, "kaihen", "hen-options.txt"))
     optional(os.path.join(VENDOR, "plugins", "ftpd.nso"),
              os.path.join(CONTENTS, "kaihen", "plugins", "ftpd.nso"))
+    shutil.copytree(os.path.join(VENDOR, "lib"),
+                    os.path.join(CONTENTS, "kaihen", "lib"))
     shutil.copytree(os.path.join(HERE, "licenses"),
                     os.path.join(CONTENTS, "licenses"))
 
