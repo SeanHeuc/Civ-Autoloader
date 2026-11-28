@@ -2,8 +2,8 @@
 
 ## Prebuilt package (recommended)
 
-Download `flash_prebuilt.py` from the repository (or unzip
-`civ-autoloader-esp32-<version>.zip` from the release), then:
+Download `civ-autoloader-esp32-<version>.zip` from the release, unzip it, and
+run the flash helper from that folder:
 
 ```sh
 python3 -m pip install esptool
@@ -11,16 +11,12 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
   --port /dev/cu.usbmodemXXXX
 ```
 
-By default the script checks GitHub for the latest release and downloads its
-ESP32 zip, so you do not have to pick a version by hand. To flash the images in
-the current folder instead (offline), add `--local .`; to pin a tag, use
-`--tag v1.0-beta`.
-
-The package contains no keys. The script does a full chip erase by default,
-writes the firmware and your keys, and resets the board. The keys go into a
-separate `keys` partition, so the prebuilt app image never contains console
-keys. Only the four LDN keys (64 bytes) plus a small header and CRC are stored;
-the 256-byte partition is just the flash slot, not a copy of `prod.keys`.
+The script uses the images next to it; it does not download anything. The
+package contains no keys. The script does a full chip erase by default, writes
+the firmware and your keys, and resets the board. The keys go into a separate
+`keys` partition, so the prebuilt app image never contains console keys. Only
+the four LDN keys (64 bytes) plus a small header and CRC are stored; the
+256-byte partition is just the flash slot, not a copy of `prod.keys`.
 
 `--no-erase` skips the erase for an already-erased board. `--check` validates
 the package and keys without touching the board.

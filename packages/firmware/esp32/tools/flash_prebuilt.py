@@ -1,40 +1,30 @@
 #!/usr/bin/env python3
-"""Flash the latest prebuilt civ-autoloader ESP32 release with your prod.keys.
+"""Flash the prebuilt civ-autoloader ESP32 package in this folder.
 
-By default this checks the GitHub release marked `latest`, downloads its
-`civ-autoloader-esp32-*.zip`, verifies the package checksums, writes your keys
-into a small CRC-checked blob, and flashes the board with a full chip erase.
+The package contains the firmware images and this script, but no console keys.
+Run it from the unzipped package:
 
   python3 flash_prebuilt.py --keys /path/to/prod.keys \
       --port /dev/cu.usbmodemXXXX
 
-Offline / pinned use:
-
-  python3 flash_prebuilt.py --keys prod.keys --local .
-  python3 flash_prebuilt.py --keys prod.keys --package civ-autoloader-esp32-1.0-beta.zip
-  python3 flash_prebuilt.py --keys prod.keys --tag v1.0-beta
+It writes the four LDN keys into a small CRC-checked blob, does a full chip
+erase, and flashes the firmware plus that key blob.
 
 Requirements: Python 3.10+ and esptool (`python3 -m pip install esptool`).
 """
 from __future__ import annotations
 
 import argparse
-import atexit
 import hashlib
-import json
 import os
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
-import urllib.error
-import urllib.request
-import zipfile
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_REPO = "SeanHeuc/civ-autoloader"
 
 MAGIC = b"CIVK"
 VERSION = 1
@@ -57,10 +47,6 @@ IMAGES = [
 ]
 KEYS_OFFSET = "0x510000"
 
-
-# ---------------------------------------------------------------------------
-# keys
-# ---------------------------------------------------------------------------
 
 def load_keys(path: str) -> dict[str, bytes]:
     keys: dict[str, bytes] = {}
@@ -105,111 +91,6 @@ def build_key_blob(keys: dict[str, bytes]) -> bytes:
     return blob
 
 
-# ---------------------------------------------------------------------------
-# release download
-# ---------------------------------------------------------------------------
-
-def cache_root() -> str:
-    override = os.environ.get("CIV_AUTOLOADER_CACHE")
-    if override:
-        return override
-    if os.name == "nt":
-        base = os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()
-        return os.path.join(base, "civ-autoloader", "cache")
-    return os.path.join(os.path.expanduser("~"), ".cache", "civ-autoloader")
-
-
-def api_request(url: str) -> dict | list:
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "User-Agent": "civ-autoloader-flash",
-    }
-    token = os.environ.get("GITHUB_TOKEN")
-    if token:
-        headers["Authorization"] = "Bearer " + token
-    request = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)
-
-
-def find_release(repo: str, tag: str | None) -> dict:
-    base = f"https://api.github.com/repos/{repo}/releases"
-    try:
-        if tag and tag != "latest":
-            return api_request(f"{base}/tags/{tag}")
-        releases = api_request(f"{base}?per_page=20")
-        if not isinstance(releases, list) or not releases:
-            raise SystemExit(f"E: {repo} has no published release yet")
-        published = [release for release in releases if not release.get("draft")]
-        if not published:
-            raise SystemExit(f"E: {repo} has no published release yet")
-        # Prefer the newest release that actually carries the ESP32 zip. This
-        # also works when the newest release is a docs-only tag.
-        for release in published:
-            if any(
-                asset.get("name", "").startswith("civ-autoloader-esp32-")
-                and asset.get("name", "").endswith(".zip")
-                for asset in release.get("assets", [])
-            ):
-                return release
-        return published[0]
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            if tag and tag != "latest":
-                raise SystemExit(f"E: release {tag} not found in {repo}") from None
-            raise SystemExit(f"E: {repo} has no published release yet") from None
-        if error.code == 403:
-            raise SystemExit(
-                "E: GitHub API rate limit hit. Try again later, set GITHUB_TOKEN, "
-                "or use --local/--package."
-            ) from None
-        raise SystemExit(f"E: GitHub API error {error.code}: {error.reason}") from None
-    except urllib.error.URLError as error:
-        raise SystemExit(f"E: cannot reach GitHub: {error.reason}") from None
-
-
-def pick_asset(release: dict) -> dict:
-    assets = [
-        asset for asset in release.get("assets", [])
-        if asset.get("name", "").startswith("civ-autoloader-esp32-")
-        and asset.get("name", "").endswith(".zip")
-    ]
-    if not assets:
-        tag = release.get("tag_name", "?")
-        raise SystemExit(
-            f"E: release {tag} has no civ-autoloader-esp32-*.zip asset.\n"
-            "   Publish the package first (python3 tools/make_package.py), "
-            "or use --local/--package."
-        )
-    # Prefer the asset whose name contains the tag (1.0-beta -> 1.0-beta).
-    tag = release.get("tag_name", "").lstrip("v")
-    for asset in assets:
-        if tag and tag in asset["name"]:
-            return asset
-    return assets[0]
-
-
-def download(url: str, path: str, expected_size: int | None) -> None:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    partial = path + ".part"
-    print(f"downloading {os.path.basename(path)} ...", flush=True)
-    with urllib.request.urlopen(url, timeout=60) as response, open(partial, "wb") as fh:
-        total = 0
-        while True:
-            block = response.read(256 * 1024)
-            if not block:
-                break
-            fh.write(block)
-            total += len(block)
-            if expected_size:
-                print(f"\r  {total * 100 // expected_size:3d}%", end="", flush=True)
-        print()
-    if expected_size and total != expected_size:
-        os.unlink(partial)
-        raise SystemExit(f"E: download is {total} bytes, expected {expected_size}")
-    os.replace(partial, path)
-
-
 def sha256(path: str) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -221,7 +102,10 @@ def sha256(path: str) -> str:
 def verify_checksums(package: str) -> None:
     sums = os.path.join(package, "SHA256SUMS")
     if not os.path.exists(sums):
-        raise SystemExit(f"E: {sums} is missing; refusing to flash an unverified package")
+        raise SystemExit(
+            "E: SHA256SUMS is missing.\n"
+            "   Run this script from the unzipped ESP32 package."
+        )
     with open(sums, encoding="utf-8") as fh:
         for line in fh:
             line = line.strip()
@@ -239,88 +123,6 @@ def verify_checksums(package: str) -> None:
                 raise SystemExit(f"E: checksum mismatch for {name}")
     print("package checksums: OK")
 
-
-def find_package_root(destination: str) -> str:
-    for name in os.listdir(destination):
-        path = os.path.join(destination, name)
-        if os.path.isdir(path) and os.path.exists(
-            os.path.join(path, "flash_prebuilt.py")
-        ):
-            return path
-    return destination
-
-
-def safe_extract(archive: str, destination: str) -> str:
-    with zipfile.ZipFile(archive) as zf:
-        for member in zf.infolist():
-            target = os.path.realpath(os.path.join(destination, member.filename))
-            root = os.path.realpath(destination)
-            if not (target == root or target.startswith(root + os.sep)):
-                raise SystemExit(f"E: unsafe path in package: {member.filename}")
-            zf.extract(member, destination)
-    return find_package_root(destination)
-
-
-def package_from_release(repo: str, tag: str | None, keep: bool) -> str:
-    release = find_release(repo, tag)
-    asset = pick_asset(release)
-    tag_name = release.get("tag_name", "latest")
-    print(f"latest release: {tag_name}")
-    print(f"asset: {asset['name']} ({asset.get('size', 0) / (1024 * 1024):.1f} MiB)")
-
-    root = os.path.join(cache_root(), tag_name)
-    archive = os.path.join(root, asset["name"])
-    expected = asset.get("size")
-    if os.path.exists(archive) and (not expected or os.path.getsize(archive) == expected):
-        print("using cached package")
-    else:
-        download(asset["browser_download_url"], archive, expected)
-
-    digest = asset.get("digest")
-    if digest and digest.startswith("sha256:"):
-        actual = "sha256:" + sha256(archive)
-        if actual.lower() != digest.lower():
-            print("cached package digest mismatch; re-downloading")
-            os.unlink(archive)
-            download(asset["browser_download_url"], archive, expected)
-            actual = "sha256:" + sha256(archive)
-            if actual.lower() != digest.lower():
-                raise SystemExit("E: GitHub asset digest mismatch")
-        print("asset digest: OK")
-
-    extracted = os.path.join(root, "extracted")
-    marker = os.path.join(extracted, ".complete")
-    if os.path.exists(marker):
-        package = find_package_root(extracted)
-    else:
-        shutil.rmtree(extracted, ignore_errors=True)
-        os.makedirs(extracted, exist_ok=True)
-        package = safe_extract(archive, extracted)
-        open(marker, "w", encoding="utf-8").close()
-    verify_checksums(package)
-
-    if keep:
-        print("package kept at: " + package)
-    return package
-
-
-def package_from_path(path: str) -> str:
-    path = os.path.abspath(path)
-    if os.path.isdir(path):
-        verify_checksums(path)
-        return path
-    if not os.path.exists(path):
-        raise SystemExit(f"E: package not found: {path}")
-    destination = tempfile.mkdtemp(prefix="civ-autoloader-package-")
-    atexit.register(shutil.rmtree, destination, True)
-    package = safe_extract(path, destination)
-    verify_checksums(package)
-    return package
-
-
-# ---------------------------------------------------------------------------
-# esptool
-# ---------------------------------------------------------------------------
 
 def find_esptool() -> list[str] | None:
     candidates = [
@@ -367,7 +169,7 @@ def package_images(package: str) -> list[tuple[str, str]]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(
-        description="Flash the latest prebuilt civ-autoloader ESP32 release."
+        description="Flash the prebuilt civ-autoloader ESP32 package."
     )
     ap.add_argument("--keys", required=True, help="path to your prod.keys")
     ap.add_argument(
@@ -377,36 +179,9 @@ def main() -> int:
     )
     ap.add_argument("--baud", type=int, default=460800, help="flash baud rate")
     ap.add_argument(
-        "--repo",
-        default=DEFAULT_REPO,
-        help=f"GitHub repository (default: {DEFAULT_REPO})",
-    )
-    ap.add_argument(
-        "--tag",
-        default="latest",
-        help="release tag to fetch (default: latest)",
-    )
-    ap.add_argument(
-        "--package",
-        default="",
-        help="use a local package directory or zip instead of downloading",
-    )
-    ap.add_argument(
-        "--local",
-        nargs="?",
-        const=HERE,
-        default=None,
-        help="use images next to this script, or a given directory, instead of downloading",
-    )
-    ap.add_argument(
         "--no-erase",
         action="store_true",
         help="skip the full chip erase (advanced: only for an already-erased board)",
-    )
-    ap.add_argument(
-        "--keep-package",
-        action="store_true",
-        help="keep the downloaded/extracted package and print its path",
     )
     ap.add_argument(
         "--keep-keys",
@@ -420,13 +195,8 @@ def main() -> int:
     )
     args = ap.parse_args()
 
-    if args.package:
-        package = package_from_path(args.package)
-    elif args.local is not None:
-        package = package_from_path(args.local)
-    else:
-        package = package_from_release(args.repo, args.tag, args.keep_package)
-
+    package = HERE
+    verify_checksums(package)
     images = package_images(package)
 
     try:
@@ -480,6 +250,7 @@ def main() -> int:
     write += [KEYS_OFFSET, keys_path]
 
     if args.check:
+        print("package: " + package)
         print("keys:    OK (" + ", ".join(NEEDED) + ")")
         print("images:")
         for address, path in images:

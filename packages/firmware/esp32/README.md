@@ -61,7 +61,8 @@ lets a prebuilt package be shared without console keys.
 ## Prebuilt package (recommended)
 
 Release builds ship as `civ-autoloader-esp32-<version>.zip`. The user only
-needs Python, `esptool` and their own `prod.keys`:
+needs Python, `esptool` and their own `prod.keys`. Unzip the package and run
+the helper from that folder:
 
 ```sh
 python3 -m pip install esptool
@@ -69,14 +70,10 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
     --port /dev/cu.usbmodem1234
 ```
 
-By default the script checks GitHub for the latest release and downloads its
-ESP32 zip. Use `--local .` to flash the images in the current folder, or
-`--tag v1.0-beta` to pin a release.
-
-The script validates the package and keys, erases the chip, writes all images
-plus a CRC-checked `keys.bin` at `0x510000`, and resets the board. Use
-`--check` to validate without flashing and `--no-erase` only for an
-already-erased board.
+The script uses the images next to it; it does not download anything. It
+validates the package and keys, erases the chip, writes all images plus a
+CRC-checked `keys.bin` at `0x510000`, and resets the board. Use `--check` to
+validate without flashing and `--no-erase` only for an already-erased board.
 
 To create the zip from a local build:
 

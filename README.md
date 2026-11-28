@@ -15,7 +15,7 @@ Stage 1 — install (one time)
     -> UDP :9027 -> save template + installer
     -> overwrites the save
 
-Stage 2 — autoload (every Load Game)
+Stage 2 — autoload (once per boot)
   Civ VII -> Load Game -> userland -> FS exploit
     -> prepare kaiHEN -> boot kaiHEN
     -> hold R on a Switch 1 or Switch 2 game to open hbmenu
@@ -37,21 +37,18 @@ Stage 2 — autoload (every Load Game)
 | Game | Civilization VII **1.0.0 physical cartridge** |
 | Host | an **ESP32-S3 (16 MB flash)** board, **or** a Switch 1 with homebrew |
 | Keys | your own `prod.keys` for the ESP32 path; the NRO does not need it |
-| SD card | microSD Express recommended; exFAT if supported, otherwise FAT32 |
+| SD card | recommend microSD Express tho general ones work; use exFAT if supported, otherwise FAT32 |
 
-The SD card needs `hbmenu.nro` and the `kaihen/` files. The release's SD zip
-contains them.
 
 ## Quick start — ESP32 (recommended)
 
 ### 1. Download the release files
 
-From the latest release:
+From the release page:
 
 ```text
 civ-autoloader-esp32-<version>.zip   prebuilt ESP32 firmware + flash helper
 civ-autoloader-sd-<version>.zip      SD card contents
-SHA256SUMS.txt                       optional checksums
 ```
 
 You also need your own `prod.keys` (dumped from your Switch 1). The ESP32
@@ -60,25 +57,11 @@ package itself contains **no keys**.
 ### 2. Prepare the SD card
 
 Unzip `civ-autoloader-sd-<version>.zip` and copy its **contents** to the root
-of the SD card:
-
-```text
-/hbmenu.nro
-/kaihen/bootstrap.bin
-/kaihen/bin/hen/main
-/kaihen/bin/ro/main
-/kaihen/bin/game/main
-/kaihen/hen-options.txt
-/licenses/...
-```
-
-`kaihen/plugins/ftpd.nso` is optional (an FTP server on port 5000). Insert the
-card into the Switch 2 **before** `Load Game`.
+of the SD card.
 
 ### 3. Flash the board
 
-Unzip the ESP32 package and run its flash helper (or download
-`flash_prebuilt.py` on its own):
+Unzip the ESP32 package and run its flash helper from that folder:
 
 ```sh
 python3 -m pip install esptool
@@ -86,13 +69,10 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
   --port /dev/cu.usbmodemXXXX
 ```
 
-By default the script checks GitHub for the latest release and downloads its
-ESP32 zip, so you do not have to pick a version by hand. It then does a **full
-chip erase**, writes the firmware, writes your keys into the separate `keys`
-partition, and resets the board.
+The script uses the images next to it; it does not download anything. It does
+a **full chip erase**, writes the firmware, writes your keys into the separate
+`keys` partition, and resets the board.
 
-- `--local .` uses the images in the current folder (offline).
-- `--tag v1.0-beta` pins a release.
 - `--check` validates everything without touching the board.
 - On Windows the port looks like `COM5`; omit `--port` to auto-detect.
 
@@ -117,7 +97,7 @@ run the command again.
 
 5. **Close Civ VII completely**, start it again, choose **Load Game**.
 
-### 5. Watch stage two
+### 5. Autoloding to kaiHen
 
 The screen switches to the autoloader panel and runs:
 

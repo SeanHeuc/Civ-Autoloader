@@ -109,14 +109,14 @@ card, then insert it into the Switch 2. The files are:
 /licenses/...
 ```
 
-`kaihen/plugins/ftpd.nso` is optional (an FTP server on port 5000). Insert the
-card into the Switch 2 **before** `Load Game`.
+`kaihen/hen-options.txt` and `licenses/`. Insert the card into the Switch 2
+**before** `Load Game`.
 
 ### 2. Flash the board
 
-**Prebuilt package (recommended).** Download `flash_prebuilt.py` from the
-repository (or unzip `civ-autoloader-esp32-<version>.zip` from the release),
-then:
+**Prebuilt package (recommended).** Download
+`civ-autoloader-esp32-<version>.zip` from the release, unzip it, and run the
+flash helper from that folder:
 
 ```sh
 python3 -m pip install esptool
@@ -124,12 +124,8 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
   --port /dev/cu.usbmodemXXXX
 ```
 
-By default the script checks GitHub for the latest release and downloads its
-ESP32 zip, so you do not have to pick a version by hand. Add `--local .` to use
-the images in the current folder instead (offline), or `--tag v1.0-beta` to pin
-a release.
-
-The package contains no keys. The script erases the chip, writes the prebuilt
+The script uses the images next to it; it does not download anything. The
+package contains no keys. The script erases the chip, writes the prebuilt
 firmware, and writes your keys into a separate `keys` partition. You do not
 need ESP-IDF or Node.js for this path. On Windows the port looks like `COM5`;
 omit `--port` to let esptool auto-detect it. Use `--check` to validate without
@@ -226,12 +222,9 @@ sinkhole and no traffic is forwarded. That is deliberate — the console stays
 offline while the autoloader runs.
 
 **The same fake LAN is usable from a PC.** Join `N-Hole` from the computer and
-reach the console's services on that LAN, for example the console's FTP server
-(`ftpd`, usually port `5000`) for copying saves, screenshots or homebrew files.
-The console's address on `192.168.4.0/24` is shown by its ftpd screen; the
-board itself is `192.168.4.1`. The AP has no internet uplink, so keep the
-computer's normal connection on another interface if you need the internet at
-the same time.
+reach the console's services on that LAN. The board itself is `192.168.4.1`.
+The AP has no internet uplink, so keep the computer's normal connection on
+another interface if you need the internet at the same time.
 
 To go back to the board's LDN mode, press **BOOT** once; it leaves N-Hole and
 starts one install, then returns. In a debug build (`CIV7_HOLD_LOBBY`) the

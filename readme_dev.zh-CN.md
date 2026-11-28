@@ -104,13 +104,13 @@ Switch 2。文件结构如下：
 /licenses/...
 ```
 
-`kaihen/plugins/ftpd.nso` 是可选的（端口 5000 的 FTP 服务器）。在 `Load Game`
-**之前**把卡插入 Switch 2。
+`kaihen/hen-options.txt` 和 `licenses/`。在 `Load Game` **之前**把卡插入
+Switch 2。
 
 ### 2. 刷写板子
 
-**推荐：预编译包。** 从仓库下载 `flash_prebuilt.py`（或者从 release 解压
-`civ-autoloader-esp32-<version>.zip`），然后：
+**推荐：预编译包。** 从 release 下载 `civ-autoloader-esp32-<version>.zip`，
+解压后在该目录运行刷写脚本：
 
 ```sh
 python3 -m pip install esptool
@@ -118,13 +118,10 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
   --port /dev/cu.usbmodemXXXX
 ```
 
-默认会检查 GitHub 的 latest release 并下载对应的 ESP32 zip，不需要手动挑版本。
-加 `--local .` 可以改用当前目录里的镜像（离线）；加 `--tag v1.0-beta` 可以固定
-某个 release。
-
-压缩包里不含 key。脚本会整片擦除、写入预编译固件，并把你的 key 写入独立的
-`keys` 分区。这条路径不需要 ESP-IDF，也不需要 Node.js。Windows 的串口类似
-`COM5`；不传 `--port` 时 esptool 会自动探测。可以先加 `--check` 只校验不刷写。
+脚本直接使用同目录下的镜像，不会联网下载。压缩包里不含 key。脚本会整片擦除、
+写入预编译固件，并把你的 key 写入独立的 `keys` 分区。这条路径不需要 ESP-IDF，
+也不需要 Node.js。Windows 的串口类似 `COM5`；不传 `--port` 时 esptool 会自动
+探测。可以先加 `--check` 只校验不刷写。
 
 **从源码构建。** 把你的 `prod.keys` 放到
 `packages/firmware/esp32/prod.keys`（已被 gitignore），然后：
@@ -209,10 +206,8 @@ N-Hole 是板子的第二项工作，和存档安装器相互独立。一次 LDN
 被转发。这是故意的 — autoloader 运行期间主机保持离线。
 
 **同一个假 LAN 也可以给 PC 用。** 从电脑连接 `N-Hole`，就能访问主机在这个 LAN
-上的服务，例如主机的 FTP 服务器（`ftpd`，通常是 `5000` 端口），用来传存档、
-截图或 homebrew 文件。主机在 `192.168.4.0/24` 上的地址会显示在它的 ftpd 界面；
-板子自己是 `192.168.4.1`。这个 AP 没有互联网上行，所以如果你同时需要互联网，
-让电脑的普通网络走另一个网口。
+上的服务。板子自己是 `192.168.4.1`。这个 AP 没有互联网上行，所以如果你同时
+需要互联网，让电脑的普通网络走另一个网口。
 
 要回到板子的 LDN 模式，按一次 **BOOT**；它会离开 N-Hole，执行一次安装，然后
 返回。debug 构建（`CIV7_HOLD_LOBBY`）在安装结束后会留在 lobby，直到按 BOOT，

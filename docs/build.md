@@ -116,7 +116,15 @@ changed → rebuild and reinstall the save** (the standalone lives in the save).
 python3 packages/sdcard/stage.py
 ```
 
-Copy `packages/sdcard/contents/*` to the root of the SD card.
+Copy `packages/sdcard/contents/*` to the root of the SD card. The local staging
+keeps optional test plugins.
+
+For the release zip (which excludes local-only plugins):
+
+```sh
+python3 packages/sdcard/tools/make_package.py
+# dist/civ-autoloader-sd-<version>.zip
+```
 
 ## kaiHEN (optional)
 

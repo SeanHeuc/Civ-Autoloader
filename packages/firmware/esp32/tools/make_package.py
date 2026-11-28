@@ -75,14 +75,10 @@ Requirements
 Flash
   python3 flash_prebuilt.py --keys /path/to/prod.keys --port /dev/cu.usbmodemXXXX
 
-By default the script checks GitHub for the latest release and downloads its
-ESP32 zip. To use the images in this folder instead (offline), add --local .:
+Run the script from this unzipped folder. It uses the images next to it and
+does not download anything. On Windows the port looks like COM5. Omit --port
+to let esptool auto-detect it.
 
-  python3 flash_prebuilt.py --keys /path/to/prod.keys --local .
-
-To pin a release, add --tag v1.0-beta.
-
-On Windows the port looks like COM5. Omit --port to let esptool auto-detect it.
 The script erases the whole chip by default, writes the firmware and your keys,
 and resets the board. The keys go into a separate `keys` partition; the app
 image itself contains no console keys. Add --check to validate everything

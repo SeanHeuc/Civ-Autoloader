@@ -45,7 +45,7 @@ SD 卡里需要 `hbmenu.nro` 和 `kaihen/` 文件，release 的 SD 压缩包已�
 
 ### 1. 下载 release 文件
 
-从最新 release 下载：
+从 release 页面下载：
 
 ```text
 civ-autoloader-esp32-<version>.zip   预编译 ESP32 固件 + 刷写脚本
@@ -70,12 +70,12 @@ SHA256SUMS.txt                       可选校验
 /licenses/...
 ```
 
-`kaihen/plugins/ftpd.nso` 是可选的（端口 5000 的 FTP 服务器）。在
-`Load Game` **之前**把卡插入 Switch 2。
+`kaihen/hen-options.txt` 和 `licenses/` 也在压缩包里。在 `Load Game` **之前**
+把卡插入 Switch 2。
 
 ### 3. 刷写板子
 
-解压 ESP32 包，运行里面的刷写脚本（也可以单独下载 `flash_prebuilt.py`）：
+解压 ESP32 包，在解压后的目录里运行刷写脚本：
 
 ```sh
 python3 -m pip install esptool
@@ -83,12 +83,9 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
   --port /dev/cu.usbmodemXXXX
 ```
 
-默认会检查 GitHub 的 latest release，自动下载对应的 ESP32 zip，不需要手动挑
-版本。然后做 **full chip erase**，写入固件，把你的 key 写进独立的 `keys`
-分区，最后重启板子。
+脚本直接使用同目录下的镜像，不会联网下载。它会做 **full chip erase**，写入
+固件，把你的 key 写进独立的 `keys` 分区，最后重启板子。
 
-- `--local .` 使用当前目录里的镜像（离线）。
-- `--tag v1.0-beta` 固定某个 release。
 - `--check` 只校验，不刷写。
 - Windows 的串口类似 `COM5`；不传 `--port` 时 esptool 会自动探测。
 
