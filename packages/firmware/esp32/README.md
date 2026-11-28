@@ -33,7 +33,7 @@ This firmware is **Civ VII specific** and is the recommended path today:
 | Console setup | English/USB keyboard language, layout changes | none |
 | PC required | for the web UI / installer upload | **no** |
 | Network required | Wi-Fi (console + board) | **none** (LDN only) |
-| Secrets | — | your own `prod.keys` (derived keys baked at build time) |
+| Secrets | — | your own `prod.keys` (written to the `keys` partition) |
 | Speed | ~7 minutes of typing | ~10-15 seconds |
 | Works for other games | yes (autotyping) | no (Civ VII only) |
 
@@ -53,8 +53,36 @@ the local-wireless link.
 | Keys | your own `prod.keys`, dumped from your Switch 1|
 | Game state | `MULTIPLAYER → WIRELESS → CREATE GAME → HOST LOBBY` |
 
-`prod.keys` is **never committed** — `keys.h` is generated at build time and is
-gitignored together with the payloads and blobs.
+`prod.keys` is **never committed**. The app image contains no keys: the keys
+are written to a separate `keys` partition by the flash helper. This is what
+lets a prebuilt package be shared without console keys.
+
+## Prebuilt package (recommended)
+
+Release builds ship as `civ-autoloader-esp32-<version>.zip`. The user only
+needs Python, `esptool` and their own `prod.keys`:
+
+```sh
+python3 -m pip install esptool
+python3 flash_prebuilt.py --keys /path/to/prod.keys \
+    --port /dev/cu.usbmodem1234
+```
+
+By default the script checks GitHub for the latest release and downloads its
+ESP32 zip. Use `--local .` to flash the images in the current folder, or
+`--tag v1.0-beta` to pin a release.
+
+The script validates the package and keys, erases the chip, writes all images
+plus a CRC-checked `keys.bin` at `0x510000`, and resets the board. Use
+`--check` to validate without flashing and `--no-erase` only for an
+already-erased board.
+
+To create the zip from a local build:
+
+```sh
+python3 tools/make_package.py
+# <repo>/dist/civ-autoloader-esp32-<version>.zip
+```
 
 ## One-click build + flash
 
@@ -72,19 +100,25 @@ python3 tools/build_and_flash.py \
 
 What it does:
 
-1. `main/keys.h` from your `prod.keys` (`tools/make_keys.py`);
+1. `blobs/keys.bin` from your `prod.keys` (`tools/make_keys_bin.py`); this is
+   flashed into the `keys` partition, not compiled into the app;
 2. `main/chat_payload.h` from `packages/userland/civswitch/core.js` + the UDP
    installer channel (`tools/make_payload.py`);
 3. `blobs/blob_tpl.bin` (save template, base64) and `blobs/blob_apply.bin`
    (persistent save installer + compressed CFS stage, base64) via
    `tools/make_persist_blobs.py`;
 4. `idf.py build`;
-5. `esptool write-flash`: bootloader + partition table + app + blobs.
+5. `esptool write-flash`: bootloader + partition table + app + blobs + keys.
 
 By default `--flash` does a **full chip erase** first, then writes the
-bootloader, partition table, app and blobs. A partial flash can leave stale
-blobs or a stale partition table behind, and the UDP installer then stalls in a
-repair loop. Use `--no-erase` only for development iterations.
+bootloader, partition table, app, blobs and keys. A partial flash can leave
+stale blobs or a stale partition table behind, and the UDP installer then
+stalls in a repair loop. Use `--no-erase` only for development iterations.
+
+The `keys` partition is part of the partition table, so the first flash of this
+layout must be a full one. A plain `tools/flash.py` app-only update on an old
+partition table leaves the board without keys; `flash.py --all` or the prebuilt
+script fixes it.
 
 Options: `--no-erase` (skip the full chip erase), `--no-build` (regenerate
 assets only), `--core path` (use a different `core.js`), `--port $ESPPORT`.
@@ -243,21 +277,24 @@ scan LDN advertisements (channels 1/6/11)
 ```text
 packages/firmware/esp32/
   CMakeLists.txt
-  partitions.csv           app 1 MB + 2 MB storage for the installer blobs
+  partitions.csv           app 1 MB + 4 MB storage + 4 KB keys
   sdkconfig.defaults
   main/
     main.c                 scan/associate/auth/IP, drives civ7 + installer; BOOT/run loop
     civ7.c/.h              Civ VII LDN protocol (transport, FireCONN, NetChat)
     installer.c/.h         streams the installer over UDP :9027
     nhole.c/.h             N-Hole: SoftAP, DNS sinkhole, mini HTTP responder
+    ldn_keys.c/.h          reads the LDN keys from the `keys` partition
     private_wifi.h         ESP-IDF v6.1 wpa_funcs ABI (no 4-way handshake)
   tools/
     build_and_flash.py     one-click
-    make_keys.py           prod.keys -> main/keys.h (gitignored)
+    make_keys_bin.py       prod.keys -> blobs/keys.bin (gitignored)
     make_payload.py        packages/userland/civswitch/core.js -> main/chat_payload.h (gitignored)
     make_persist_blobs.py  persistent save -> blobs/ (default)
     make_cfs_blob.py       optional current-session CFS blob
     make_install_blobs.py  standard save fallback
+    flash_prebuilt.py      user-facing: prebuilt zip + prod.keys -> board
+    make_package.py        build dist/civ-autoloader-esp32-<version>.zip
     udp_loader.js          the UDP channel spliced into core.js
   blobs/                   generated
 ```
@@ -359,7 +396,8 @@ in `third_party/CivSwitchFS/src/core/autoloader.mjs`, rebuild, and reflash.
 
 ## Notes
 
-- `prod.keys` and everything derived from it (`main/keys.h`) stay offline.
+- `prod.keys` and everything derived from it (`blobs/keys.bin`) stay offline.
+  The app image itself contains no keys.
 - The installer blob contains the pristine save template from the CivSwitchFS
   persist build; it is regenerated from the repo, not copied around.
 - The board never joins your Wi-Fi in this firmware; the station side is only
@@ -384,5 +422,6 @@ firmware package is distributed under **GPL-3.0** (and the pokeldn-derived part
 under **AGPL-3.0**), not the repository's MIT license. The JavaScript payloads
 remain MIT.
 
-`prod.keys` is never part of this repository; delete `main/keys.h`, `blobs/` and
-`build/` before sharing a tree that was built on your own console.
+`prod.keys` is never part of this repository. Before sharing a tree that was
+built on your own console, delete `blobs/` (it contains `keys.bin`) and
+`build/`.

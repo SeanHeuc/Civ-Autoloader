@@ -109,10 +109,31 @@ card, then insert it into the Switch 2. The files are:
 `kaihen/plugins/ftpd.nso` is optional (an FTP server on port 5000). Insert the
 card into the Switch 2 **before** `Load Game`.
 
-### 2. Build and flash the board
+### 2. Flash the board
 
-Put your own `prod.keys` at `packages/firmware/esp32/prod.keys` (gitignored),
+**Prebuilt package (recommended).** Download `flash_prebuilt.py` from the
+repository (or unzip `civ-autoloader-esp32-<version>.zip` from the release),
 then:
+
+```sh
+python3 -m pip install esptool
+python3 flash_prebuilt.py --keys /path/to/prod.keys \
+  --port /dev/cu.usbmodemXXXX
+```
+
+By default the script checks GitHub for the latest release and downloads its
+ESP32 zip, so you do not have to pick a version by hand. Add `--local .` to use
+the images in the current folder instead (offline), or `--tag v1.0-beta` to pin
+a release.
+
+The package contains no keys. The script erases the chip, writes the prebuilt
+firmware, and writes your keys into a separate `keys` partition. You do not
+need ESP-IDF or Node.js for this path. On Windows the port looks like `COM5`;
+omit `--port` to let esptool auto-detect it. Use `--check` to validate without
+flashing.
+
+**From source.** Put your own `prod.keys` at
+`packages/firmware/esp32/prod.keys` (gitignored), then:
 
 ```sh
 source /path/to/esp-idf/export.sh
@@ -121,10 +142,10 @@ python3 tools/build_and_flash.py --keys prod.keys \
   --port /dev/cu.usbmodemXXXX --flash
 ```
 
-`build_and_flash.py` does everything in one run: generates `keys.h`, assembles
-the chat payload, rebuilds the persist save blobs, builds the firmware, and
-flashes the app + installer. Use `--no-build` to skip `idf.py`, or `--flash`
-alone to write an existing build.
+`build_and_flash.py` does everything in one run: generates `blobs/keys.bin`,
+assembles the chat payload, rebuilds the persist save blobs, builds the
+firmware, and flashes the app + installer + keys. Use `--no-build` to skip
+`idf.py`, or `--flash` alone to write an existing build.
 
 For a normal release build leave `CIV7_HOLD_LOBBY` off. A debug build can be
 made with `--debug` (`-DCIV7_HOLD_LOBBY=ON`): the board then stays in the lobby
@@ -323,6 +344,7 @@ Outputs:
 ```text
 blobs/blob_tpl.bin        save template (u32 length + base64)
 blobs/blob_apply.bin      save installer + compressed CFS stage
+blobs/keys.bin            LDN keys for the `keys` partition
 build/esp32-ldn-civ7.bin  firmware image
 ```
 
@@ -330,7 +352,7 @@ To flash an existing build without rebuilding:
 
 ```sh
 python3 tools/flash.py            # app + installer
-python3 tools/flash.py --all      # also bootloader, partition table, template
+python3 tools/flash.py --all      # also bootloader, partition table, template, keys
 ```
 
 `flash.py` refuses to run while another process (a serial reader) holds the

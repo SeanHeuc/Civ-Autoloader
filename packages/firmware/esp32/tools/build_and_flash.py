@@ -4,12 +4,14 @@
   python3 tools/build_and_flash.py --keys prod.keys --port /dev/cu.usbmodemXXXX --flash
 
 Steps:
-  1. main/keys.h        from prod.keys        (make_keys.py)
-  2. main/chat_payload.h from packages/userland (make_payload.py, which
+  1. main/chat_payload.h from packages/userland (make_payload.py, which
      delegates to packages/transport/build-payload.js)
-  3. blobs/*.bin        from persist/ (make_persist_blobs.py)
+  2. blobs/*.bin        from persist/ (make_persist_blobs.py)
+  3. blobs/keys.bin     from prod.keys (make_keys_bin.py); this is a separate
+     flash partition, so the app image itself stays keyless
   4. idf.py build
-  5. esptool write-flash (bootloader, partition table, app, template, apply JS)
+  5. esptool write-flash (bootloader, partition table, app, template, apply JS,
+     keys)
 
 Requires the ESP-IDF environment to be sourced (idf.py on PATH) and node.
 """
@@ -32,6 +34,7 @@ BLOBS = os.path.join(ROOT, "blobs")
 APP_OFF = 0x10000
 TPL_OFF = 0x110000
 APPLY_OFF = 0x290000
+KEYS_OFF = 0x510000
 
 
 def run(cmd, **kw):
@@ -42,7 +45,7 @@ def run(cmd, **kw):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--keys", default=os.path.join(ROOT, "prod.keys"),
-                    help="path to prod.keys (required unless main/keys.h exists)")
+                    help="path to prod.keys (required with --flash)")
     ap.add_argument("--core", default=os.path.join(CIV, "core.js"),
                     help="shared CivSwitch core.js")
     ap.add_argument("--cfs", default=CFS,
@@ -73,14 +76,18 @@ def main() -> int:
     build_h = os.path.join(ROOT, "main", "build_time.h")
     with open(build_h, "w", encoding="utf-8") as fh:
         fh.write('#pragma once\n#define BUILD_UTC "' + stamp + '"\n')
-    keys_h = os.path.join(ROOT, "main", "keys.h")
+    # The app is keyless. The keys live in the `keys` partition and are written
+    # by the same script that flashes; a prebuilt package can therefore be
+    # shared without prod.keys.
+    keys_bin = os.path.join(BLOBS, "keys.bin")
     if os.path.exists(args.keys):
-        run([py, os.path.join(HERE, "make_keys.py"), args.keys])
-    elif os.path.exists(keys_h):
-        print("using existing main/keys.h")
-    else:
+        run([py, os.path.join(HERE, "make_keys_bin.py"), args.keys,
+             "--out", keys_bin])
+    elif args.flash:
         print("E: no prod.keys found (pass --keys)", file=sys.stderr)
         return 1
+    else:
+        print("no prod.keys: build-only, keys.bin not generated")
 
     # --no-ui builds the payload the pre-UI way, for isolating a hang: same FS
     # code, but nothing touches the DOM. Passed through to the assembler.
@@ -136,6 +143,7 @@ def main() -> int:
         os.path.join(BUILD, "esp32-ldn-civ7.bin"),
         os.path.join(BLOBS, "blob_tpl.bin"),
         os.path.join(BLOBS, "blob_apply.bin"),
+        keys_bin,
     ]
     missing = [path for path in images if not os.path.exists(path)]
     if missing:
@@ -156,7 +164,8 @@ def main() -> int:
                    "0x8000", images[1],
                    hex(APP_OFF), images[2],
                    hex(TPL_OFF), images[3],
-                   hex(APPLY_OFF), images[4]])
+                   hex(APPLY_OFF), images[4],
+                   hex(KEYS_OFF), images[5]])
     print("flashed. Press RESET on the board, then create the wireless lobby.")
     return 0
 

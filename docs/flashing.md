@@ -1,6 +1,33 @@
 # Flashing and first run
 
-## Flash the ESP32
+## Prebuilt package (recommended)
+
+Download `flash_prebuilt.py` from the repository (or unzip
+`civ-autoloader-esp32-<version>.zip` from the release), then:
+
+```sh
+python3 -m pip install esptool
+python3 flash_prebuilt.py --keys /path/to/prod.keys \
+  --port /dev/cu.usbmodemXXXX
+```
+
+By default the script checks GitHub for the latest release and downloads its
+ESP32 zip, so you do not have to pick a version by hand. To flash the images in
+the current folder instead (offline), add `--local .`; to pin a tag, use
+`--tag v1.0-beta`.
+
+The package contains no keys. The script does a full chip erase by default,
+writes the firmware and your keys, and resets the board. The keys go into a
+separate `keys` partition, so the prebuilt app image never contains console
+keys.
+
+`--no-erase` skips the erase for an already-erased board. `--check` validates
+the package and keys without touching the board.
+
+Then continue with [Prepare the SD card](#prepare-the-sd-card) and
+[Install the autoloader save](#install-the-autoloader-save).
+
+## Build and flash from source
 
 ```sh
 source /path/to/esp-idf/export.sh
@@ -13,8 +40,15 @@ A full chip erase is the default. Use `--no-erase` only for development
 iterations; a partial flash can leave stale blobs behind and the UDP installer
 then stalls in a repair loop. The board resets after flashing.
 
-`tools/flash.py --all` also does a full chip erase by default; add
-`--no-erase` only for an incremental write of an already-erased board.
+The keys are written to the `keys` partition, not compiled into the app.
+`tools/build_and_flash.py` generates `blobs/keys.bin` from `--keys` and flashes
+it at `0x510000`. `tools/flash.py --all` does the same; add `--no-erase` only
+for an incremental write of an already-erased board.
+
+The `keys` partition is part of the partition table. A plain `flash.py` run
+(without `--all`) only updates the app and leaves the partition table alone, so
+the first flash of this layout must be a full one. If the app reports
+`LDN keys are not installed`, run `flash.py --all` or the prebuilt script.
 
 ## Prepare the SD card
 

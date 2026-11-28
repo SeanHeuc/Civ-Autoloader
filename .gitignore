@@ -1,6 +1,9 @@
 # Firmware build output and generated headers
 packages/firmware/esp32/build/
 packages/firmware/esp32/blobs/
+packages/firmware/esp32/dist/
+# Release packages (make_package.py)
+dist/
 packages/firmware/esp32/sdkconfig
 packages/firmware/esp32/sdkconfig.old
 packages/firmware/esp32/managed_components/

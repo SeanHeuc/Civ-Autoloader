@@ -36,6 +36,11 @@ packages/firmware/esp32/prod.keys
 
 It is gitignored. Never commit it.
 
+The app does not compile the keys in. `build_and_flash.py` turns them into
+`blobs/keys.bin`, a small CRC-checked blob that is flashed into the `keys`
+partition at `0x510000`. This is what lets a prebuilt app image be shared
+without keys.
+
 ## Firmware
 
 ```sh
@@ -49,7 +54,24 @@ Build only by default. Outputs:
 ```text
 blobs/blob_tpl.bin       save template
 blobs/blob_apply.bin     save installer + CivSwitchFS persist bootstrap
+blobs/keys.bin           LDN keys for the `keys` partition
 build/esp32-ldn-civ7.bin
+```
+
+## Prebuilt package
+
+After a build, create the user-facing zip:
+
+```sh
+python3 tools/make_package.py
+# <repo>/dist/civ-autoloader-esp32-<version>.zip
+```
+
+The zip contains the five images, `flash_prebuilt.py`, the licenses and a
+`README.txt`. It never contains `prod.keys` or `keys.bin`. Users flash it with:
+
+```sh
+python3 flash_prebuilt.py --keys /path/to/prod.keys --port /dev/cu.usbmodemXXXX
 ```
 
 The default install is the persistent autoloader save. The save runs CFS on

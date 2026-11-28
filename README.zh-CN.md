@@ -104,10 +104,27 @@ Switch 2。文件结构如下：
 `kaihen/plugins/ftpd.nso` 是可选的（端口 5000 的 FTP 服务器）。在 `Load Game`
 **之前**把卡插入 Switch 2。
 
-### 2. 构建并刷写板子
+### 2. 刷写板子
 
-把你的 `prod.keys` 放到 `packages/firmware/esp32/prod.keys`（已被 gitignore），
-然后：
+**推荐：预编译包。** 从仓库下载 `flash_prebuilt.py`（或者从 release 解压
+`civ-autoloader-esp32-<version>.zip`），然后：
+
+```sh
+python3 -m pip install esptool
+python3 flash_prebuilt.py --keys /path/to/prod.keys \
+  --port /dev/cu.usbmodemXXXX
+```
+
+默认会检查 GitHub 的 latest release 并下载对应的 ESP32 zip，不需要手动挑版本。
+加 `--local .` 可以改用当前目录里的镜像（离线）；加 `--tag v1.0-beta` 可以固定
+某个 release。
+
+压缩包里不含 key。脚本会整片擦除、写入预编译固件，并把你的 key 写入独立的
+`keys` 分区。这条路径不需要 ESP-IDF，也不需要 Node.js。Windows 的串口类似
+`COM5`；不传 `--port` 时 esptool 会自动探测。可以先加 `--check` 只校验不刷写。
+
+**从源码构建。** 把你的 `prod.keys` 放到
+`packages/firmware/esp32/prod.keys`（已被 gitignore），然后：
 
 ```sh
 source /path/to/esp-idf/export.sh
@@ -116,9 +133,9 @@ python3 tools/build_and_flash.py --keys prod.keys \
   --port /dev/cu.usbmodemXXXX --flash
 ```
 
-`build_and_flash.py` 会一次完成所有事情：生成 `keys.h`、组装 chat payload、
-重建持久化存档 blob、构建固件，并刷写 app + installer。用 `--no-build` 跳过
-`idf.py`，或只用 `--flash` 写入已有构建。
+`build_and_flash.py` 会一次完成所有事情：生成 `blobs/keys.bin`、组装 chat
+payload、重建持久化存档 blob、构建固件，并刷写 app + installer + keys。用
+`--no-build` 跳过 `idf.py`，或只用 `--flash` 写入已有构建。
 
 正常 release 构建不要打开 `CIV7_HOLD_LOBBY`。debug 构建可以用 `--debug`
 （`-DCIV7_HOLD_LOBBY=ON`）：板子在安装结束后会留在 lobby，方便继续通过 LDN
@@ -301,6 +318,7 @@ python3 tools/build_and_flash.py --keys prod.keys
 ```text
 blobs/blob_tpl.bin        存档模板（u32 长度 + base64）
 blobs/blob_apply.bin      存档安装器 + 压缩后的 CFS 阶段
+blobs/keys.bin            `keys` 分区的 LDN 密钥
 build/esp32-ldn-civ7.bin  固件镜像
 ```
 
@@ -308,7 +326,7 @@ build/esp32-ldn-civ7.bin  固件镜像
 
 ```sh
 python3 tools/flash.py            # app + installer
-python3 tools/flash.py --all      # 同时刷 bootloader、分区表、模板
+python3 tools/flash.py --all      # 同时刷 bootloader、分区表、模板、keys
 ```
 
 如果另一个进程（串口 reader）占着端口，`flash.py` 会拒绝运行，因为 reader 和

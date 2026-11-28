@@ -11,7 +11,7 @@ So this checks first and says exactly what to stop. Run it instead of a bare
 esptool command:
 
     python3 tools/flash.py                 # app + persist bootstrap
-    python3 tools/flash.py --all           # full erase + bootloader/table/app/blobs
+    python3 tools/flash.py --all           # full erase + bootloader/table/app/blobs/keys
     python3 tools/flash.py --all --no-erase # full set, no chip erase
     python3 tools/flash.py --check         # only check the port, do not flash
 """
@@ -46,6 +46,7 @@ TARGETS_ALL = [
     ("0x0", "build/bootloader/bootloader.bin"),
     ("0x8000", "build/partition_table/partition-table.bin"),
     ("0x110000", "blobs/blob_tpl.bin"),
+    ("0x510000", "blobs/keys.bin"),
 ]
 
 
@@ -143,7 +144,7 @@ def flash(address: str, path: str, attempts: int = 4) -> bool:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--all", action="store_true",
-                    help="also write bootloader, partition table and save template")
+                    help="also write bootloader, partition table, save template and keys")
     ap.add_argument("--no-erase", action="store_true",
                     help="skip the full chip erase that --all normally does")
     ap.add_argument("--check", action="store_true",

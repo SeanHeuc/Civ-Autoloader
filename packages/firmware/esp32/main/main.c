@@ -29,6 +29,7 @@
 #include "bridge.h"
 #include "build_time.h"
 #include "nhole.h"
+#include "ldn_keys.h"
 
 static const char *TAG = "ldnpoc";
 
@@ -46,8 +47,7 @@ static const char *TAG = "ldnpoc";
 /* LDN advertisements for this target have a fixed 0x500-byte payload. */
 #define ADV_PAYLOAD_SIZE 0x500
 
-/* ---- prod.keys entries: generated from the user's prod.keys (see tools/build_and_flash.py) ---- */
-#include "keys.h"
+/* ---- LDN key material: read from the `keys` partition at boot ---- */
 
 static const uint8_t SRC_ADV[16]   = {0x19,0x18,0x84,0x74,0x3e,0x24,0xc7,0x7d,0x87,0xc6,0x9e,0x42,0x07,0xd0,0xc4,0x38};
 static const uint8_t SRC_DATA[16]  = {0xf1,0xe7,0x01,0x84,0x19,0xa8,0x4f,0x71,0x1d,0xa7,0x14,0xc2,0xcf,0x91,0x9c,0x9c};
@@ -85,9 +85,9 @@ static void aes_ecb_dec(const uint8_t key[16], const uint8_t in[16], uint8_t out
 
 static void derive_key(const uint8_t *data, size_t data_len, const uint8_t source[16], uint8_t out[16]) {
     uint8_t kek[16], digest[32];
-    aes_ecb_dec(MASTER_00, KEK_GEN, kek);      /* AES-ECB-dec(kek_source, master) */
+    aes_ecb_dec(g_master_00, g_kek_gen, kek);  /* AES-ECB-dec(kek_source, master) */
     aes_ecb_dec(kek, source, kek);             /* AES-ECB-dec(source, kek)       */
-    aes_ecb_dec(kek, KEY_GEN, kek);            /* AES-ECB-dec(key_source, kek)   */
+    aes_ecb_dec(kek, g_key_gen, kek);          /* AES-ECB-dec(key_source, kek)   */
     sha256(data, data_len, digest);
     aes_ecb_dec(kek, digest, out);             /* AES-ECB-dec(SHA256(data)[:16]) */
 }
@@ -851,6 +851,10 @@ static void hold_in_lobby(void) {
 #endif
 
 static bool ldn_pass(void) {
+    if (!ldn_keys_ready()) {
+        ESP_LOGE(TAG, "LDN keys are not installed; flash keys.bin (see docs/flashing.md)");
+        return false;
+    }
     reset_ldn_state();
     for (;;) {
         if (!s_auth_ok) {
@@ -909,6 +913,7 @@ void app_main(void) {
     gpio_config(&boot);
 
     radio_init();
+    ldn_keys_load();
     bridge_start();
     if (xTaskCreate(boot_task, "boot-key", 2048, NULL, 2, NULL) != pdPASS)
         ESP_LOGE(TAG, "boot task create failed");

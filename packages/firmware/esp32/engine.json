@@ -3,7 +3,7 @@
   "apiVersion": 1,
   "id": "esp32-ldn",
   "name": "ESP32-S3 board over local wireless",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "entry": "packages/firmware/esp32",
   "runtime": "esp-idf",
   "platforms": ["esp32s3"],
@@ -12,8 +12,8 @@
   "description": "A dedicated board joins the Civ VII wireless lobby and streams the save over LDN UDP :9027. No PC, no network, no keys on the console.",
   "requirements": {
     "hardware": "ESP32-S3 with 16 MB flash",
-    "toolchain": "ESP-IDF v6.1",
-    "keys": "prod.keys at build time only (baked into keys.h, never committed)",
+    "toolchain": "prebuilt package needs only Python + esptool; source builds need ESP-IDF v6.1",
+    "keys": "prod.keys is written to the `keys` flash partition by the flash helper; the app image is keyless",
     "blobs": "built from packages/userland/civswitch and third_party/CivSwitchFS"
   },
   "provides": {
