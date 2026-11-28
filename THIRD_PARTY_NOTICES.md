@@ -7,7 +7,7 @@ Each component keeps its own license.
 
 | Component | License | Source |
 |---|---|---|
-| CivSwitch | MIT | `third_party/CivSwitch` |
+| CivSwitch | MIT | `packages/userland/civswitch` |
 | CivSwitchFS | MIT | `third_party/CivSwitchFS` |
 | kaiHEN | GPL-2.0-only | `third_party/kaihen` |
 | libkaihen | ISC | `third_party/kaihen/libkaihen` |

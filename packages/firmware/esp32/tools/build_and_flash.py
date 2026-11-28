@@ -130,6 +130,20 @@ def main() -> int:
 
     esptool = [py, "-m", "esptool", "--chip", "esp32s3", "-p", args.port, "-b", "460800",
                "--before", "default-reset", "--after", "hard-reset"]
+    images = [
+        os.path.join(BUILD, "bootloader", "bootloader.bin"),
+        os.path.join(BUILD, "partition_table", "partition-table.bin"),
+        os.path.join(BUILD, "esp32-ldn-civ7.bin"),
+        os.path.join(BLOBS, "blob_tpl.bin"),
+        os.path.join(BLOBS, "blob_apply.bin"),
+    ]
+    missing = [path for path in images if not os.path.exists(path)]
+    if missing:
+        print("E: missing images; refusing to erase the board:", file=sys.stderr)
+        for path in missing:
+            print("     " + path, file=sys.stderr)
+        return 1
+
     # Full erase is the default: a partial flash can leave stale blobs or a
     # stale partition table behind, and the UDP installer then stalls in a
     # repair loop. --no-erase is only for development iterations.
@@ -138,11 +152,11 @@ def main() -> int:
         run(esptool + ["erase-flash"])
     run(esptool + ["write-flash", "--flash-mode", "dio", "--flash-freq", "80m",
                    "--flash-size", "16MB",
-                   "0x0", os.path.join(BUILD, "bootloader", "bootloader.bin"),
-                   "0x8000", os.path.join(BUILD, "partition_table", "partition-table.bin"),
-                   hex(APP_OFF), os.path.join(BUILD, "esp32-ldn-civ7.bin"),
-                   hex(TPL_OFF), os.path.join(BLOBS, "blob_tpl.bin"),
-                   hex(APPLY_OFF), os.path.join(BLOBS, "blob_apply.bin")])
+                   "0x0", images[0],
+                   "0x8000", images[1],
+                   hex(APP_OFF), images[2],
+                   hex(TPL_OFF), images[3],
+                   hex(APPLY_OFF), images[4]])
     print("flashed. Press RESET on the board, then create the wireless lobby.")
     return 0
 

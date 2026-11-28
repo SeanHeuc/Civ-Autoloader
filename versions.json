@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-27",
+  "generated_at": "2026-11-28",
   "note": "CivSwitch is vendored at packages/userland/civswitch/core.js. CivSwitchFS and kaihen are submodules. The upstream sync log lives in docs/divergence.md.",
   "upstream": {
     "CivSwitch": {
@@ -19,8 +19,8 @@
         "src/core/promotion.mjs",
         "src/core/visuals.mjs"
       ],
-      "local_branch": "ui",
-      "local_commit": "e554ecb"
+      "local_branch": "main",
+      "local_commit": "ed273786767ac975757a924675f81a263ba3a683"
     },
     "kaihen": {
       "url": "git@github.com:SeanHeuc/kaihen.git",
@@ -36,8 +36,8 @@
         "common/sd_writer.cpp",
         "common/sd_writer.hpp"
       ],
-      "local_branch": "switch1-titles",
-      "local_commit": "6183d16"
+      "local_branch": "main",
+      "local_commit": "470b8645c795cc86a38e04dbd532383ce09937ce"
     }
   },
   "sdcard": {

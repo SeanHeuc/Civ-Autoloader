@@ -24,6 +24,7 @@
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
 
 #include "esp_log.h"
 #include "esp_wifi.h"
@@ -62,6 +63,8 @@ static uint32_t s_answer_ip;        /* AP address, network order */
 static esp_netif_t *s_ap_netif;
 static httpd_handle_t s_http;
 static volatile bool s_running;
+static SemaphoreHandle_t s_dns_ready;
+static volatile bool s_dns_ok;
 
 /* --------------------------------------------------------------- helpers */
 
@@ -224,7 +227,13 @@ static void dns_task(void *argument) {
     uint8_t response[DNS_PACKET_MAX];
 
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (fd < 0) { ESP_LOGE(TAG, "dns socket failed"); vTaskDelete(NULL); return; }
+    if (fd < 0) {
+        ESP_LOGE(TAG, "dns socket failed");
+        s_dns_ok = false;
+        if (s_dns_ready) xSemaphoreGive(s_dns_ready);
+        vTaskDelete(NULL);
+        return;
+    }
     int yes = 1;
     setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
     struct timeval timeout = {.tv_sec = 0, .tv_usec = DNS_POLL_MS * 1000};
@@ -236,9 +245,13 @@ static void dns_task(void *argument) {
     if (bind(fd, (struct sockaddr *)&address, sizeof(address)) != 0) {
         ESP_LOGE(TAG, "dns bind :53 failed errno=%d", errno);
         close(fd);
+        s_dns_ok = false;
+        if (s_dns_ready) xSemaphoreGive(s_dns_ready);
         vTaskDelete(NULL);
         return;
     }
+    s_dns_ok = true;
+    if (s_dns_ready) xSemaphoreGive(s_dns_ready);
     ESP_LOGI(TAG, "DNS listening on :53");
 
     while (s_running) {
@@ -298,20 +311,27 @@ static const httpd_uri_t s_catch_all = {
     .uri = "/*", .method = HTTP_ANY, .handler = http_handler,
 };
 
-static void http_start(void) {
+static esp_err_t http_start(void) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = HTTP_PORT;
     config.lru_purge_enable = true;
     /* Wildcard matching, so the single catch-all handler covers every path. */
     config.uri_match_fn = httpd_uri_match_wildcard;
-    if (httpd_start(&s_http, &config) != ESP_OK) {
-        ESP_LOGE(TAG, "httpd_start failed");
+    esp_err_t err = httpd_start(&s_http, &config);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "httpd_start failed: %s", esp_err_to_name(err));
         s_http = NULL;
-        return;
+        return err;
     }
-    esp_err_t err = httpd_register_uri_handler(s_http, &s_catch_all);
-    if (err != ESP_OK) ESP_LOGE(TAG, "httpd register failed: %s", esp_err_to_name(err));
+    err = httpd_register_uri_handler(s_http, &s_catch_all);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "httpd register failed: %s", esp_err_to_name(err));
+        httpd_stop(s_http);
+        s_http = NULL;
+        return err;
+    }
     ESP_LOGI(TAG, "HTTP listening on :80");
+    return ESP_OK;
 }
 
 static void http_stop(void) {
@@ -383,12 +403,32 @@ esp_err_t nhole_start(void) {
     ESP_LOGI(TAG, "N-Hole up: ssid=%s ip=%s dns=%s",
              NHOLE_SSID, inet_ntoa(answer), inet_ntoa(answer));
 
+    if (!s_dns_ready) s_dns_ready = xSemaphoreCreateBinary();
+    if (!s_dns_ready) {
+        ESP_LOGE(TAG, "dns ready semaphore failed");
+        nhole_stop();
+        return ESP_FAIL;
+    }
+    /* Drain a stale token from a previous N-Hole session. */
+    while (xSemaphoreTake(s_dns_ready, 0) == pdTRUE) {}
+    s_dns_ok = false;
     if (xTaskCreate(dns_task, "nhole-dns", 4096, NULL, 3, NULL) != pdPASS) {
         ESP_LOGE(TAG, "dns task create failed");
         nhole_stop();
         return ESP_FAIL;
     }
-    http_start();
+    if (xSemaphoreTake(s_dns_ready, pdMS_TO_TICKS(2000)) != pdTRUE ||
+        !s_dns_ok) {
+        ESP_LOGE(TAG, "DNS did not start");
+        nhole_stop();
+        return ESP_FAIL;
+    }
+    esp_err_t http_err = http_start();
+    if (http_err != ESP_OK) {
+        ESP_LOGE(TAG, "HTTP did not start: %s", esp_err_to_name(http_err));
+        nhole_stop();
+        return http_err;
+    }
     return ESP_OK;
 }
 

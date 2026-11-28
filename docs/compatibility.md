@@ -13,5 +13,5 @@ combination.
 
 ## Other firmware
 
-Only Switch 2 firmware 23.0.1 is supported by this build. Switch 1 is not
-supported.
+Only Switch 2 firmware 23.0.1 is supported as the target console by this
+build. Switch 1 is supported only as the NRO host entry.

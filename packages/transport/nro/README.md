@@ -45,16 +45,18 @@ up first.
 
 ## SD card layout for the R path
 
-The autoloader save checks these files; without them the FS stage still
+The autoloader save checks the required files; without them the FS stage still
 completes but reports the missing files instead of booting kaiHEN.
+`/kaihen/bin/ro/main` is the preferred RO donor; the chain has an embedded
+fallback if it is absent.
 
 ```text
 /hbmenu.nro
 /kaihen/bootstrap.bin
-/kaihen/bin/ro/main
 /kaihen/bin/hen/main
 /kaihen/bin/game/main
 /licenses/...
+/kaihen/bin/ro/main      preferred, not hard-required
 ```
 
 Generate them once with `python3 packages/sdcard/stage.py` and copy the
@@ -101,8 +103,9 @@ data/save_template.bin              pristine save template
    **One-press path (recommended when there is exactly one lobby)**
 
    - Press **ZR** for CivSwitch, or **R** for the kaiHEN autoloader.
-   - The NRO scans immediately. If exactly one Civ VII lobby is found it joins
-     it and installs the save without further input.
+   - The NRO scans immediately. If exactly one LDN room is found it joins it
+     and installs the save without further input; check that it is the Civ VII
+     room.
    - If several lobbies are visible the action stays armed: choose the room
      with Up/Down and press **A**; the install then starts automatically.
 
@@ -132,8 +135,8 @@ data/save_template.bin              pristine save template
 
 | Button | Action |
 |---|---|
-| **ZR** | install CivSwitch save (auto-scan + auto-join when one lobby) |
-| **R** | install autoloader (kaiHEN) save (auto-scan + auto-join when one lobby) |
+| **ZR** | install CivSwitch save (auto-scan + auto-join when one LDN room) |
+| **R** | install autoloader (kaiHEN) save (auto-scan + auto-join when one LDN room) |
 | **X** | rescan |
 | **Up / Down** | select a scanned lobby |
 | **A** | join the selected lobby (and run an armed install) |

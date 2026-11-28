@@ -73,9 +73,10 @@ fs.keepAlive(kaihen.commands())
 chat_payload.h   userland + UDP installer
 blob_tpl.bin     original save template
 blob_apply.bin   save installer
-blob_cfs.bin     CivSwitchFS + overlay
-blob_loaderjs.bin loader JS (optional)
 ```
+
+The legacy same-session `blob_cfs.bin` / `blob_loaderjs.bin` paths are not
+written by the default build.
 
 ### sdcard
 
@@ -154,7 +155,6 @@ consumes only that facade, so the elevation path stays frozen. The handoff is
 the one place where upstream's `core.js` and this tree differ structurally — see
 `docs/divergence.md`.
 
-If the handoff fails, the FS handles stay open (they are the HEN process's
-handle source), so the game cannot be closed normally afterwards; the run says
-so and the console needs a restart. A successful boot ends with
+If the handoff fails, the run stops with an explicit status and the console
+should be restarted before another attempt. A successful boot ends with
 `kaiHEN booted.` and "You can close Civ7 now."

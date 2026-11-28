@@ -36,9 +36,9 @@ packages/sdcard/contents/
 
 # Node
 node_modules/
+package-lock.json
 # Keep this one: it pins terser for the chat payload build.
 !packages/userland/package-lock.json
-package-lock.json
 
 # Python
 __pycache__/

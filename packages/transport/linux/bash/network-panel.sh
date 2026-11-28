@@ -6,6 +6,16 @@ set -uo pipefail
 phy="$2"; helper="$3"; shift 3
 [[ "$phy" =~ ^phy[0-9]+$ && -d "/sys/class/ieee80211/$phy" && -x "$helper" ]] || exit 2
 temporary=civ7-autoloader-ldn
+args=("$@")
+for ((i=0; i<${#args[@]}; i++)); do
+    if [[ "${args[i]}" == "--ifname" && $((i + 1)) -lt ${#args[@]} ]]; then
+        temporary="${args[i + 1]}"
+    fi
+done
+[[ "$temporary" =~ ^[A-Za-z0-9_.-]{1,15}$ ]] || {
+    echo '[net] Invalid --ifname' >&2
+    exit 2
+}
 network_helper="$(dirname -- "${BASH_SOURCE[0]}")/../ldn/panel_network.py"
 # Do not interfere with another live client using our reserved interface name.
 if [[ -e "/sys/class/net/$temporary" ]]; then

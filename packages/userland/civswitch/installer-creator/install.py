@@ -225,7 +225,7 @@ def main():
         wrapped_path = os.path.join(tmp, "wrapped.js")
         io.open(wrapped_path, "w", encoding="utf-8", newline="\n").write(wrapped)
         hex_path = os.path.join(tmp, "stage.hex")
-        r = subprocess.run(["node", os.path.join(HERE, "compress_stage.js"),
+        r = subprocess.run(["node", os.path.join(HERE, "compress_stage.cjs"),
                             wrapped_path, hex_path],
                            capture_output=True, text=True)
         print(r.stdout.strip())

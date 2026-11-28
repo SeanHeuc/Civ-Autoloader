@@ -254,8 +254,9 @@ press R: install autoloader (kaiHEN)
 | **R** | autoloader save | CivSwitchFS -> prepare kaiHEN -> boot hbmenu (the autoloader panel) |
 
 With no lobby joined, pressing either button scans immediately. When exactly
-one Civ VII room is visible it joins and installs without further input. When
-several rooms are visible, pick one with Up/Down and press **A**.
+one LDN room is visible it joins and installs without further input; check that
+it is the Civ VII room. When several rooms are visible, pick one with Up/Down
+and press **A**.
 
 The NRO blocks with instructions if `ldn_mitm` is resident, and refuses
 application mode (hold-R title override) unless the overridden title is Civ VII

@@ -423,6 +423,33 @@ export function installAutoloaderUI() {
         invalidate();
     };
 
+    /// Reset a panel reused by the manual TCP listener for another payload.
+    state.reset = function () {
+        state.finished = false;
+        state.percent = 0;
+        state.received = 0;
+        state.painted = 0;
+        state.lastShown = "";
+        state.lines = [];
+        pendingPhase = null;
+        pendingProgress = null;
+        pendingLabel = null;
+        state.phase.textContent = "starting";
+        state.phase.style.color = COLORS.muted;
+        state.label.textContent = "Starting...";
+        state.pct.textContent = "0%";
+        state.pct.style.color = COLORS.muted;
+        state.fill.style.width = "0%";
+        state.fill.style.background =
+            "linear-gradient(90deg, #e11d48, #fbbf24)";
+        for (const row of rows) {
+            row.when.textContent = "";
+            row.what.textContent = "";
+            row.level = "";
+        }
+        redraw();
+    };
+
     state.finish = function (ok, text) {
         if (state.finished) return;
         state.finished = true;

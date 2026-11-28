@@ -98,12 +98,13 @@ sudo setcap cap_net_admin,cap_net_raw=ep ldn/.venv/bin/python-ldn
 
 What happens:
 
-1. `bash/network.sh` disables NetworkManager and brings the radio down;
+1. `bash/network-panel.sh` releases only the selected Wi-Fi radio; Ethernet
+   and other NetworkManager connections stay up;
 2. `ldn/main.py` scans for the Civ VII lobby, joins it, and sends the chat
    payload;
 3. the same process streams `blob_tpl.bin` + `blob_apply.bin` over UDP 9027;
 4. the console answers `I:OK` after the save is committed;
-5. the trap restores NetworkManager and the original Wi-Fi connection.
+5. the trap restores the selected radio's profile and managed state.
 
 Then close Civ VII on the console, reopen it, and `Load Game`.
 
@@ -113,7 +114,7 @@ Options:
 --keys <file>      prod.keys (default ./prod.keys)
 --phy <radio>      Wi-Fi radio, e.g. phy0 (auto-detected if only one)
 --host <mac>       LDN host MAC when several lobbies are visible
---ifname <name>    temporary interface name (default civ7-ldn)
+--ifname <name>    temporary interface name (default civ7-autoloader-ldn)
 --blobs <dir>      directory with blob_tpl.bin and blob_apply.bin
 --verbose          packet and diagnostic logs
 ```
@@ -171,10 +172,10 @@ Output: `civ-autoloader-nx.nro`, copy it to `/sdcard/switch/`.
 2. Switch 1: launch `civ-autoloader-nx.nro` from the Album.
 3. Press **ZR** (CivSwitch save) or **R** (autoloader / kaiHEN save).
 
-With no lobby joined the NRO scans immediately; when exactly one Civ VII room
-is visible it joins it and starts the install by itself. When several rooms are
-visible the action stays armed - pick one with Up/Down and press **A**, and the
-install starts right after the join.
+With no lobby joined the NRO scans immediately; when exactly one LDN room is
+visible it joins it and starts the install by itself (check that it is the Civ
+VII room). When several rooms are visible the action stays armed - pick one
+with Up/Down and press **A**, and the install starts right after the join.
 
 | Button | Action |
 |---|---|

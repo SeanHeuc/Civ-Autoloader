@@ -11,5 +11,7 @@ clean:
 	rm -rf packages/firmware/esp32/blobs
 	rm -rf packages/sdcard/contents
 
+# Firmware/SD checksums only. The GitHub release also needs the NRO and the
+# two user-facing zips.
 release: build sd
 	cd packages/firmware/esp32 && shasum -a 256 blobs/*.bin build/esp32-ldn-civ7.bin > SHA256SUMS

@@ -236,8 +236,9 @@ press R: install autoloader (kaiHEN)
 | **ZR** | 标准 CivSwitch 存档 | 普通的 CivSwitch loader 会回到 TCP `:9026`（原生 UI） |
 | **R** | autoloader 存档 | CivSwitchFS -> 准备 kaiHEN -> 启动 hbmenu（autoloader 面板） |
 
-没有加入 lobby 时，按任一键会立即扫描。只看到一个 Civ VII 房间时，会自动加入
-并安装，不需要额外输入。看到多个房间时，用 Up/Down 选择，然后按 **A**。
+没有加入 lobby 时，按任一键会立即扫描。只看到一个 LDN 房间时，会自动加入并
+安装，不需要额外输入；请确认它就是 Civ VII 的房间。看到多个房间时，用
+Up/Down 选择，然后按 **A**。
 
 如果 `ldn_mitm` 正在运行，NRO 会阻止并给出说明；它也会拒绝 application 模式
 （hold-R title override），除非被覆盖的 title 就是 Civ VII 本身。

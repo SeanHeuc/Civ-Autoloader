@@ -11,7 +11,8 @@ So this checks first and says exactly what to stop. Run it instead of a bare
 esptool command:
 
     python3 tools/flash.py                 # app + persist bootstrap
-    python3 tools/flash.py --all           # also bootloader, table, save template
+    python3 tools/flash.py --all           # full erase + bootloader/table/app/blobs
+    python3 tools/flash.py --all --no-erase # full set, no chip erase
     python3 tools/flash.py --check         # only check the port, do not flash
 """
 from __future__ import annotations
@@ -143,6 +144,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--all", action="store_true",
                     help="also write bootloader, partition table and save template")
+    ap.add_argument("--no-erase", action="store_true",
+                    help="skip the full chip erase that --all normally does")
     ap.add_argument("--check", action="store_true",
                     help="only check whether the port is free")
     args = ap.parse_args()
@@ -168,6 +171,30 @@ def main() -> int:
     targets = list(TARGETS_BASE)
     if args.all:
         targets = TARGETS_ALL + targets
+
+    # Validate every image before erasing anything. An interrupted or partial
+    # set is the exact stale-flash case the UDP installer handles badly.
+    missing = [path for _, path in targets
+               if not os.path.exists(os.path.join(ROOT, path))]
+    if missing:
+        print("E: missing images (run the build first):", file=sys.stderr)
+        for path in missing:
+            print("     " + path, file=sys.stderr)
+        return 1
+
+    if args.all and not args.no_erase:
+        print("full chip erase (use --no-erase to skip)")
+        command = esptool_command() + [
+            "--chip", "esp32s3", "-p", PORT,
+            "-b", "115200", "--before", "default-reset",
+            "--after", "hard-reset", "erase-flash",
+        ]
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode != 0:
+            print("E: full chip erase failed", file=sys.stderr)
+            print((result.stdout + result.stderr)[-800:], file=sys.stderr)
+            return 1
+
     print(f"flashing {len(targets)} partition(s) to {PORT}")
     for address, path in targets:
         if not flash(address, path):

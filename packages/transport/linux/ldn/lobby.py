@@ -337,7 +337,7 @@ class LobbySession:
 
 
 def read_chat_lines():
-    """Read the compressed chat lines supplied by run.js on stdin."""
+    """Read the compressed chat lines supplied by index.js on stdin."""
     return [line for line in sys.stdin.read().splitlines() if line.strip()]
 
 

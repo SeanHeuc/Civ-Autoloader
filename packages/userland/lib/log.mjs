@@ -198,11 +198,17 @@ function emit(message) {
 }
 
 /// Replaces whatever logger is present. Safe to call twice.
-export function installLog() {
+export function installLog(native) {
     if (installed) return globalThis.log;
     installed = true;
     nativeLog = globalThis.log || null;
     globalThis.log = emit;
+    // --no-ui has no panel sink; keep upstream's <pre> logger alive so the
+    // payload still has a surface. Normal builds leave this off: the panel is
+    // the only surface and a second DOM writer would cost frames.
+    if (native === true && nativeLog) {
+        addSink("native", record => nativeLog.call(globalThis, record.raw));
+    }
     return emit;
 }
 

@@ -1,6 +1,6 @@
 # LDN client
 
-This directory handles the local wireless part of CivSwitchLDN. `run.js` calls `main.py` to scan nearby LDN networks, connect to the selected host, join its Civilization VII lobby and send the compressed exploit through game chat.
+This directory handles the local wireless part of CivSwitchLDN. `index.js` calls `main.py` to scan nearby LDN networks, connect to the selected host, join its Civilization VII lobby and send the compressed exploit through game chat.
 
 The client scans LDN networks, connects to the selected host, joins the game lobby and reads chat messages from stdin. A single scan covers all configured channels; it retries up to two more times only if no network is found (or the requested `--host` is missing). Node selects the radio and manages network restoration. Scan timing and lobby settings are constants in the Python modules. Output shows functional steps by default; `npm start -- --verbose` also enables packet traces and diagnostics.
 
@@ -17,9 +17,9 @@ The code is split by responsibility:
 - `connection.py` loads keys and configures the LDN library.
 
 This client is part of CivSwitchLDN and is licensed under
-[GNU GPL version 3 only](../LICENSE). It imports Kinnay's GPLv3
+[GNU GPL version 3 only](../LICENSE-CivSwitchLDN-GPL-3.0.txt). It imports Kinnay's GPLv3
 [`ldn==0.0.21`](https://github.com/kinnay/LDN) package, installed separately
 through `requirements.txt`. The missing-host-announcement fallback in
 `connection.py` is application-side behavior. See
-[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) for attribution and
+[THIRD_PARTY_NOTICES.md](../../../../THIRD_PARTY_NOTICES.md) for attribution and
 redistribution details.

@@ -13,6 +13,9 @@ A full chip erase is the default. Use `--no-erase` only for development
 iterations; a partial flash can leave stale blobs behind and the UDP installer
 then stalls in a repair loop. The board resets after flashing.
 
+`tools/flash.py --all` also does a full chip erase by default; add
+`--no-erase` only for an incremental write of an already-erased board.
+
 ## Prepare the SD card
 
 ```sh

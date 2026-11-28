@@ -1,6 +1,7 @@
 """Radio lifecycle: isolate the temporary LDN station and shield its cleanup."""
 import contextlib
 import pathlib
+import re
 import socket
 import sys
 
@@ -50,7 +51,8 @@ def install_interface_guard(phy, ifname, *, wlan=None, trio_module=None, run=Non
 
 async def remove_temporary(phy, name):
     from netlink import nl80211
-    if name != 'civ7-autoloader-ldn' or not phy.startswith('phy') or not phy[3:].isdigit():
+    if not re.fullmatch(r'[A-Za-z0-9_.-]{1,15}', name) or \
+            not phy.startswith('phy') or not phy[3:].isdigit():
         raise ValueError('Invalid temporary radio interface')
     radio = pathlib.Path('/sys/class/net', name, 'phy80211')
     if not radio.exists():

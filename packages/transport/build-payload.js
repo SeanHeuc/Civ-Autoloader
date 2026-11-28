@@ -75,7 +75,7 @@ function library({ui = true, debugUi = false} = {}) {
         flattenModule(path.join(lib, "log.mjs")),
     ];
     if (ui) parts.push(flattenModule(path.join(lib, "ui.mjs")));
-    parts.push("installLog();");
+    parts.push(ui ? "installLog();" : "installLog(true);");
     return parts.join("\n");
 }
 

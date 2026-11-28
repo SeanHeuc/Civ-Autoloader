@@ -48,7 +48,7 @@ function listEngines() {
 
 function table(engines) {
     const rows = [["id", "name", "platforms", "port", "status", "tested"]];
-    const tested = { "esp32-ldn": "yes", "linux-ldn": "no", "nro-ldn": "no" };
+    const tested = { "esp32-ldn": "yes", "linux-ldn": "no", "nro-ldn": "yes" };
     for (const engine of engines) {
         rows.push([
             engine.id,
