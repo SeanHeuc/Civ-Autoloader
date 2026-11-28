@@ -24,6 +24,8 @@
     },
     "kaihen": {
       "url": "git@github.com:SeanHeuc/kaihen.git",
+      "bundle_release": "20261127.1",
+      "bundle_release_url": "https://github.com/ouncebrew/kaihen/releases/tag/20261127.1",
       "base_commit": "8f76252273dd6b60d53c77d9b2a9e602ed2415e9",
       "patches": [
         "hen/source/donor_build.cpp",
