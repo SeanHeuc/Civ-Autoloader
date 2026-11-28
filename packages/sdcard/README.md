@@ -56,8 +56,10 @@ console (`/kaihen/bin/s1/default.nsp`, about 15 seconds, the game starts
 normally while it is written). Every R-launch after that opens hbmenu. The
 package contains that game's own code, so it is built from your copy and is
 not something to share. A game can also have its own package at
-`/kaihen/bin/s1/<program ID>.nsp`, which HEN prefers; delete either file to
-have HEN build it again.
+`/kaihen/bin/s1/<program ID>.nsp`, which HEN prefers. HEN records the
+hbloader's hash in `/kaihen/bin/s1/default.stamp`; when `game/main` changes,
+it clears every donor on the next boot so the next R-launch rebuilds them.
+Delete a donor file yourself to force a rebuild for the same hbloader.
 
 [s1]: https://github.com/ignotusbucius/kaihen-switch1-titles
 

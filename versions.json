@@ -34,12 +34,14 @@
         "hen/source/game_arm.cpp",
         "hen/source/game_arm.hpp",
         "hen/source/game_title.hpp",
+        "hen/source/game_trace.hpp",
+        "hen/tests/donor_layout_test.cpp",
         "common/package.hpp",
         "common/sd_writer.cpp",
         "common/sd_writer.hpp"
       ],
       "local_branch": "main",
-      "local_commit": "470b8645c795cc86a38e04dbd532383ce09937ce"
+      "local_commit": "43c32de221bd75b11b4154ecb3d62b093827eb80"
     }
   },
   "sdcard": {
@@ -69,7 +71,7 @@
     },
     "hen/main": {
       "project": "SeanHeuc/kaihen",
-      "sha256": "716ef0bcbad7b092819835c3de483103b07de2738cb351777853a12ff27439fa",
+      "sha256": "5f92db370c0dee5b365546ecb6ce681d819e4daf83410f0fcebec62ded582c08",
       "variant": "switch1-titles"
     },
     "ro/main": {
