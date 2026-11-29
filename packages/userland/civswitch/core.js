@@ -748,6 +748,15 @@
             return buffer;
         }
         
+        // The stage-two installer is eval'd in this scope and reads
+        // __cfsPersistCore.write_buffer. Removing it as "classic-only" broke
+        // the stage-one save write with "write_buffer is not defined".
+        function write_buffer(addr, buffer) {
+            for (let i = 0; i < buffer.length; i++) {
+                write8(addr + BigInt(i), buffer[i]);
+            }
+        }
+
         function text_encode(str) {
             const utf8_str = unescape(encodeURIComponent(str));
             const bytes = new Uint8Array(utf8_str.length);
