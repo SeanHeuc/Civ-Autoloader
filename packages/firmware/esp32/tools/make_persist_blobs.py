@@ -12,6 +12,10 @@ chunks. The console writes the save; Load Game then runs the autoloader.
 The build output is removed before every rebuild: `dist/` is gitignored, so a
 checkout or reset leaves the previous payload in place and a later build would
 glue old and new files together. Pass --no-build to reuse an existing build.
+
+`--manual-payload` installs the development save instead: after Load Game it
+mounts the panel and listens on TCP :9026, and the operator sends
+`dist/persist/tcp-payload.js` with `packages/userland/tools/tcp-payload.py`.
 """
 from __future__ import annotations
 
@@ -69,6 +73,9 @@ def main() -> int:
     ap.add_argument("--out", default=BLOBS)
     ap.add_argument("--no-build", action="store_true",
                     help="use an existing dist/persist build")
+    ap.add_argument("--manual-payload", action="store_true",
+                    help="build the save as a TCP :9026 listener instead of "
+                         "embedding the stage-two payload (development)")
     args = ap.parse_args()
 
     root = os.path.abspath(args.cfs)
@@ -82,7 +89,10 @@ def main() -> int:
         if os.path.isdir(dist):
             shutil.rmtree(dist)
             print(f"removed stale build: {dist}")
-        subprocess.run(["node", "tools/persist-build.mjs"], cwd=root, check=True)
+        command = ["node", "tools/persist-build.mjs"]
+        if args.manual_payload:
+            command.append("--manual-payload")
+        subprocess.run(command, cwd=root, check=True)
     else:
         mismatch = check_build_matches_source(root, dist)
         if mismatch:

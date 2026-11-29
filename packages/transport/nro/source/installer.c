@@ -8,7 +8,6 @@
 
 #include "installer.h"
 #include "installer_payload.h"
-#include "installer_classic_payload.h"
 #include "save_template_bin.h"
 
 #include <errno.h>
@@ -107,16 +106,14 @@ static int send_chunk(Link *link, char kind, unsigned index) {
     return send_datagram(link, packet, (size_t)prefix + length);
 }
 
-InstallerResult installer_run_over_ldn(LdnIpv4Address host, InstallerKind kind,
+InstallerResult installer_run_over_ldn(LdnIpv4Address host,
                                        InstallerProgress on_progress) {
     Link link = {0};
     InstallerResult result = fail("Installer did not start", 0, 0, 0);
     bool socket_owned = false;
 
-    const char *apply_js = kind == InstallerKind_Classic ? classic_apply_js
-                                                         : installer_apply_js;
-    const char *stage_name = kind == InstallerKind_Classic ? "save"
-                                                             : "persist";
+    const char *apply_js = installer_apply_js;
+    const char *stage_name = "persist";
 
     // game_join() keeps the libnx socket driver open for the chat channel.
     // socketInitialize() returns AlreadyInitialized in that case; reuse the
@@ -160,8 +157,8 @@ InstallerResult installer_run_over_ldn(LdnIpv4Address host, InstallerKind kind,
     setsockopt(link.fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
 
     // Encode both payloads once.
-    // The T stream is the pristine template; the J stream is the installer
-    // for the requested save (autoloader or classic).
+    // The T stream is the pristine template; the J stream is the autoloader
+    // save installer.
     size_t template_b64_size = ((save_template_bin_size + 2) / 3) * 4;
     size_t apply_b64_size = ((strlen(apply_js) + 2) / 3) * 4;
     link.template_b64 = malloc(template_b64_size + 8);
@@ -189,7 +186,7 @@ InstallerResult installer_run_over_ldn(LdnIpv4Address host, InstallerKind kind,
     // The console evaluates the chat payload and only then binds :9027.
     // Match the ESP32 firmware's settle time, and announce the stage so a
     // payload that defaults to another stage list cannot start the wrong
-    // pipeline: "persist" for the autoloader save, "save" for the classic one.
+    // pipeline.
     svcSleepThread(800000000ULL);
     char announce[24];
     int announce_size = snprintf(announce, sizeof(announce), "M%s", stage_name);

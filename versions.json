@@ -20,7 +20,7 @@
         "src/core/visuals.mjs"
       ],
       "local_branch": "main",
-      "local_commit": "5453aec4b60fa56637cce89beb96f1c5a4f6df34"
+      "local_commit": "f97458f80aaf21e74fc84144ad1065d73f6a2041"
     },
     "kaihen": {
       "url": "git@github.com:SeanHeuc/kaihen.git",
