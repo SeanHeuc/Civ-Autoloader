@@ -38,7 +38,7 @@ Build the blobs first:
 function parseArgs(argv) {
     const opts = {
         keys: path.join(HERE, "prod.keys"),
-        ifname: "civ7-autoloader-ldn",
+        ifname: "civ7-ldn",
         blobs: BLOBS
     };
     const values = {
