@@ -5,14 +5,16 @@
 Every release note must include the **bundled kaiHEN version and link**:
 
 ```markdown
-- **Bundled kaiHEN:** [20261127.1](https://github.com/SeanHeuc/kaihen/releases/tag/20261127.1), with Switch 1 title support.
+## Bundled kaiHEN
+
+[20261128.1](https://github.com/SeanHeuc/kaihen/releases/tag/20261128.1) — official version 20261128.1 plus Switch 1 title support.
 ```
 
 The values live in `versions.json` under `upstream.kaihen`:
 
 ```json
-"bundle_release": "20261127.1",
-"bundle_release_url": "https://github.com/SeanHeuc/kaihen/releases/tag/20261127.1"
+"bundle_release": "20261128.1",
+"bundle_release_url": "https://github.com/SeanHeuc/kaihen/releases/tag/20261128.1"
 ```
 
 Update both fields whenever the bundled HEN/RO/bootstrap changes, then use

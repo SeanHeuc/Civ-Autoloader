@@ -26,7 +26,7 @@ kaiHEN。
 | 入口 | 主机 | 状态 |
 |---|---|---|
 | **ESP32-S3** | 完全离线的板子 | **已测试** — 全自动、离线、Switch 2 23.0.1 |
-| **Switch 1 NRO** | 第二台破解 Switch 1 | **已测试** — 1.2 beta、Switch 2 23.0.1 |
+| **Switch 1 NRO** | 第二台破解 Switch 1 | **测试中** — 1.3 beta、Switch 2 23.0.1 |
 | **Linux PC** | Linux + Wi-Fi 网卡 | 能构建；尚未完成硬件测试 |
 
 ## 你需要什么
@@ -113,7 +113,7 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
 屏幕会切到 autoloader 面板并运行：
 
 ```text
-Civ-Autoloader v1.21 beta by sean (build ...)
+Civ-Autoloader v1.3 beta by sean (build ...)
 Preparing file-system access...
 ...
 Preparing kaiHEN...
@@ -142,7 +142,7 @@ Autoloader finished. You can close Civ7 now.
 4. 从 Album 启动（applet 模式）。界面显示：
 
    ```text
-   civ-autoloader NX by sean v1.21 beta
+   civ-autoloader NX by sean v1.3 beta
    press ZR: install CivSwitch
    press R: install autoloader (kaiHEN)
    ```
@@ -159,6 +159,15 @@ Autoloader finished. You can close Civ7 now.
 
 如果 `ldn_mitm` 常驻，NRO 会显示提示并拒绝运行；它也会拒绝 application
 mode（按住 R 覆盖启动），除非被覆盖的标题就是 Civ VII。
+
+## 游戏 mod
+
+kaiHEN 20261128.1 内置 LayeredFS。把游戏 mod 放在 SD 卡的
+`/kaihen/contents/<folder ID>/` 下，目录结构和 Atmosphère 一样：
+`romfs/`、`exefs/`、`exefs.nsp`，以及 `kaihen/exefs_patches/` 或
+`kaihen/nro_patches/` 下的 IPS patch。Switch 2 游戏用 `04` 程序 ID，最后三位
+改成 `000`；没有 Switch 2 Edition 的 Switch 1 游戏用它的 `01` title ID。
+完整目录和限制见 kaiHEN 的 `layeredfs/README.md`。
 
 ## N-Hole
 

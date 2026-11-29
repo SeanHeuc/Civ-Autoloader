@@ -26,7 +26,7 @@ Stage 2 — autoload (once per boot)
 | Entry | Host | Status |
 |---|---|---|
 | **ESP32-S3** | fully offline board | **tested** — full auto, offline, Switch 2 23.0.1 |
-| **Switch 1 NRO** | second console | **tested** — 1.2 beta, Switch 2 23.0.1 |
+| **Switch 1 NRO** | second console | **testing** — 1.3 beta, Switch 2 23.0.1 |
 | **Linux PC** | Linux + Wi-Fi radio | builds; not tested on hardware yet |
 
 ## What you need
@@ -102,7 +102,7 @@ The helper uses the USB-JTAG reset sequence, so you should not need to press BOO
 The screen switches to the autoloader panel and runs:
 
 ```text
-Civ-Autoloader v1.21 beta by sean (build ...)
+Civ-Autoloader v1.3 beta by sean (build ...)
 Preparing file-system access...
 ...
 Preparing kaiHEN...
@@ -131,7 +131,7 @@ are needed. Both consoles must be close together (local wireless only).
 4. Launch it from the Album (applet mode). The app shows:
 
    ```text
-   civ-autoloader NX by sean v1.21 beta
+   civ-autoloader NX by sean v1.3 beta
    press ZR: install CivSwitch
    press R: install autoloader (kaiHEN)
    ```
@@ -150,6 +150,16 @@ are needed. Both consoles must be close together (local wireless only).
 The NRO blocks with instructions if `ldn_mitm` is resident, and refuses
 application mode (hold-R title override) unless the overridden title is Civ VII
 itself.
+
+## Game mods
+
+kaiHEN 20261128.1 includes LayeredFS. Put a game's mods in
+`/kaihen/contents/<folder ID>/` on the SD card, in the same layout as
+Atmosphère: `romfs/`, `exefs/`, `exefs.nsp`, and `kaihen/exefs_patches/` or
+`kaihen/nro_patches/` for IPS patches. A Switch 2 game uses its `04` program
+ID with the last three digits set to `000`; a Switch 1 game without a Switch 2
+Edition uses its `01` title ID. See the kaiHEN `layeredfs/README.md` for the
+full layout and limits.
 
 ## N-Hole
 

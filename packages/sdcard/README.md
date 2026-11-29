@@ -2,14 +2,15 @@
 
 ```text
 vendor/                 pinned prebuilt files (tracked)
-  hbmenu.nro            ounce-hbmenu (kaiHEN 20261127.1)
-  game/main             ounce-hbloader (kaiHEN 20261127.1)
+  hbmenu.nro            ounce-hbmenu (kaiHEN 20261128.1)
+  game/main             ounce-hbloader (kaiHEN 20261128.1)
   hen/main              kaiHEN HEN (Switch 1 titles)
   ro/main               kaiHEN RO
   bootstrap.bin         kaiHEN bootstrap
-  lib/*.so              kaiHEN 20261127.1 shared libraries
+  lib/*.so              kaiHEN 20261128.1 shared libraries
+  system.json           kaiHEN library versions
   hen-options.txt       kaiHEN options
-  ounceshell/ounceshell.nro  OunceShell app (kaiHEN 20261127.1)
+  ounceshell/ounceshell.nro  OunceShell app (kaiHEN 20261128.1)
   plugins/ftpd.nso      optional local FTP plugin (not in the release zip)
 licenses/               third-party license texts
 contents/               generated staging (gitignored)
@@ -31,6 +32,7 @@ The resulting SD layout:
 /kaihen/bin/hen/main
 /kaihen/bin/ro/main
 /kaihen/lib/...
+/kaihen/system.json
 /kaihen/hen-options.txt
 /switch/ounceshell/ounceshell.nro
 /kaihen/plugins/ftpd.nso   (optional, local test only)
@@ -39,7 +41,7 @@ The resulting SD layout:
 
 ## hbloader and fsp-ldr
 
-`game/main` is the kaiHEN 20261127.1 `nx-hbloader`. It passes HEN's fsp-ldr
+`game/main` is the kaiHEN 20261128.1 `nx-hbloader`. It passes HEN's fsp-ldr
 root to launched NROs. Older hbloaders do not, so KaiDump reports
 "ExeFS access is unavailable" even when the kaiHEN protocol is current.
 Update `game/main` from the release SD zip when this changes.
@@ -63,9 +65,21 @@ Delete a donor file yourself to force a rebuild for the same hbloader.
 
 [s1]: https://github.com/ignotusbucius/kaihen-switch1-titles
 
+## LayeredFS
+
+`hen/main` also carries the upstream LayeredFS support added in 20261128.1.
+Game mods go in `/kaihen/contents/<folder ID>/`, in the same layout as
+Atmosphère. A Switch 2 game uses its `04` program ID with the last three
+digits set to `000`; a Switch 1 game without a Switch 2 Edition uses its
+`01` title ID. See the kaiHEN `layeredfs/README.md` for `romfs/`, `exefs/`,
+`exefs.nsp`, and IPS/NRO patch details.
+
+`kaihen/system.json` lists the shared libraries in `kaihen/lib` with their
+versions and SHA-256. Keep it with the libraries it describes.
+
 ## hbmenu version
 
-`hbmenu.nro` is from the **kaiHEN 20261127.1** release. It includes the
+`hbmenu.nro` is from the **kaiHEN 20261128.1** release. It includes the
 language fix introduced in 20261116 (no `setMakeLanguage` lookup) and the
 load-failure explanations added for the 20261127 release.
 

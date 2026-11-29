@@ -96,6 +96,23 @@ Non-conflicting upstream refactors were merged. `check-core-api` reports all 33
 overlay bindings present; `check-persist-payload`, `test-log-pipeline` and
 `run-payload-dry` pass.
 
+### 2026-11-29 — kaihen `20261128.1`
+
+Merged `upstream/main` `455b5ac` (4 commits: LayeredFS, its IPS/NRO patch
+support, and the Switch 1 R-launch fix). Conflicts were limited to
+`README.md`, `hen/source/game_arm.cpp`, `hen/source/game_arm.hpp`,
+`hen/source/server.cpp` and `ro/source/fs_memory.cpp`.
+
+Kept the fork's Switch 1 donor build and donor hash stamp. `01` games still
+take the donor path, so an R launch can open hbmenu; upstream's release-Loader
+fallback remains for content attributes HEN cannot replace. Upstream's
+`publishCodeFsDonor` excludes the donor object from LayeredFS CodeFS hooks.
+HEN, RO, bootstrap and libkaihen build with the local devkit. The SD runtime
+now uses the 20261128.1 `hbmenu.nro`, bootstrap, RO, HEN, OunceShell and
+`kaihen/system.json`; `game/main` and `kaihen/lib` are unchanged. Hardware
+testing of LayeredFS, the donor path and the autoloader proof commands is
+pending.
+
 ### 2026-11-27 — kaihen `switch1-titles`
 
 Merged `upstream/main` `8f76252` (19 commits: RO address search per block, NRO
