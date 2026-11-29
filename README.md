@@ -27,7 +27,7 @@ Stage 2 — autoload (once per boot)
 |---|---|---|
 | **ESP32-S3** | fully offline board | **tested** — full auto, offline, Switch 2 23.0.1 |
 | **Switch 1 NRO** | second console | **testing** — 1.3 beta, Switch 2 23.0.1 |
-| **Linux PC** | Linux + Wi-Fi radio | builds; not tested on hardware yet |
+| **Linux PC** | Linux + Wi-Fi radio | **tested** — Linux LDN fixes |
 
 ## What you need
 
