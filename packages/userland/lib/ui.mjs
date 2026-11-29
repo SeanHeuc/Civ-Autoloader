@@ -206,7 +206,7 @@ export function installAutoloaderUI() {
         position: "absolute", top: "0", left: "0",
         width: PANEL_W + "px", height: HEADER_H + "px", boxSizing: "border-box",
         background: COLORS.card, border: BORDER + "px solid " + COLORS.line,
-        borderRadius: "14px", font: "17px/1.2 " + UI_FONT
+        borderRadius: "14px", font: "19px/1.2 " + UI_FONT
     });
     bar.append(
         el(document, "span", {
