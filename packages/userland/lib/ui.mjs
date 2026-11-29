@@ -68,12 +68,12 @@ const ROW_H = 22;
 // right edge -- visible in a screenshot as text stopping well short of the
 // border while the rest of the row stayed empty.
 //
-// 14px in the console's own face averages about 7.9px per character for the
+// 15px in the console's own face averages about 8.5px per character for the
 // ASCII these logs are made of, and the number is floored: a line that fits is
 // better than a line that clips.
-const STAMP_W = 62;
+const STAMP_W = 70;
 const TEXT_WIDTH = PANEL_W - PAD_X * 2 - BORDER * 2 - STAMP_W;
-const COLS = Math.max(60, Math.floor(TEXT_WIDTH / 7.9));
+const COLS = Math.max(60, Math.floor(TEXT_WIDTH / 8.5));
 
 // How many rows fit. Exact by construction: the box, the padding and the row
 // height are all fixed, so there is no slack to guess at and the text cannot
@@ -206,7 +206,7 @@ export function installAutoloaderUI() {
         position: "absolute", top: "0", left: "0",
         width: PANEL_W + "px", height: HEADER_H + "px", boxSizing: "border-box",
         background: COLORS.card, border: BORDER + "px solid " + COLORS.line,
-        borderRadius: "14px", font: "13px/1.2 " + UI_FONT
+        borderRadius: "14px", font: "17px/1.2 " + UI_FONT
     });
     bar.append(
         el(document, "span", {
@@ -214,7 +214,7 @@ export function installAutoloaderUI() {
             lineHeight: HEADER_H + "px", fontWeight: BOLD, letterSpacing: ".2px"
         }, "Civ-Autoloader"),
         el(document, "span", {
-            position: "absolute", top: "0", left: "152px", height: HEADER_H + "px",
+            position: "absolute", top: "0", left: "190px", height: HEADER_H + "px",
             lineHeight: HEADER_H + "px", color: COLORS.dim
         }, VERSION ? "v" + VERSION : ""));
     const phase = el(document, "span", {
@@ -233,7 +233,7 @@ export function installAutoloaderUI() {
         padding: PAD_Y + "px " + PAD_X + "px",
         overflow: "hidden", background: COLORS.panel,
         border: BORDER + "px solid " + COLORS.line, borderRadius: "14px",
-        font: "14px/" + ROW_H + "px " + UI_FONT
+        font: "15px/" + ROW_H + "px " + UI_FONT
     });
 
     const rows = [];
@@ -279,11 +279,12 @@ export function installAutoloaderUI() {
         padding: "14px 22px"
     });
     const label = el(document, "span", {
-        position: "absolute", top: "14px", left: "22px", fontWeight: BOLD
+        position: "absolute", top: "14px", left: "22px", fontWeight: BOLD,
+        font: "19px/1.2 " + UI_FONT
     }, "Starting...");
     const pct = el(document, "span", {
         position: "absolute", top: "14px", right: "22px", color: COLORS.muted,
-        font: "13px/1 " + UI_FONT
+        font: "17px/1 " + UI_FONT
     }, "0%");
     const track = el(document, "div", {
         position: "absolute", top: "46px", left: "22px", right: "22px",
@@ -305,9 +306,12 @@ export function installAutoloaderUI() {
     function layout() {
         const viewW = Number(globalThis.innerWidth) || 1920;
         const viewH = Number(globalThis.innerHeight) || 1080;
+        // Handheld has no outer margin: the panel is the whole screen.
+        const handheld = viewW <= 1280 || viewH <= 720;
+        const pad = handheld ? 0 : OUTER_PAD;
         const scale = Math.min(1,
-            Math.max(0.1, (viewW - OUTER_PAD * 2) / PANEL_W),
-            Math.max(0.1, (viewH - OUTER_PAD * 2) / PANEL_H));
+            Math.max(0.1, (viewW - pad * 2) / PANEL_W),
+            Math.max(0.1, (viewH - pad * 2) / PANEL_H));
         panel.style.transform = "scale(" + scale + ")";
         panel.style.left = Math.max(0,
             Math.round((viewW - PANEL_W * scale) / 2)) + "px";
