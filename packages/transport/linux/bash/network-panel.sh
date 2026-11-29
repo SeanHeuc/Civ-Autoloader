@@ -118,7 +118,7 @@ for i in "${!interfaces[@]}"; do
     link "$device" down || exit 1
 done
 echo '[net] Selected Wi-Fi radio released for LDN. Ethernet remains connected.'
-"$@" <&0 &
+"$helper" "$@" <&0 &
 child=$!
 wait "$child"
 exit $?

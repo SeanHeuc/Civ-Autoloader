@@ -132,7 +132,7 @@ async function main(argv = process.argv.slice(2)) {
     const assets = prepareAssets(opts);
     try {
         console.log("Building the chat payload...");
-        const lines = await build();
+        const { lines } = await build();
         console.log(`Payload ready (${lines.length} chat messages).`);
 
         const args = [
