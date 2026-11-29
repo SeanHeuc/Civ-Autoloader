@@ -295,7 +295,7 @@ static const char installer_apply_js[] =
     "Le9u4kij4D+7e3T+wCnvHR4xohaQeliXT+Rw/Ek87ca7ldE6Px6ulJcpmW6Y0omwnbWl++1YV3iQl2enuc2bn2z4zsQgUCoV"
     "CoVAACoVymH5P+qXhfdKfxeOkbD/Fw/JjnAzGj9Ve71vaG43DQTSwn6bR7H6aLPJZwWx6H3Wg1Oz7JBoPS73e/vEvvYPDd1/"
     "e974c93qvgsC6TwbRME6igbWxkc0PAsJgX4/GV+Ho/CZOAfvel/PTk9O9g8MzDtlj1XTHgKr6MB7d30XdaPYxTGfRtOzancG"
-    "4D0nJrHo1HnyvxkkSTT+cfzwJLKvzEE45Ub8cnnWPTz8BMsur+qWraBbq2e++HJ8c9L6c7yOA7/rNTc/b9Fvnnt+uN9ru1r/"
+    "4D0nJrHo1HnyvxkkSTT+cfzwJLKvzEE45Ub8cnnWPTz8BMsur1kpX0SzUs999OT456H0530cA3/Wbm5636W+fu1670Wz73r/"
     "pwFoDhuEojTqChaU4GY7CWVROp337CQtMAtcZ38+Ci0sFdBXPGK8nu7u13QBgq6MouZ7d2LOb6fjRGkT98SBiFV75mH+BkJe"
     "7u+XJxpa94XUmlUqHdQoALCTiWXgblROf1fwANad+4HYeb+IRJm9uQsY8oNp3dlK/k/qVyoKjeVBYbu6HwzIQlHJEd+E3QBX"
     "7Th/+9KETsDVOEn2jv3fhJHhadIbjaTnG2mJ/h8ryJsF3pWLHHOFF7F/uAj4bccoUo3AAWawQVYX5kLEaPYOU+C6BOyzJ1cp"
