@@ -50,7 +50,7 @@ progress bar.
 - **Semi-untethered.** The save and HEN survive until the console restarts; no
   dongle or PC stays attached.
 - **Three transports.** ESP32-S3 (fully offline), Switch 1 homebrew NRO, and a
-  Linux LDN entry (builds; hardware test pending).
+  Linux LDN entry (tested on hardware with the LDN fixes).
 - **One-click build and flash.** `build_and_flash.py` assembles the payloads and
   blobs, builds the firmware, and flashes with a full chip erase by default.
 
@@ -60,7 +60,7 @@ progress bar.
 |---|---|---|
 | **ESP32-S3** | fully offline board | **tested** — full auto, offline, Switch 2 23.0.1 |
 | **Switch 1 NRO** | second console | **tested** — 1.2 beta, Switch 2 23.0.1 |
-| **Linux PC** | Linux + Wi-Fi radio | builds; not tested on hardware yet |
+| **Linux PC** | Linux + Wi-Fi radio | **tested** — Linux LDN fixes |
 
 The ESP32 path has completed the whole chain — install, `Load Game`,
 CivSwitchFS, kaiHEN, hbmenu — and the panel now shows the console's local
@@ -278,7 +278,7 @@ The NRO blocks with instructions if `ldn_mitm` is resident, and refuses
 application mode (hold-R title override) unless the overridden title is Civ VII
 itself.
 
-## Linux PC (not tested yet)
+## Linux PC
 
 Requirements: real Linux (not WSL), one Wi-Fi radio with nl80211,
 NetworkManager, Python 3.12+, `libcap2-bin`.
@@ -294,8 +294,8 @@ Keep the Civ VII wireless lobby open. The script releases the Wi-Fi radio,
 joins the lobby over LDN, sends the chat payload, streams the save over UDP
 9027, and restores networking. Then close Civ VII, reopen it, and `Load Game`.
 
-The Linux entry builds and shares the protocol code, but nobody has completed
-an install with it yet.
+The Linux entry builds and shares the protocol code. A contributor completed
+an install on hardware with the LDN fixes merged on 2026-11-29.
 
 ## Build from source
 
@@ -570,7 +570,7 @@ lobby.
 
 - **All single-player saves are replaced** by the installer.
 - **The embedded build has no TCP log.** Use the screen or a manual build.
-- **The Linux entry is untested** on hardware.
+- **The Linux entry is tested** on hardware with the LDN fixes.
 - **The Switch 1 NRO 1.2 beta build is tested.** It uses the same save and
   protocol as the ESP32 path.
 - **The heap layout is calibrated.** The 500 KiB payload buffer, the worker
@@ -584,7 +584,7 @@ lobby.
 packages/
   firmware/esp32/        ESP-IDF firmware (tested entry)
   transport/
-    linux/               Linux PC entry (untested)
+    linux/               Linux PC entry (tested)
     nro/                 Switch 1 homebrew entry
     build-payload.js     shared chat payload assembler
     list-engines.js      reads every engine.json

@@ -48,7 +48,7 @@ Switch 2 上的 **Civilization VII** 自动加载器。
 - **半 untethered。** 存档和 HEN 会一直保留到主机重启；不需要一直插着 dongle
   或 PC。
 - **三种传输入口。** ESP32-S3（完全离线）、Switch 1 homebrew NRO，以及
-  Linux LDN 入口（可构建；尚未完成硬件测试）。
+  Linux LDN 入口（已在硬件上测试，包含 LDN 修复）。
 - **一键构建与刷写。** `build_and_flash.py` 会组装 payload 和 blob、构建固件，
   并默认整片擦除后刷写。
 
@@ -58,7 +58,7 @@ Switch 2 上的 **Civilization VII** 自动加载器。
 |---|---|---|
 | **ESP32-S3** | 完全离线板 | **已测试** — 全自动、离线、Switch 2 23.0.1 |
 | **Switch 1 NRO** | 第二台主机 | **已测试** — 1.2 beta、Switch 2 23.0.1 |
-| **Linux PC** | Linux + Wi-Fi 网卡 | 可构建；尚未在硬件上测试 |
+| **Linux PC** | Linux + Wi-Fi 网卡 | **已测试** — Linux LDN 修复 |
 
 ESP32 路径已经跑完整条链 — 安装、`Load Game`、CivSwitchFS、kaiHEN、
 hbmenu — 面板现在会显示主机的本地时间。Switch 1 NRO 使用同一个存档和同一套
@@ -258,7 +258,7 @@ Up/Down 选择，然后按 **A**。
 如果 `ldn_mitm` 正在运行，NRO 会阻止并给出说明；它也会拒绝 application 模式
 （hold-R title override），除非被覆盖的 title 就是 Civ VII 本身。
 
-## Linux PC（尚未测试）
+## Linux PC
 
 要求：真正的 Linux（不是 WSL）、一个支持 nl80211 的 Wi-Fi 网卡、
 NetworkManager、Python 3.12+、`libcap2-bin`。
@@ -274,7 +274,7 @@ node index.js --verbose
 发送 chat payload、通过 UDP 9027 传输存档，然后恢复网络。之后关闭 Civ VII，
 重新打开，选择 `Load Game`。
 
-Linux 入口可以构建并复用协议代码，但目前还没有人用它完成过一次安装。
+Linux 入口可以构建并复用协议代码。贡献者已经在硬件上完成安装（2026-11-29 合并的 LDN 修复）。
 
 ## 从源码构建
 
@@ -532,7 +532,7 @@ guard 延迟、成功计数和 CRC32）。安装时这段记录是全零。
 
 - 安装器会**替换所有单机存档**。
 - **嵌入构建没有 TCP 日志。** 用屏幕，或者构建手动模式。
-- **Linux 入口尚未在硬件上测试。**
+- **Linux 入口已在硬件上测试**，包含 LDN 修复。
 - **Switch 1 NRO 1.2 beta 已测试。** 它使用和 ESP32 路径相同的存档与协议。
 - **堆布局是校准过的。** 500 KiB payload buffer、worker 角色和时序表都是
   exploit 的一部分；改动需要完整跑一次硬件测试。
@@ -544,7 +544,7 @@ guard 延迟、成功计数和 CRC32）。安装时这段记录是全零。
 packages/
   firmware/esp32/        ESP-IDF 固件（已测试入口）
   transport/
-    linux/               Linux PC 入口（未测试）
+    linux/               Linux PC 入口（已测试）
     nro/                 Switch 1 homebrew 入口
     build-payload.js     共享 chat payload 组装器
     list-engines.js      读取所有 engine.json

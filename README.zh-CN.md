@@ -27,7 +27,7 @@ kaiHEN。
 |---|---|---|
 | **ESP32-S3** | 完全离线的板子 | **已测试** — 全自动、离线、Switch 2 23.0.1 |
 | **Switch 1 NRO** | 第二台破解 Switch 1 | **已测试** — 1.2 beta、Switch 2 23.0.1 |
-| **Linux PC** | Linux + Wi-Fi 网卡 | 能构建；尚未完成硬件测试 |
+| **Linux PC** | Linux + Wi-Fi 网卡 | **已测试** — Linux LDN 修复 |
 
 ## 你需要什么
 

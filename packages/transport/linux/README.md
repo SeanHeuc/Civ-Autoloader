@@ -2,8 +2,8 @@
 
 Delivers the autoloader save from a Linux PC over local wireless.
 
-**Not tested yet.** See [`../README.md`](../README.md) for the status of every
-entry point.
+**Tested on hardware** with the LDN fixes merged on 2026-11-29. See
+[`../README.md`](../README.md) for the status of every entry point.
 
 ## Layout
 
