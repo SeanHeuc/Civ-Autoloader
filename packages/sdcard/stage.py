@@ -36,6 +36,8 @@ def main() -> int:
          os.path.join(CONTENTS, "kaihen", "bin", "ro", "main"))
     copy(os.path.join(VENDOR, "bootstrap.bin"),
          os.path.join(CONTENTS, "kaihen", "bootstrap.bin"))
+    copy(os.path.join(VENDOR, "system.json"),
+         os.path.join(CONTENTS, "kaihen", "system.json"))
     copy(os.path.join(VENDOR, "hen-options.txt"),
          os.path.join(CONTENTS, "kaihen", "hen-options.txt"))
     optional(os.path.join(VENDOR, "plugins", "ftpd.nso"),

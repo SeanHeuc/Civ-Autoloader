@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-28",
+  "generated_at": "2026-11-29",
   "note": "CivSwitch is vendored at packages/userland/civswitch/core.js. CivSwitchFS and kaihen are submodules. The upstream sync log lives in docs/divergence.md.",
   "upstream": {
     "CivSwitch": {
@@ -20,14 +20,22 @@
         "src/core/visuals.mjs"
       ],
       "local_branch": "main",
-      "local_commit": "ed273786767ac975757a924675f81a263ba3a683"
+      "local_commit": "5453aec4b60fa56637cce89beb96f1c5a4f6df34"
     },
     "kaihen": {
       "url": "git@github.com:SeanHeuc/kaihen.git",
-      "bundle_release": "20261127.1",
-      "bundle_release_url": "https://github.com/SeanHeuc/kaihen/releases/tag/20261127.1",
-      "base_commit": "8f76252273dd6b60d53c77d9b2a9e602ed2415e9",
+      "bundle_release": "20261128.1",
+      "bundle_release_url": "https://github.com/SeanHeuc/kaihen/releases/tag/20261128.1",
+      "base_commit": "455b5ac3810d0eae2316472a84b724f68d19a90b",
       "patches": [
+        ".github/workflows/release.yaml",
+        "README.md",
+        "common/code_mount_request.hpp",
+        "common/loader_gate.hpp",
+        "common/package.hpp",
+        "common/sd_writer.cpp",
+        "common/sd_writer.hpp",
+        "hen/README.md",
         "hen/source/donor_build.cpp",
         "hen/source/donor_build.hpp",
         "hen/source/donor_layout.hpp",
@@ -35,24 +43,30 @@
         "hen/source/game_arm.hpp",
         "hen/source/game_title.hpp",
         "hen/source/game_trace.hpp",
+        "hen/source/log.cpp",
+        "hen/source/log.hpp",
+        "hen/source/server.cpp",
+        "hen/test.sh",
         "hen/tests/donor_layout_test.cpp",
-        "common/package.hpp",
-        "common/sd_writer.cpp",
-        "common/sd_writer.hpp"
+        "hen/tests/game_title_test.cpp",
+        "ro/source/control.cpp",
+        "ro/source/control.h",
+        "ro/source/fs_memory.cpp",
+        "ro/source/mapping.cpp"
       ],
       "local_branch": "main",
-      "local_commit": "dcaa88c63f56eaa1409d0b2bbcfac5dc314bde4d"
+      "local_commit": "8e45abadca960090f0c9a9849855386a7f2ffe3c"
     }
   },
   "sdcard": {
     "game/main": {
       "project": "ouncebrew/ounce-hbloader",
-      "release": "kaiHEN-20261127.1",
+      "release": "kaiHEN-20261128.1",
       "sha256": "b988d45167ac52e1fa777fe71fcde1a21c92d29512f0540c1f7402a3462e161e"
     },
     "kaihen/lib": {
       "project": "ouncebrew/kaihen",
-      "release": "kaiHEN-20261127.1",
+      "release": "kaiHEN-20261128.1",
       "files": {
         "libEGL.so.1": "02df70d8d7d7a5d150de2fb72455fe04fab0bb2f7451e6606f4da2c31e1e3120",
         "libGL.so.1": "66d8131cdbea276cfd1147a6a9ee7cc6f918bda7249c2b43b5beb3f63b3856ae",
@@ -66,30 +80,35 @@
     },
     "hbmenu.nro": {
       "project": "ouncebrew/ounce-hbmenu",
-      "release": "kaiHEN-20261127.1",
-      "sha256": "7d7d6ae826c5744e5ca075480837798dfb1f15b82146d98b1457668b10e401da"
+      "release": "kaiHEN-20261128.1",
+      "sha256": "4217fb0ba9d9f6e742c398f48ab870d8c315ed11f61526b419c2c0fb94234370"
     },
     "hen/main": {
       "project": "SeanHeuc/kaihen",
-      "sha256": "5f92db370c0dee5b365546ecb6ce681d819e4daf83410f0fcebec62ded582c08",
+      "sha256": "51f69f8e7958b828b7c79cef3208d21ee214fbe30e57e7acf94cfa7fbf9d700f",
       "variant": "switch1-titles"
     },
     "ro/main": {
       "project": "SeanHeuc/kaihen",
-      "sha256": "0666fffacc31addf2cc2f19fddec76aa7071bf3fab911330aa42f753abb11828"
+      "sha256": "9d6b25f0c062ac55b2bfc2a26059ba2f5eae308f3475de2347fa531cf1db7b55"
     },
     "bootstrap.bin": {
       "project": "SeanHeuc/kaihen",
-      "sha256": "3ebdf2613f9ef27c3c449dee84abac68d40745684ec44906e5f0f4cc32a153d6"
+      "sha256": "5cc07ff55890d0653a826e9038bbedfb28ec9e7213f62380f5eeb3c543c79753"
     },
     "switch/ounceshell/ounceshell.nro": {
       "project": "kurumuz/ounceshell",
-      "release": "kaiHEN-20261127.1",
-      "sha256": "f84cd7ec9851c1bdd27102e5524c2270ce972fcc3f9b13058b71918e8064b0ea"
+      "release": "kaiHEN-20261128.1",
+      "sha256": "c757a44dab13e4a4b9fdfa54b9bdae749bd0e62a962ee675e2c379ecc305f01f"
     },
     "plugins/ftpd.nso": {
       "project": "OunceShell/switch2/third_party/ftpd",
       "sha256": "17e50a96491f4ec49dfc5be3ea05141a106aee6e401c7c6d468da932a3490cee"
+    },
+    "system.json": {
+      "project": "SeanHeuc/kaihen",
+      "release": "kaiHEN-20261128.1",
+      "sha256": "0aaaaf8fe40a8b742f1ba054f0530e9286e5787aaf6a305dbd337135e4e198d1"
     }
   }
 }

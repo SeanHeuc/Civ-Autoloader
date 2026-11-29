@@ -59,13 +59,13 @@ progress bar.
 | Entry | Host | Status |
 |---|---|---|
 | **ESP32-S3** | fully offline board | **tested** — full auto, offline, Switch 2 23.0.1 |
-| **Switch 1 NRO** | second console | **tested** — 1.2 beta, Switch 2 23.0.1 |
+| **Switch 1 NRO** | second console | **testing** — 1.3 beta, Switch 2 23.0.1 |
 | **Linux PC** | Linux + Wi-Fi radio | **tested** — Linux LDN fixes |
 
 The ESP32 path has completed the whole chain — install, `Load Game`,
 CivSwitchFS, kaiHEN, hbmenu — and the panel now shows the console's local
 time. The Switch 1 NRO uses the same save and the same protocol over LDN; the
-1.2 beta NRO has also completed the chain on hardware.
+1.3 beta NRO uses the same chain; the 1.3 build is under test.
 
 ## What you need
 
@@ -183,7 +183,7 @@ install, so rejoin it after the board returns.
 The screen switches to the autoloader panel and runs:
 
 ```text
-Civ-Autoloader v1.21 beta by sean (build ...)
+Civ-Autoloader v1.3 beta by sean (build ...)
 Preparing file-system access...
 ...
 Preparing kaiHEN...
@@ -259,7 +259,7 @@ Output: `civ-autoloader-nx.nro`. Copy it to the **Switch 1** SD card:
 Launch it from the Album (applet mode). The app shows:
 
 ```text
-civ-autoloader NX by sean v1.21 beta
+civ-autoloader NX by sean v1.3 beta
 press ZR: install CivSwitch
 press R: install autoloader (kaiHEN)
 ```
@@ -396,7 +396,7 @@ address-level detail. It is a build choice, not an input gesture.
 `packages/userland/version.json` is the single source of truth:
 
 ```json
-{"version": "1.2 beta"}
+{"version": "1.3 beta"}
 ```
 
 It feeds the chat payload banner, the persist payload banner, the NRO banner,
@@ -571,7 +571,7 @@ lobby.
 - **All single-player saves are replaced** by the installer.
 - **The embedded build has no TCP log.** Use the screen or a manual build.
 - **The Linux entry is tested** on hardware with the LDN fixes.
-- **The Switch 1 NRO 1.2 beta build is tested.** It uses the same save and
+- **The Switch 1 NRO 1.3 beta build is under test.** It uses the same save and
   protocol as the ESP32 path.
 - **The heap layout is calibrated.** The 500 KiB payload buffer, the worker
   roles, and the timing table are part of the exploit; changes need a full run.
