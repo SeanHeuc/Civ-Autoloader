@@ -24,15 +24,6 @@ ldn/panel_network.py     keeps the temporary LDN interface out of
 (GPL-3.0-only) and uses Kinnay's `ldn==0.0.21` (GPL-3.0). It keeps its own
 license terms.
 
-## Prebuilt package
-
-`make linux-package` builds `dist/civ-autoloader-linux-<version>.tar.gz`.
-It carries the driver, the LDN client, the prebuilt chat payload and both
-installer blobs, so the target machine does not need a repository checkout or
-an ESP-IDF build. Unzip it, put `prod.keys` next to `run.sh`, run `./setup.sh`
-once (it creates `ldn/.venv` and grants the network capabilities), then run
-`./run.sh`. Node.js 20+ and Python 3.12+ are still required.
-
 ## Setup
 
 ```sh

@@ -13,26 +13,14 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
+const { build } = require("../build-payload");
 
 const HERE = __dirname;
-// A release tarball carries chat-lines.json and blobs/ next to this file;
-// a repository checkout builds them on demand.
-const PACKAGED = fs.existsSync(path.join(HERE, "chat-lines.json"));
 const PROJECT = path.resolve(HERE, "..", "..", "..");
-const BLOBS = PACKAGED
-    ? path.join(HERE, "blobs")
-    : path.join(PROJECT, "packages", "firmware", "esp32", "blobs");
+const BLOBS = path.join(PROJECT, "packages", "firmware", "esp32", "blobs");
 const PYTHON = path.join(HERE, "ldn", ".venv", "bin", "python-ldn");
-const CHAT_LINES = PACKAGED
-    ? JSON.parse(fs.readFileSync(path.join(HERE, "chat-lines.json"), "utf8"))
-    : null;
-const buildPayload = PACKAGED ? null : require("../build-payload").build;
 
 function usage() {
-    const blobs = PACKAGED
-        ? "This package includes the blobs; put prod.keys next to this script."
-        : `Build the blobs first:
-  cd packages/firmware/esp32 && python3 tools/build_and_flash.py --keys prod.keys`;
     return `Usage: node index.js [options]
 
   --keys <file>      prod.keys (default ./prod.keys)
@@ -43,7 +31,8 @@ function usage() {
   --verbose          Packet and diagnostic logs
   --help             Show this text
 
-${blobs}`;
+Build the blobs first:
+  cd packages/firmware/esp32 && python3 tools/build_and_flash.py --keys prod.keys`;
 }
 
 function parseArgs(argv) {
@@ -143,7 +132,7 @@ async function main(argv = process.argv.slice(2)) {
     const assets = prepareAssets(opts);
     try {
         console.log("Building the chat payload...");
-        const lines = CHAT_LINES || (await buildPayload()).lines;
+        const { lines } = await build();
         console.log(`Payload ready (${lines.length} chat messages).`);
 
         const args = [
