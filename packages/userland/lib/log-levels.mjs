@@ -142,7 +142,10 @@ const STAGE_TWO = [
     // the one stage-two line a person has to act on, so it is a stage line and
     // not a detail: the bar starts moving and the header names what is being
     // waited for.
-    ["Awaiting payload at", "stage", 5, "Waiting for the payload..."],
+    // Keep the address on screen: the manual-payload operator has to type it
+    // into tcp-payload.py. Replacing the line with "Waiting for the payload..."
+    // hid the one detail that makes the mode usable.
+    ["Awaiting payload at", "stage", 5, null],
     ["Executing payload", "stage", 8, "Running the file-system payload..."],
     ["Preparing file-system access", "stage", 10,
         "Preparing file-system access..."],
