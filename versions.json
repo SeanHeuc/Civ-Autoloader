@@ -55,7 +55,7 @@
         "ro/source/mapping.cpp"
       ],
       "local_branch": "main",
-      "local_commit": "8e45abadca960090f0c9a9849855386a7f2ffe3c"
+      "local_commit": "f30990056088f18e5d8f6778816b59346fe0679f"
     }
   },
   "sdcard": {
@@ -85,8 +85,8 @@
     },
     "hen/main": {
       "project": "SeanHeuc/kaihen",
-      "sha256": "51f69f8e7958b828b7c79cef3208d21ee214fbe30e57e7acf94cfa7fbf9d700f",
-      "variant": "switch1-titles"
+      "sha256": "ee8605eeb18fe4de9e1cf651b2c03f3a8704476d9abb0aa984610eb682c85dd4",
+      "variant": "switch1-titles-rtld"
     },
     "ro/main": {
       "project": "SeanHeuc/kaihen",
