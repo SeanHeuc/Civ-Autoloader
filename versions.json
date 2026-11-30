@@ -55,7 +55,7 @@
         "ro/source/mapping.cpp"
       ],
       "local_branch": "main",
-      "local_commit": "f30990056088f18e5d8f6778816b59346fe0679f"
+      "local_commit": "a2ebcf5ebe78cc410582675010f48a5c7106498d"
     }
   },
   "sdcard": {
@@ -90,7 +90,7 @@
     },
     "ro/main": {
       "project": "SeanHeuc/kaihen",
-      "sha256": "9d6b25f0c062ac55b2bfc2a26059ba2f5eae308f3475de2347fa531cf1db7b55"
+      "sha256": "3178121b1517cfc084674f8cedbc3729cd73a0861580617ccfeacbf23f24afb2"
     },
     "bootstrap.bin": {
       "project": "SeanHeuc/kaihen",
