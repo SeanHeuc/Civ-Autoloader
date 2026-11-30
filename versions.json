@@ -24,8 +24,8 @@
     },
     "kaihen": {
       "url": "git@github.com:SeanHeuc/kaihen.git",
-      "bundle_release": "20261128.1",
-      "bundle_release_url": "https://github.com/SeanHeuc/kaihen/releases/tag/20261128.1",
+      "bundle_release": "20261130.1",
+      "bundle_release_url": "https://github.com/SeanHeuc/kaihen/releases/tag/20261130.1",
       "base_commit": "455b5ac3810d0eae2316472a84b724f68d19a90b",
       "patches": [
         ".github/workflows/release.yaml",
