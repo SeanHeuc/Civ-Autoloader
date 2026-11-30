@@ -29,12 +29,11 @@ static bool install_tested;
 // Whether the user has explicitly run a scan (pressed X). The startup
 // auto-scan does not set this, so the empty-scan hint waits for a manual scan.
 static bool user_scanned;
-// R / ZR with no lobby joined arms one of these: the next scan auto-joins when
-// there is exactly one room and starts the requested install right away.
+// R with no lobby joined arms this: the next scan auto-joins when there is
+// exactly one room and starts the install right away.
 typedef enum {
     Pending_None = 0,
     Pending_Autoloader,
-    Pending_Classic,
 } PendingAction;
 static PendingAction pending_action;
 
@@ -230,7 +229,7 @@ static void connect_selected(void) {
 
 // Send the loader, then stream the save over the still-open LDN link. The
 // caller must already have joined a lobby.
-static void run_install(InstallerKind kind) {
+static void run_install(void) {
     LdnIpv4Address host = networks[selected].nodes[0].ip_addr;
     game_result = game_send(true, show_progress);
     bool loader_sent = game_result.completed;
@@ -238,11 +237,8 @@ static void run_install(InstallerKind kind) {
     install_tested = false;
     if (!loader_sent) return;
 
-    show_install_progress(kind == InstallerKind_Classic
-                              ? "Installing CivSwitch loader save"
-                              : "Installing autoloader (kaiHEN) save",
-                          0, 0);
-    install_result = installer_run_over_ldn(host, kind, show_install_progress);
+    show_install_progress("Installing autoloader (kaiHEN) save", 0, 0);
+    install_result = installer_run_over_ldn(host, show_install_progress);
     install_tested = true;
     // The save is on the card once the console answers I:OK: no retry is
     // possible in this session, so drop LDN and show the result. Wait briefly
@@ -254,22 +250,20 @@ static void run_install(InstallerKind kind) {
     }
 }
 
-// R / ZR pressed with no lobby joined: start immediately when exactly one
-// room is visible, otherwise leave the action armed for the manual join.
+// R pressed with no lobby joined: start immediately when exactly one room is
+// visible, otherwise leave the action armed for the manual join.
 static void auto_join_pending(void) {
     if (pending_action == Pending_None || game_joined) return;
     if (network_count != 1) return;
     selected = 0;
     connect_selected();
     if (!game_joined) return;
-    PendingAction action = pending_action;
     pending_action = Pending_None;
-    run_install(action == Pending_Classic ? InstallerKind_Classic
-                                          : InstallerKind_Autoloader);
+    run_install();
 }
 
-static void request_install(PendingAction action) {
-    pending_action = action;
+static void request_install(void) {
+    pending_action = Pending_Autoloader;
     install_tested = false;
     user_scanned = true;
     scan_networks();
@@ -279,12 +273,9 @@ static void request_install(PendingAction action) {
 static void draw(void) {
     consoleClear();
     printf("%s v%s\n", APP_TITLE, APP_VERSION);
-    printf("press ZR: install CivSwitch\n");
     printf("press R: install autoloader (kaiHEN)\n\n");
     if (pending_action != Pending_None)
-        printf("Waiting: %s - scan and press A when one lobby shows.\n\n",
-               pending_action == Pending_Classic ? "ZR CivSwitch"
-                                                 : "R autoloader");
+        printf("Waiting: R autoloader - scan and press A when one lobby shows.\n\n");
     printf("%s: 0x%08X\n", last_operation, last_result);
     printf("Found %d LDN network(s)\n\n", network_count);
     if (network_count > 0) {
@@ -338,8 +329,8 @@ static void draw(void) {
     }
     printf("\n");
     printf("X scan  A join  Up/Down select\n");
-    printf("ZR install CivSwitch  R install autoloader (kaiHEN)\n");
-    printf("Both replace the Civ7 single-player saves.\n");
+    printf("R install autoloader (kaiHEN)\n");
+    printf("This replaces the Civ7 single-player saves.\n");
     printf("B leave  + exit\n");
     consoleUpdate(NULL);
 }
@@ -395,7 +386,7 @@ int main(int argc, char **argv) {
                 ldn_initialized = R_SUCCEEDED(rc);
                 if (ldn_initialized) scan_networks();
             }
-            // An armed R / ZR keeps looking: the room may show up late.
+            // An armed R keeps looking: the room may show up late.
             auto_join_pending();
             redraw = true;
         }
@@ -409,20 +400,11 @@ int main(int argc, char **argv) {
             if (game_joined) {
                 // Already in a lobby: install the autoloader save right here.
                 pending_action = Pending_None;
-                run_install(InstallerKind_Autoloader);
+                run_install();
             } else {
                 // No lobby: scan now and auto-join the only room if there is
                 // exactly one, then install without further input.
-                request_install(Pending_Autoloader);
-            }
-            redraw = true;
-        }
-        if ((keys & HidNpadButton_ZR)) {
-            if (game_joined) {
-                pending_action = Pending_None;
-                run_install(InstallerKind_Classic);
-            } else {
-                request_install(Pending_Classic);
+                request_install();
             }
             redraw = true;
         }
@@ -443,11 +425,8 @@ int main(int argc, char **argv) {
                     game_joined = game_result.completed;
                 }
                 if (game_joined && pending_action != Pending_None) {
-                    PendingAction action = pending_action;
                     pending_action = Pending_None;
-                    run_install(action == Pending_Classic
-                                    ? InstallerKind_Classic
-                                    : InstallerKind_Autoloader);
+                    run_install();
                 }
                 redraw = true;
             }

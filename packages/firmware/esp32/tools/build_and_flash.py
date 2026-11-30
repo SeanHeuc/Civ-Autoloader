@@ -65,6 +65,9 @@ def main() -> int:
     ap.add_argument("--debug", action="store_true",
                     help="debug build: stay in the lobby after an install so "
                          "the console's log lines keep arriving (BOOT leaves)")
+    ap.add_argument("--manual-payload", action="store_true",
+                    help="install the manual-payload save: Load Game mounts the "
+                         "panel and listens on TCP :9026 for tcp-payload.py")
     args = ap.parse_args()
 
     py = sys.executable
@@ -108,8 +111,13 @@ def main() -> int:
     run(payload_args)
     # Default install: the persistent autoloader save. The save runs the persist
     # standalone on the next Load Game; the same-session CFS stage is not used.
-    run([py, os.path.join(HERE, "make_persist_blobs.py"),
-         "--cfs", args.cfs])
+    # --manual-payload keeps that save but leaves the stage-two payload out, so
+    # the standalone mounts the panel and waits on TCP :9026 for tcp-payload.py.
+    persist_args = [py, os.path.join(HERE, "make_persist_blobs.py"),
+                    "--cfs", args.cfs]
+    if args.manual_payload:
+        persist_args.append("--manual-payload")
+    run(persist_args)
 
     if not args.no_build:
         # --debug turns the lobby hold on at compile time: the board then stays

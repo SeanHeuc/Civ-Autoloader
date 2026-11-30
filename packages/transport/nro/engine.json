@@ -18,7 +18,7 @@
     "blobs": "embedded in the NRO"
   },
   "provides": {
-    "stages": ["persist", "save"],
+    "stages": ["persist"],
     "confirmation": "I:OK"
   },
   "networkImpact": {

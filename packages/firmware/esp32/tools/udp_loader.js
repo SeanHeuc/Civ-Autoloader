@@ -379,10 +379,6 @@
                         } else {
                             await log(LOG_D + "stage hen skipped (no blob)");
                         }
-                    } else if (stage === "tcp") {
-                        await log(LOG_D + "leaving ldn network.");
-                        await log(LOG_D + "switching to TCP loader :9026");
-                        await remote_js_loader();
                     } else {
                         await log(LOG_D + "unknown stage " + stage);
                     }

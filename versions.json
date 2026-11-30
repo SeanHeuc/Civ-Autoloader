@@ -20,12 +20,12 @@
         "src/core/visuals.mjs"
       ],
       "local_branch": "main",
-      "local_commit": "5453aec4b60fa56637cce89beb96f1c5a4f6df34"
+      "local_commit": "f97458f80aaf21e74fc84144ad1065d73f6a2041"
     },
     "kaihen": {
       "url": "git@github.com:SeanHeuc/kaihen.git",
-      "bundle_release": "20261128.1",
-      "bundle_release_url": "https://github.com/SeanHeuc/kaihen/releases/tag/20261128.1",
+      "bundle_release": "20261130.1",
+      "bundle_release_url": "https://github.com/SeanHeuc/kaihen/releases/tag/20261130.1",
       "base_commit": "455b5ac3810d0eae2316472a84b724f68d19a90b",
       "patches": [
         ".github/workflows/release.yaml",
@@ -55,7 +55,7 @@
         "ro/source/mapping.cpp"
       ],
       "local_branch": "main",
-      "local_commit": "8e45abadca960090f0c9a9849855386a7f2ffe3c"
+      "local_commit": "1c9cada0729e91d9b0e219aec2b82fe6b0c8f71c"
     }
   },
   "sdcard": {
@@ -85,12 +85,12 @@
     },
     "hen/main": {
       "project": "SeanHeuc/kaihen",
-      "sha256": "51f69f8e7958b828b7c79cef3208d21ee214fbe30e57e7acf94cfa7fbf9d700f",
-      "variant": "switch1-titles"
+      "sha256": "a96e4a68b00f91aee99d5c3cf3809a3a78308e29a6e30551422add30c7f8c8da",
+      "variant": "switch1-titles-rtld"
     },
     "ro/main": {
       "project": "SeanHeuc/kaihen",
-      "sha256": "9d6b25f0c062ac55b2bfc2a26059ba2f5eae308f3475de2347fa531cf1db7b55"
+      "sha256": "3178121b1517cfc084674f8cedbc3729cd73a0861580617ccfeacbf23f24afb2"
     },
     "bootstrap.bin": {
       "project": "SeanHeuc/kaihen",

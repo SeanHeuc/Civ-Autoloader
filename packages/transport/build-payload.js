@@ -19,7 +19,7 @@
  *
  * Usage:
  *   node build-payload.js [--core path] [--loader path] [--out lines.json]
- *                         [--plain] [--no-ui]
+ *                         [--no-ui]
  *
  * Prints the line count. Without --out, writes the JSON array to stdout.
  */
@@ -33,7 +33,9 @@ const DEFAULT_CORE = path.join(USERLAND, "civswitch", "core.js");
 const DEFAULT_LOADER = path.join(PROJECT, "packages", "firmware", "esp32",
     "tools", "udp_loader.js");
 const CODEC = path.join(USERLAND, "tools", "payload-codec.cjs");
-const ENTRY = "        remote_js_loader();";
+// core.js no longer carries the classic TCP loader. The UDP receiver is
+// spliced in at this marker; the line is unique and never shipped on its own.
+const ENTRY = "        // UDP_LOADER_ENTRY";
 
 // lib/ modules are written as ES modules but must end up in the same scope as
 // core.js here, so their import/export keywords are flattened out.
@@ -91,9 +93,6 @@ function parseArgs(argv) {
             // Build without the surface at all, for isolating a hang: same
             // code, nothing touches the DOM.
             opts.ui = false;
-        } else if (arg === "--plain") {
-            // Leave remote_js_loader() in place: the loader opens TCP :9026.
-            opts.plain = true;
         } else if (arg === "--debug-ui") {
             // Debug build: show debug lines on the panel and stop filtering
             // the overlay's address-level detail. Normal builds leave this off.
@@ -107,17 +106,14 @@ function parseArgs(argv) {
     return opts;
 }
 
-async function build({ core, loader, plain, library: useLibrary = true, ui = true,
+async function build({ core, loader, library: useLibrary = true, ui = true,
     debugUi = process.env.CIV_DEBUG_UI === "1" } = {}) {
     const corePath = core || DEFAULT_CORE;
     const source = fs.readFileSync(corePath, "utf8");
-    let combined = source;
-    if (!plain) {
-        const loaderPath = loader || DEFAULT_LOADER;
-        if (source.split(ENTRY).length !== 2)
-            throw new Error(`Entry point ${JSON.stringify(ENTRY)} not found in ${corePath}`);
-        combined = source.replace(ENTRY, fs.readFileSync(loaderPath, "utf8"));
-    }
+    const loaderPath = loader || DEFAULT_LOADER;
+    if (source.split(ENTRY).length !== 2)
+        throw new Error(`Entry point ${JSON.stringify(ENTRY)} not found in ${corePath}`);
+    let combined = source.replace(ENTRY, fs.readFileSync(loaderPath, "utf8"));
     if (useLibrary) combined = library({ui, debugUi}) + "\n" + combined;
 
     // The codec is shared with the ESP32 build: same lines, same decoder.
@@ -134,7 +130,7 @@ async function main(argv = process.argv.slice(2)) {
     const opts = parseArgs(argv);
     if (opts.help) {
         console.log("Usage: node build-payload.js [--core path] [--loader path] " +
-            "[--out lines.json] [--plain] [--no-ui] [--debug-ui]");
+            "[--out lines.json] [--no-ui] [--debug-ui]");
         return 0;
     }
     const { lines, stats } = await build(opts);
