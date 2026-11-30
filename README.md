@@ -25,9 +25,9 @@ Stage 2 — autoload (once per boot)
 
 | Entry | Host | Status |
 |---|---|---|
-| **ESP32-S3** | fully offline board | **tested** — full auto, offline, Switch 2 23.0.1 |
-| **Switch 1 NRO** | second console | **testing** — 1.3 beta, Switch 2 23.0.1 |
-| **Linux PC** | Linux + Wi-Fi radio | **tested** — Linux LDN fixes |
+| **ESP32-S3** | fully offline board | full auto, offline, Switch 2 23.0.1 |
+| **Switch 1 NRO** | second console | Switch 2 23.0.1 |
+| **Linux PC** | Linux + Wi-Fi radio |  Linux LDN fixes |
 
 ## What you need
 
@@ -102,7 +102,7 @@ The helper uses the USB-JTAG reset sequence, so you should not need to press BOO
 The screen switches to the autoloader panel and runs:
 
 ```text
-Civ-Autoloader v1.3 beta by sean (build ...)
+Civ-Autoloader <version> by sean (build ...)
 Preparing file-system access...
 ...
 Preparing kaiHEN...
@@ -131,18 +131,16 @@ are needed. Both consoles must be close together (local wireless only).
 4. Launch it from the Album (applet mode). The app shows:
 
    ```text
-   civ-autoloader NX by sean v1.3 beta
-   press ZR: install CivSwitch
+   civ-autoloader NX by sean
    press R: install autoloader (kaiHEN)
    ```
 
 | Button | Save | What `Load Game` does next |
 |---|---|---|
-| **ZR** | standard CivSwitch save | the plain CivSwitch loader comes back on TCP `:9026` |
 | **R** | autoloader save | CivSwitchFS -> prepare kaiHEN -> boot hbmenu |
 
 5. Keep the Civ VII wireless lobby open on the Switch 2.
-6. Press **ZR** or **R**. With exactly one LDN room visible it joins and
+6. Press  **R**. With exactly one LDN room visible it joins and
    installs immediately; with several rooms, pick one with Up/Down and press
    **A**. Check that it is the Civ VII room.
 7. Wait for `Install finished`, close Civ VII, reopen it, and `Load Game`.
@@ -189,6 +187,10 @@ mode, logs, and every internal detail are in
 - [`docs/flashing.md`](docs/flashing.md) — flashing and first run
 - [`docs/compatibility.md`](docs/compatibility.md) — supported firmware
 - [`docs/architecture.md`](docs/architecture.md) — two-stage flow
+
+## Standing on the shoulders of giants
+
+see [`CREDITS.md`](CREDITS.md).
 
 ## License
 

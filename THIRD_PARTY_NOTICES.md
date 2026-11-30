@@ -13,7 +13,7 @@ Each component keeps its own license.
 | libkaihen | ISC | `third_party/kaihen/libkaihen` |
 | ounce-hbloader | ISC | `packages/sdcard/vendor/game/main` |
 | ounce-hbmenu | ISC | `packages/sdcard/vendor/hbmenu.nro` |
-| ftpd | Unlicense | `packages/sdcard/vendor/plugins/ftpd.nso` |
+| ftpd | Unlicense | `packages/sdcard/vendor/plugins/ftpd.nso`; vendored in OunceShell (`switch2/third_party/ftpd`, from `mtheall/ftpd` v2.3.1) |
 | libnx | ISC | devkitPro |
 | libounce | ISC | devkitPro / ounce-devkit |
 | CivSwitchLDN | GPL-3.0-only | ESP32 LDN transport (`main/civ7.c`, `main/main.c`); `packages/transport/linux/ldn` |
@@ -28,7 +28,7 @@ Each component keeps its own license.
 |---|---|
 | ESP-IDF | Apache-2.0 |
 | esptool | GPL-2.0-or-later |
-| Node.js / npm / esbuild / terser | MIT / ISC / Apache-2.0 |
+| Node.js / npm / esbuild / terser | MIT / Artistic-2.0 / MIT / BSD-2-Clause |
 | devkitPro portlibs | see `packages/sdcard/licenses/` |
 
 ## License boundary
@@ -52,4 +52,5 @@ Each component keeps its own license.
   own directory.
 
 The full license texts shipped with the SD card are in
-`packages/sdcard/licenses/`.
+`packages/sdcard/licenses/`; the ESP32 package also ships the ESP-IDF
+Apache-2.0 text in its `LICENSES/` directory.

@@ -29,6 +29,7 @@ NOTICES = os.path.join(PROJECT, "THIRD_PARTY_NOTICES.md")
 GPL = os.path.join(PROJECT, "packages", "transport", "linux",
                    "LICENSE-CivSwitchLDN-GPL-3.0.txt")
 AGPL = os.path.join(ROOT, "LICENSE-AGPL-3.0.txt")
+APACHE = os.path.join(ROOT, "LICENSE-APACHE-2.0.txt")
 
 IMAGES = [
     ("build/bootloader/bootloader.bin", "bootloader.bin"),
@@ -129,12 +130,14 @@ def main() -> int:
     shutil.copy2(NOTICES, os.path.join(folder, "THIRD_PARTY_NOTICES.md"))
     shutil.copy2(GPL, os.path.join(folder, "LICENSES", "GPL-3.0.txt"))
     shutil.copy2(AGPL, os.path.join(folder, "LICENSES", "AGPL-3.0.txt"))
+    shutil.copy2(APACHE, os.path.join(folder, "LICENSES", "Apache-2.0.txt"))
     with open(os.path.join(folder, "README.txt"), "w", encoding="utf-8") as fh:
         fh.write(readme_text(name))
 
     checksummed = [target for _, target in IMAGES + EXTRAS]
     checksummed += ["README.txt", "LICENSE", "THIRD_PARTY_NOTICES.md",
-                    "LICENSES/GPL-3.0.txt", "LICENSES/AGPL-3.0.txt"]
+                    "LICENSES/GPL-3.0.txt", "LICENSES/AGPL-3.0.txt",
+                    "LICENSES/Apache-2.0.txt"]
     with open(os.path.join(folder, "SHA256SUMS"), "w", encoding="utf-8") as fh:
         for target in checksummed:
             fh.write(f"{sha256(os.path.join(folder, target))}  {target}\n")
