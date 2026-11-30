@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#ffffff"/>
+
+  <!-- signal waves -->
+  <g fill="none" stroke="#e85d5d" stroke-width="9" stroke-linecap="round">
+    <path d="M80 170A26 26 0 0 1 106 144"/>
+    <path d="M60 170A46 46 0 0 1 106 124"/>
+    <path d="M40 170A66 66 0 0 1 106 104"/>
+    <path d="M406 144A26 26 0 0 1 432 170"/>
+    <path d="M406 124A46 46 0 0 1 452 170"/>
+    <path d="M406 104A66 66 0 0 1 472 170"/>
+  </g>
+
+  <g transform="translate(0 6)">
+    <!-- console body -->
+    <rect x="96" y="167" width="320" height="178" rx="18" fill="#2b2b2b" stroke="#111111" stroke-width="7"/>
+
+    <!-- screen -->
+    <rect x="121" y="179" width="270" height="152" rx="10" fill="#1b1b1b" stroke="#3a3a3a" stroke-width="3"/>
+    <path d="M131 321V189H381" fill="none" stroke="#454545" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+
+    <!-- joy-cons -->
+    <path d="M106 169A8 8 0 0 0 98 161L66 161A30 30 0 0 0 36 191L36 321A30 30 0 0 0 66 351L98 351A8 8 0 0 0 106 343Z" fill="#25c4e8" stroke="#111111" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M406 169A8 8 0 0 1 414 161L446 161A30 30 0 0 1 476 191L476 321A30 30 0 0 1 446 351L414 351A8 8 0 0 1 406 343Z" fill="#ff6b6b" stroke="#111111" stroke-width="7" stroke-linejoin="round"/>
+
+    <!-- left controls -->
+    <rect x="62" y="183" width="18" height="5" rx="2.5" fill="#111111"/>
+    <circle cx="71" cy="212" r="14" fill="#111111"/>
+    <circle cx="71" cy="212" r="9" fill="#2e2e2e"/>
+    <g fill="#111111">
+      <circle cx="71" cy="252" r="6"/>
+      <circle cx="59" cy="264" r="6"/>
+      <circle cx="83" cy="264" r="6"/>
+      <circle cx="71" cy="276" r="6"/>
+    </g>
+    <rect x="63" y="310" width="16" height="16" rx="4" fill="#111111"/>
+
+    <!-- right controls -->
+    <rect x="433" y="185" width="16" height="5" rx="2.5" fill="#111111"/>
+    <rect x="438.5" y="179.5" width="5" height="16" rx="2.5" fill="#111111"/>
+    <g fill="#111111">
+      <circle cx="441" cy="214" r="6"/>
+      <circle cx="429" cy="226" r="6"/>
+      <circle cx="453" cy="226" r="6"/>
+      <circle cx="441" cy="238" r="6"/>
+    </g>
+    <circle cx="441" cy="282" r="14" fill="#111111"/>
+    <circle cx="441" cy="282" r="9" fill="#2e2e2e"/>
+    <circle cx="441" cy="326" r="7" fill="#111111"/>
+  </g>
+  <text x="256" y="417" text-anchor="middle" font-family="'Avenir Next','Helvetica Neue',Arial,sans-serif" font-size="46" font-weight="700" letter-spacing="0.5" fill="#1f1f1f">Civ-Autoloader</text>
+</svg>
