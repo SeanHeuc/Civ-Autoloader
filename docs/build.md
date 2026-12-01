@@ -112,19 +112,12 @@ changed → rebuild and reinstall the save** (the standalone lives in the save).
 
 ## SD card
 
-```sh
-python3 packages/sdcard/stage.py
-```
+The release does **not** ship an SD zip. Download kaiHEN separately and copy
+its `sdcard/` contents to the root of the SD card.
 
-Copy `packages/sdcard/contents/*` to the root of the SD card. The local staging
-keeps optional test plugins.
-
-For the release zip (which excludes local-only plugins):
-
-```sh
-python3 packages/sdcard/tools/make_package.py
-# dist/civ-autoloader-sd-<version>.zip
-```
+For local testing, `packages/sdcard/stage.py` still stages the pinned kaiHEN
+files from `packages/sdcard/vendor/`; the release build does not use that
+staging. There is no release SD zip.
 
 ## kaiHEN (optional)
 

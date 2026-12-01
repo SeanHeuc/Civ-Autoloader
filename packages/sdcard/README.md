@@ -1,5 +1,9 @@
 # sdcard
 
+> Civ-Autoloader releases no longer ship an SD zip or bundle kaiHEN. This
+> folder is the local test staging. For a release, download kaiHEN and copy
+> its `sdcard/` contents to the card instead.
+
 ```text
 vendor/                 pinned prebuilt files (tracked)
   hbmenu.nro            ounce-hbmenu (kaiHEN 20261128.1)
@@ -9,7 +13,6 @@ vendor/                 pinned prebuilt files (tracked)
   bootstrap.bin         kaiHEN bootstrap
   lib/*.so              kaiHEN 20261128.1 shared libraries
   system.json           kaiHEN library versions
-  hen-options.txt       kaiHEN options
   ounceshell/ounceshell.nro  OunceShell app (kaiHEN 20261128.1)
   plugins/ftpd.nso      optional local FTP plugin (not in the release zip)
 licenses/               third-party license texts
@@ -33,7 +36,7 @@ The resulting SD layout:
 /kaihen/bin/ro/main
 /kaihen/lib/...
 /kaihen/system.json
-/kaihen/hen-options.txt
+/kaihen/config/kaihen.ini   (optional user settings)
 /switch/ounceshell/ounceshell.nro
 /kaihen/plugins/ftpd.nso   (optional, local test only)
 /licenses/...
@@ -48,22 +51,10 @@ Update `game/main` from the release SD zip when this changes.
 
 ## Switch 1 titles
 
-`hen/main` carries the [kaihen-switch1-titles][s1] change: holding R on a
-Switch 1 game opens hbmenu in that game's process, without needing a Switch 2
-game first. Stock HEN only armed Switch 2 content attributes, so an R-held
-Switch 1 launch just started the game.
-
-The first R-launch of a Switch 1 game builds the shared donor package on the
-console (`/kaihen/bin/s1/default.nsp`, about 15 seconds, the game starts
-normally while it is written). Every R-launch after that opens hbmenu. The
-package contains that game's own code, so it is built from your copy and is
-not something to share. A game can also have its own package at
-`/kaihen/bin/s1/<program ID>.nsp`, which HEN prefers. HEN records the
-hbloader's hash in `/kaihen/bin/s1/default.stamp`; when `game/main` changes,
-it clears every donor on the next boot so the next R-launch rebuilds them.
-Delete a donor file yourself to force a rebuild for the same hbloader.
-
-[s1]: https://github.com/ignotusbucius/kaihen-switch1-titles
+`hen/main` uses the rtld path: holding R on a 64-bit Switch 1 game, or on a
+Switch 2 Edition that runs as one, opens hbmenu through nx-hbloader as the
+game's `rtld`. No donor package is built and no game code is copied to the
+SD card. A 32-bit Switch 1 game starts normally.
 
 ## LayeredFS
 

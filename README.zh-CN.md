@@ -26,7 +26,7 @@ kaiHEN。
 | 入口 | 主机 | 状态 |
 |---|---|---|
 | **ESP32-S3** | 完全离线的板子 | **已测试** — 全自动、离线、Switch 2 23.0.1 |
-| **Switch 1 NRO** | 第二台破解 Switch 1 | **测试中** — 1.3 beta、Switch 2 23.0.1 |
+| **Switch 1 NRO** | 第二台破解 Switch 1 | **已测试** — 1.5、Switch 2 23.0.1 |
 | **Linux PC** | Linux + Wi-Fi 网卡 | **已测试** — Linux LDN 修复 |
 
 ## 你需要什么
@@ -38,27 +38,37 @@ kaiHEN。
 | 安装主机 | **ESP32-S3（16 MB flash）** 板，**或**一台已破解的 Switch 1 |
 | 密钥 | ESP32 路径需要你自己的 `prod.keys`；NRO 不需要 |
 | SD 卡 | 推荐 microSD Express；支持 exFAT 就用 exFAT，否则 FAT32 |
+| kaiHEN | **20261127.1 以上**；推荐我们的 [latest](https://github.com/SeanHeuc/kaihen/releases/tag/latest)（20261201.2）。需要单独下载；本 release 不再内置 kaiHEN。 |
 
-SD 卡里需要 `hbmenu.nro` 和 `kaihen/` 文件，release 的 SD 压缩包已经包含。
+SD 卡里需要 `hbmenu.nro` 和 `kaihen/` 文件，来自单独的 kaiHEN release，不在本 release 里。
 
 ## 快速开始 — ESP32（推荐）
 
 ### 1. 下载 release 文件
 
-从 release 页面下载：
+从本 release 页面下载：
 
 ```text
 civ-autoloader-esp32-<version>.zip   预编译 ESP32 固件 + 刷写脚本
-civ-autoloader-sd-<version>.zip      SD 卡内容
+civ-autoloader-nx.nro                Switch 1 安装器
 SHA256SUMS.txt                       可选校验
 ```
+
+另外从 kaiHEN 的
+[latest release](https://github.com/SeanHeuc/kaihen/releases/tag/latest)
+（当前 20261201.2）单独下载 kaiHEN。本 release **不再内置 kaiHEN**。
 
 另外需要你自己的 `prod.keys`（从你的 Switch 1 导出）。ESP32 预编译包里
 **不含任何 key**。
 
 ### 2. 准备 SD 卡
 
-解压 `civ-autoloader-sd-<version>.zip`，把里面的**内容**复制到 SD 卡根目录：
+解压 kaiHEN release，把它 `sdcard/` 目录里的**内容**复制到 Switch 2 SD 卡
+根目录。如果包里没有 `kaihen/bootstrap.bin`，把 kaiHEN 压缩包根目录的
+`bootstrap.bin` 复制到那里。我们的 kaiHEN 20261201.2 已经把它放在
+`sdcard/kaihen/bootstrap.bin`。
+
+SD 卡至少需要：
 
 ```text
 /hbmenu.nro
@@ -66,12 +76,12 @@ SHA256SUMS.txt                       可选校验
 /kaihen/bin/hen/main
 /kaihen/bin/ro/main
 /kaihen/bin/game/main
-/kaihen/hen-options.txt
-/licenses/...
+/kaihen/lib/...
+/kaihen/system.json
 ```
 
-`kaihen/hen-options.txt` 和 `licenses/` 也在压缩包里。在 `Load Game` **之前**
-把卡插入 Switch 2。
+如果使用 Switch 1 NRO，再把 `civ-autoloader-nx.nro` 复制到
+`/switch/civ-autoloader-nx.nro`。在 `Load Game` **之前**把卡插入 Switch 2。
 
 ### 3. 刷写板子
 
@@ -113,7 +123,7 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
 屏幕会切到 autoloader 面板并运行：
 
 ```text
-Civ-Autoloader v1.3 beta by sean (build ...)
+Civ-Autoloader v1.5 by sean (build ...)
 Preparing file-system access...
 ...
 Preparing kaiHEN...
@@ -137,23 +147,21 @@ Autoloader finished. You can close Civ7 now.
    /switch/civ-autoloader-nx.nro
    ```
 
-3. 确认 **Switch 2** 的 SD 卡里有 SD 压缩包里的 `hbmenu.nro` 和 `kaihen/`
-   文件；第二阶段用的是这张卡。
+3. 确认 **Switch 2** 的 SD 卡里有 kaiHEN 的文件（来自 kaiHEN release，不是
+   本 release）；第二阶段用的是这张卡。
 4. 从 Album 启动（applet 模式）。界面显示：
 
    ```text
-   civ-autoloader NX by sean v1.3 beta
-   press ZR: install CivSwitch
+   civ-autoloader NX by sean v1.5
    press R: install autoloader (kaiHEN)
    ```
 
 | 按键 | 写入的存档 | 下一次 `Load Game` |
 |---|---|---|
-| **ZR** | 标准 CivSwitch 存档 | 回到普通 CivSwitch loader，TCP `:9026` |
 | **R** | autoloader 存档 | CivSwitchFS -> 准备 kaiHEN -> 启动 hbmenu |
 
 5. 在 Switch 2 上保持 Civ VII 无线 lobby 打开。
-6. 按 **ZR** 或 **R**。只看到一个 LDN 房间时会自动加入并安装；看到多个房间
+6. 按 **R**。只看到一个 LDN 房间时会自动加入并安装；看到多个房间
    时用 Up/Down 选择，按 **A**。请确认是 Civ VII 的房间。
 7. 等 `Install finished`，完全关闭 Civ VII，重新打开并 `Load Game`。
 
@@ -162,7 +170,7 @@ mode（按住 R 覆盖启动），除非被覆盖的标题就是 Civ VII。
 
 ## 游戏 mod
 
-kaiHEN 20261128.1 内置 LayeredFS。把游戏 mod 放在 SD 卡的
+kaiHEN 20261128.1 以上内置 LayeredFS；推荐使用的 20261201.2 也包含。把游戏 mod 放在 SD 卡的
 `/kaihen/contents/<folder ID>/` 下，目录结构和 Atmosphère 一样：
 `romfs/`、`exefs/`、`exefs.nsp`，以及 `kaihen/exefs_patches/` 或
 `kaihen/nro_patches/` 下的 IPS patch。Switch 2 游戏用 `04` 程序 ID，最后三位

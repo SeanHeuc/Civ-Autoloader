@@ -8,8 +8,14 @@ Working path:
 CivSwitch userland -> CivSwitchFS -> kaiHEN -> hbmenu
 ```
 
-The CFS overlay and kaiHEN binaries in this repository are the tested
-combination.
+The autoloader works with kaiHEN **20261127.1 or newer**. The tested and
+recommended combination is our [kaiHEN latest](https://github.com/SeanHeuc/kaihen/releases/tag/latest),
+currently **20261201.2**.
+
+kaiHEN is **not bundled** with Civ-Autoloader. Download it separately and copy
+its `sdcard/` contents to the SD card. The autoloader needs
+`/kaihen/bootstrap.bin`, `/kaihen/bin/hen/main`, `/kaihen/bin/ro/main` and
+`/kaihen/bin/game/main`; the kaiHEN release provides them.
 
 ## Other firmware
 

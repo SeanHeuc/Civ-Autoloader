@@ -38,26 +38,49 @@ Stage 2 — autoload (once per boot)
 | Host | an **ESP32-S3 (16 MB flash)** board, **or** a Switch 1 with homebrew |
 | Keys | your own `prod.keys` for the ESP32 path; the NRO does not need it |
 | SD card | microSD Express recommended; general microSD cards also work. Use exFAT if supported, otherwise FAT32. |
+| kaiHEN | **20261127.1 or newer**; our [latest](https://github.com/SeanHeuc/kaihen/releases/tag/latest) (20261201.2) is recommended. Download it separately; this release does not bundle kaiHEN. |
 
 
 ## Quick start — ESP32 (recommended)
 
 ### 1. Download the release files
 
-From the release page:
+From this release page:
 
 ```text
 civ-autoloader-esp32-<version>.zip   prebuilt ESP32 firmware + flash helper
-civ-autoloader-sd-<version>.zip      SD card contents
+civ-autoloader-nx.nro                installer for a Switch 1 host
+SHA256SUMS.txt                       optional checksums
 ```
+
+Download kaiHEN separately from its
+[latest release](https://github.com/SeanHeuc/kaihen/releases/tag/latest)
+(currently 20261201.2). This release **does not bundle kaiHEN**.
 
 You also need your own `prod.keys` (dumped from your Switch 1). The ESP32
 package itself contains **no keys**.
 
 ### 2. Prepare the SD card
 
-Unzip `civ-autoloader-sd-<version>.zip` and copy its **contents** to the root
-of the SD card.
+Unzip the kaiHEN release and copy the **contents of its `sdcard/` folder** to
+the root of the Switch 2 SD card. If the package does not already include
+`kaihen/bootstrap.bin`, copy the kaiHEN zip's root `bootstrap.bin` there.
+Our kaiHEN 20261201.2 package includes it under `sdcard/kaihen/bootstrap.bin`.
+
+The SD card needs at least:
+
+```text
+/hbmenu.nro
+/kaihen/bootstrap.bin
+/kaihen/bin/hen/main
+/kaihen/bin/ro/main
+/kaihen/bin/game/main
+/kaihen/lib/...
+/kaihen/system.json
+```
+
+If you use the Switch 1 NRO host, also copy `civ-autoloader-nx.nro` to
+`/switch/civ-autoloader-nx.nro`.
 
 ### 3. Flash the board
 
@@ -126,8 +149,8 @@ are needed. Both consoles must be close together (local wireless only).
    /switch/civ-autoloader-nx.nro
    ```
 
-3. Make sure the **Switch 2** SD card has the `hbmenu.nro` and `kaihen/`
-   files from the SD zip; that is what stage two uses.
+3. Make sure the **Switch 2** SD card has the kaiHEN files (from the kaiHEN
+   release, not this one); that is what stage two uses.
 4. Launch it from the Album (applet mode). The app shows:
 
    ```text
@@ -151,7 +174,8 @@ itself.
 
 ## Game mods
 
-kaiHEN 20261128.1 includes LayeredFS. Put a game's mods in
+kaiHEN 20261128.1 or newer includes LayeredFS; our recommended 20261201.2
+includes it. Put a game's mods in
 `/kaihen/contents/<folder ID>/` on the SD card, in the same layout as
 Atmosphère: `romfs/`, `exefs/`, `exefs.nsp`, and `kaihen/exefs_patches/` or
 `kaihen/nro_patches/` for IPS patches. A Switch 2 game uses its `04` program

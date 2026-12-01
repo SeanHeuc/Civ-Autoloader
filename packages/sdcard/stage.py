@@ -38,8 +38,6 @@ def main() -> int:
          os.path.join(CONTENTS, "kaihen", "bootstrap.bin"))
     copy(os.path.join(VENDOR, "system.json"),
          os.path.join(CONTENTS, "kaihen", "system.json"))
-    copy(os.path.join(VENDOR, "hen-options.txt"),
-         os.path.join(CONTENTS, "kaihen", "hen-options.txt"))
     optional(os.path.join(VENDOR, "plugins", "ftpd.nso"),
              os.path.join(CONTENTS, "kaihen", "plugins", "ftpd.nso"))
     shutil.copytree(os.path.join(VENDOR, "lib"),
