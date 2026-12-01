@@ -9,7 +9,7 @@ recommended release link**:
 ## kaiHEN compatibility
 
 - **Minimum:** kaiHEN 20261127.1.
-- **Recommended:** our [kaiHEN latest](https://github.com/SeanHeuc/kaihen/releases/tag/latest),
+- **Recommended:** our [kaiHEN latest](https://github.com/SeanHeuc/kaihen/releases/latest),
   currently 20261201.2.
 ```
 
@@ -22,7 +22,7 @@ The values live in `versions.json` under `upstream.kaihen`:
 ```json
 "minimum_release": "20261127.1",
 "recommended_release": "20261201.2",
-"recommended_release_url": "https://github.com/SeanHeuc/kaihen/releases/tag/latest"
+"recommended_release_url": "https://github.com/SeanHeuc/kaihen/releases/latest"
 ```
 
 Update both fields whenever the recommended kaiHEN changes, then use them in

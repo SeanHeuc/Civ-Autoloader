@@ -38,7 +38,7 @@ Stage 2 — autoload (once per boot)
 | Host | an **ESP32-S3 (16 MB flash)** board, **or** a Switch 1 with homebrew |
 | Keys | your own `prod.keys` for the ESP32 path; the NRO does not need it |
 | SD card | microSD Express recommended; general microSD cards also work. Use exFAT if supported, otherwise FAT32. |
-| kaiHEN | **20261127.1 or newer**; our [latest](https://github.com/SeanHeuc/kaihen/releases/tag/latest) (20261201.2) is recommended. Download it separately; this release does not bundle kaiHEN. |
+| kaiHEN | **20261127.1 or newer**; our [latest](https://github.com/SeanHeuc/kaihen/releases/latest) (20261201.2) is recommended. Download it separately; this release does not bundle kaiHEN. |
 
 
 ## Quick start — ESP32 (recommended)
@@ -54,7 +54,7 @@ SHA256SUMS.txt                       optional checksums
 ```
 
 Download kaiHEN separately from its
-[latest release](https://github.com/SeanHeuc/kaihen/releases/tag/latest)
+[latest release](https://github.com/SeanHeuc/kaihen/releases/latest)
 (currently 20261201.2). This release **does not bundle kaiHEN**.
 
 You also need your own `prod.keys` (dumped from your Switch 1). The ESP32

@@ -9,7 +9,7 @@ CivSwitch userland -> CivSwitchFS -> kaiHEN -> hbmenu
 ```
 
 The autoloader works with kaiHEN **20261127.1 or newer**. The tested and
-recommended combination is our [kaiHEN latest](https://github.com/SeanHeuc/kaihen/releases/tag/latest),
+recommended combination is our [kaiHEN latest](https://github.com/SeanHeuc/kaihen/releases/latest),
 currently **20261201.2**.
 
 kaiHEN is **not bundled** with Civ-Autoloader. Download it separately and copy

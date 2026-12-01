@@ -38,7 +38,7 @@ kaiHEN。
 | 安装主机 | **ESP32-S3（16 MB flash）** 板，**或**一台已破解的 Switch 1 |
 | 密钥 | ESP32 路径需要你自己的 `prod.keys`；NRO 不需要 |
 | SD 卡 | 推荐 microSD Express；支持 exFAT 就用 exFAT，否则 FAT32 |
-| kaiHEN | **20261127.1 以上**；推荐我们的 [latest](https://github.com/SeanHeuc/kaihen/releases/tag/latest)（20261201.2）。需要单独下载；本 release 不再内置 kaiHEN。 |
+| kaiHEN | **20261127.1 以上**；推荐我们的 [latest](https://github.com/SeanHeuc/kaihen/releases/latest)（20261201.2）。需要单独下载；本 release 不再内置 kaiHEN。 |
 
 SD 卡里需要 `hbmenu.nro` 和 `kaihen/` 文件，来自单独的 kaiHEN release，不在本 release 里。
 
@@ -55,7 +55,7 @@ SHA256SUMS.txt                       可选校验
 ```
 
 另外从 kaiHEN 的
-[latest release](https://github.com/SeanHeuc/kaihen/releases/tag/latest)
+[latest release](https://github.com/SeanHeuc/kaihen/releases/latest)
 （当前 20261201.2）单独下载 kaiHEN。本 release **不再内置 kaiHEN**。
 
 另外需要你自己的 `prod.keys`（从你的 Switch 1 导出）。ESP32 预编译包里
