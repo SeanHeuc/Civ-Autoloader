@@ -54,8 +54,8 @@
         "ro/source/fs_memory.cpp",
         "ro/source/mapping.cpp"
       ],
-      "local_branch": "main",
-      "local_commit": "1c9cada0729e91d9b0e219aec2b82fe6b0c8f71c"
+      "local_branch": "1.5",
+      "local_commit": "965439bc5538eccb43704dd481b077b639748cbc"
     }
   },
   "sdcard": {
