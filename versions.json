@@ -24,8 +24,8 @@
     },
     "kaihen": {
       "url": "git@github.com:SeanHeuc/kaihen.git",
-      "bundle_release": "20261130.1",
-      "bundle_release_url": "https://github.com/SeanHeuc/kaihen/releases/tag/20261130.1",
+      "bundle_release": "20261201.1",
+      "bundle_release_url": "https://github.com/SeanHeuc/kaihen/releases/tag/20261201.1",
       "base_commit": "455b5ac3810d0eae2316472a84b724f68d19a90b",
       "patches": [
         ".github/workflows/release.yaml",
@@ -85,8 +85,8 @@
     },
     "hen/main": {
       "project": "SeanHeuc/kaihen",
-      "sha256": "a96e4a68b00f91aee99d5c3cf3809a3a78308e29a6e30551422add30c7f8c8da",
-      "variant": "switch1-titles-rtld"
+      "sha256": "a64423dbc93446ef0859012d777294bafda6f9c740a2152ddbe42c0fcb4de663",
+      "variant": "switch1-titles-rtld-whole-romfs"
     },
     "ro/main": {
       "project": "SeanHeuc/kaihen",
@@ -108,7 +108,7 @@
     "system.json": {
       "project": "SeanHeuc/kaihen",
       "release": "kaiHEN-20261128.1",
-      "sha256": "0aaaaf8fe40a8b742f1ba054f0530e9286e5787aaf6a305dbd337135e4e198d1"
+      "sha256": "12d6038b2b508c1071f24547b1c2a21f5a3d8f3a2eed7d994643eb0c0c6ff6f6"
     }
   }
 }
