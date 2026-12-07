@@ -4,6 +4,7 @@
  */
 #include <stdint.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 
@@ -11,6 +12,7 @@
 #include "freertos/task.h"
 #include "freertos/semphr.h"
 #include "esp_log.h"
+#include "esp_random.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "esp_private/wifi.h"
@@ -335,6 +337,15 @@ bool civ7_run(void) {
 
     send_arp();
 
+    /* One identity/name per pass, random per run. A console that once blocked
+     * or muted a fixed name hides every later run's chat while the player
+     * still shows as joined, so the suffix is never reused. */
+    char name[16];
+    snprintf(name, sizeof(name), "autoloader-%04X",
+             (unsigned)(esp_random() & 0xffff));
+    size_t name_len = strlen(name);
+    ESP_LOGI(TAG, "joining as %s", name);
+
     /* FireCONN, retried until FireRPLY/NetWelcome */
     for (int attempt = 0; attempt < 6 && !s_welcome; attempt++) {
         static const uint8_t CONN[8] = {0x4E,0x4E,0x4F,0x43,0x65,0x72,0x69,0x46};
@@ -346,8 +357,8 @@ bool civ7_run(void) {
         /* 4 zero bytes at 24 */
         uint8_t *intro = body + 28;
         put_u32le(intro, 0);                        /* intro id */
-        memcpy(intro + 4, "Civ7-PC", 7);            /* identity (64) */
-        memcpy(intro + 4 + 64, "Civ7-PC", 7);       /* name (64) */
+        memcpy(intro + 4, name, name_len);          /* identity (64) */
+        memcpy(intro + 4 + 64, name, name_len);     /* name (64) */
         put_u32le(intro + 4 + 128, 6);              /* field84 */
         intro[4 + 132] = 0;                         /* flag */
         put_u32le(intro + 4 + 133, 0);              /* extra len */
