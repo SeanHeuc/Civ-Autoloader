@@ -434,6 +434,8 @@ static Result backup_original(SaveContext *context, const SaveInfo *info,
 static Result write_image(SaveContext *context, const u8 *image, u32 image_size,
                           progress_fn progress, void *progress_ctx,
                           char *error, size_t error_size) {
+    // A fresh profile may not have the directory yet.
+    fsFsCreateDirectory(&context->fs, SAVE_DIR);
     fsFsDeleteFile(&context->fs, TMP_PATH);
 
     Result rc = fsFsCreateFile(&context->fs, TMP_PATH, image_size, 0);
