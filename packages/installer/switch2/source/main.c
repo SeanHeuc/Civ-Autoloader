@@ -698,11 +698,17 @@ static Result replace_temp_save(SaveContext *context, char *error, size_t error_
 // Writes one embedded image. The old save is moved to a transient .bak for
 // the rename window; the temp file is renamed over the save only after every
 // chunk is on disk, and the .bak is removed on success.
+static void ensure_save_directories(SaveContext *context) {
+    // A fresh save container has no /saves at all. fsFsCreateDirectory does
+    // not recurse, so create each level; exists is expected and ignored.
+    fsFsCreateDirectory(&context->fs, "/saves");
+    fsFsCreateDirectory(&context->fs, SAVE_DIR);
+}
+
 static Result write_image(SaveContext *context, const u8 *image, u32 image_size,
                           progress_fn progress, void *progress_ctx,
                           char *error, size_t error_size) {
-    // A fresh profile may not have the directory yet.
-    fsFsCreateDirectory(&context->fs, SAVE_DIR);
+    ensure_save_directories(context);
     fsFsDeleteFile(&context->fs, TMP_PATH);
 
     Result rc = fsFsCreateFile(&context->fs, TMP_PATH, image_size, 0);
@@ -919,7 +925,7 @@ static Result restore_backup(SaveContext *context, const BackupEntry *entry,
         return 1;
     }
 
-    fsFsCreateDirectory(&context->fs, SAVE_DIR);
+    ensure_save_directories(context);
     fsFsDeleteFile(&context->fs, TMP_PATH);
     rc = copy_between_fs(&sd, entry->file, &context->fs, TMP_PATH,
                          progress, progress_ctx, error, error_size);
