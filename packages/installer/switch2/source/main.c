@@ -251,6 +251,65 @@ static void save_context_close(SaveContext *context) {
     memset(context, 0, sizeof(*context));
 }
 
+static void civ7_save_limits(u64 *save_size, u64 *journal_size, u64 *owner_id) {
+    *save_size = 64ULL * 1024 * 1024;
+    *journal_size = 0;
+    *owner_id = CIV7_TITLE_ID;
+
+    if (R_FAILED(nsInitialize()))
+        return;
+
+    static NsApplicationControlData control;
+    u64 actual_size = 0;
+    Result rc = nsGetApplicationControlData(NsApplicationControlSource_Storage,
+                                            CIV7_TITLE_ID, &control,
+                                            sizeof(control), &actual_size);
+    if (R_SUCCEEDED(rc)) {
+        if (control.nacp.user_account_save_data_size)
+            *save_size = control.nacp.user_account_save_data_size;
+        else if (control.nacp.user_account_save_data_size_max)
+            *save_size = control.nacp.user_account_save_data_size_max;
+
+        if (control.nacp.user_account_save_data_journal_size)
+            *journal_size = control.nacp.user_account_save_data_journal_size;
+        else if (control.nacp.user_account_save_data_journal_size_max)
+            *journal_size = control.nacp.user_account_save_data_journal_size_max;
+
+        if (control.nacp.save_data_owner_id)
+            *owner_id = control.nacp.save_data_owner_id;
+    }
+    nsExit();
+}
+
+static Result create_civ7_save_data(const AccountUid *uid, char *error, size_t error_size) {
+    FsSaveDataAttribute attr = {0};
+    attr.application_id = CIV7_TITLE_ID;
+    attr.uid = *uid;
+    attr.save_data_type = FsSaveDataType_Account;
+    attr.save_data_rank = FsSaveDataRank_Primary;
+    attr.save_data_index = 0;
+
+    u64 save_size = 0, journal_size = 0, owner_id = 0;
+    civ7_save_limits(&save_size, &journal_size, &owner_id);
+
+    FsSaveDataCreationInfo creation = {0};
+    creation.save_data_size = (s64)save_size;
+    creation.journal_size = (s64)journal_size;
+    creation.available_size = 0x4000;
+    creation.owner_id = owner_id;
+    creation.flags = 0;
+    creation.save_data_space_id = FsSaveDataSpaceId_User;
+
+    FsSaveDataMetaInfo meta = {0};
+    meta.size = 0x40060;
+    meta.type = FsSaveDataMetaType_Thumbnail;
+
+    Result rc = fsCreateSaveDataFileSystem(&attr, &creation, &meta);
+    if (R_FAILED(rc))
+        snprintf(error, error_size, "create save data failed: 0x%08x", (unsigned)rc);
+    return rc;
+}
+
 static Result save_context_open(SaveContext *context, const AccountUid *uid,
                                 char *error, size_t error_size, bool *denied) {
     memset(context, 0, sizeof(*context));
@@ -273,11 +332,23 @@ static Result save_context_open(SaveContext *context, const AccountUid *uid,
 
     rc = fsOpenSaveDataFileSystem(&context->fs, FsSaveDataSpaceId_User, &attr);
     if (R_FAILED(rc)) {
-        if (denied)
-            *denied = true;
-        snprintf(error, error_size, "open Civ VII save failed: 0x%08x", (unsigned)rc);
-        save_context_close(context);
-        return rc;
+        const Result open_error = rc;
+        char create_error[128] = {0};
+        Result create_rc = create_civ7_save_data(uid, create_error, sizeof(create_error));
+
+        // A user that has never launched Civ VII has no save data yet. The
+        // title override can create the empty container with the same 64 MiB
+        // quota; every action then works from an empty save.
+        rc = fsOpenSaveDataFileSystem(&context->fs, FsSaveDataSpaceId_User, &attr);
+        if (R_FAILED(rc)) {
+            if (denied)
+                *denied = R_FAILED(create_rc);
+            snprintf(error, error_size,
+                     "open save failed: 0x%08x\ncreate save failed: 0x%08x",
+                     (unsigned)open_error, (unsigned)create_rc);
+            save_context_close(context);
+            return rc;
+        }
     }
 
     context->save_ready = true;
@@ -967,7 +1038,8 @@ static void set_error(UiState *state, const char *title, const char *detail) {
 
 static void set_no_title(UiState *state, const char *detail) {
     set_state(state, UI_NO_TITLE, "Civ VII save not accessible", detail,
-              "Launched normally, fs does not hand over the game's save data.", 0);
+              "If this is not a title override, hold R on Civ VII in hbmenu. "
+              "Otherwise the FS error above is the cause.", 0);
     state->save_exists = false;
     state->save_is_autoloader = false;
 }
@@ -1000,9 +1072,14 @@ static bool open_and_inspect(SaveContext *context, bool *have_session, SaveInfo 
     if (R_FAILED(rc)) {
         *have_session = false;
         if (denied) {
-            set_no_title(state, "Launch this NRO as a title override:\n"
-                                "hold R on the Civ VII tile in hbmenu,\n"
-                                "then choose this file.");
+            char detail[384];
+            snprintf(detail, sizeof(detail),
+                     "Could not open or create save data for this user.\n"
+                     "%s\n\n"
+                     "If this is not a title override, hold R on the Civ VII\n"
+                     "tile in hbmenu, then choose this file.",
+                     error);
+            set_no_title(state, detail);
         } else {
             set_error(state, "Save access failed", error);
         }
