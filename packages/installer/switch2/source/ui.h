@@ -67,6 +67,7 @@ typedef struct {
     UiBackup backups[UI_MAX_BACKUPS];
     int backup_count;
     int backup_selected;
+    char storage[128];
 } UiState;
 
 typedef struct {

@@ -61,6 +61,7 @@ typedef struct {
 typedef struct {
     BackupEntry entries[UI_MAX_BACKUPS];
     int count;
+    int total;
 } BackupList;
 
 typedef struct {
@@ -93,7 +94,13 @@ static void set_state(UiState *state, UiScreen screen, const char *title,
 }
 
 static void format_size(u64 size, char *out, size_t out_size) {
-    if (size >= 1024 * 1024) {
+    if (size >= 1024ULL * 1024 * 1024) {
+        const u64 whole = size / (1024ULL * 1024 * 1024);
+        const u64 tenth = (size % (1024ULL * 1024 * 1024)) * 10 /
+                          (1024ULL * 1024 * 1024);
+        snprintf(out, out_size, "%llu.%llu GiB",
+                 (unsigned long long)whole, (unsigned long long)tenth);
+    } else if (size >= 1024 * 1024) {
         const u64 whole = size / (1024 * 1024);
         const u64 tenth = (size % (1024 * 1024)) * 10 / (1024 * 1024);
         snprintf(out, out_size, "%llu.%llu MiB",
@@ -794,6 +801,7 @@ static Result backup_list_load(BackupList *list, char *error, size_t error_size)
     for (int index = 0; index < count; ++index)
         list->entries[index] = all[index];
     list->count = count;
+    list->total = all_count;
     return 0;
 }
 
@@ -1191,6 +1199,45 @@ static bool show_backups(BackupList *list, UiState *state, Display *display, Ui 
     return true;
 }
 
+static void refresh_footer_storage(UiState *state, BackupList *list) {
+    char error[128] = {0};
+    backup_list_load(list, error, sizeof(error));
+
+    s64 free_space = 0;
+    s64 total_space = 0;
+    bool free_valid = false;
+    bool total_valid = false;
+
+    FsFileSystem sd = {0};
+    if (R_SUCCEEDED(fsOpenSdCardFileSystem(&sd))) {
+        if (R_SUCCEEDED(fsFsGetFreeSpace(&sd, "/", &free_space)) && free_space >= 0)
+            free_valid = true;
+        if (R_SUCCEEDED(fsFsGetTotalSpace(&sd, "/", &total_space)) && total_space >= 0)
+            total_valid = true;
+        fsFsClose(&sd);
+    }
+
+    char free_text[32] = "?";
+    char total_text[32] = "?";
+    if (free_valid)
+        format_size((u64)free_space, free_text, sizeof(free_text));
+    if (total_valid)
+        format_size((u64)total_space, total_text, sizeof(total_text));
+
+    char space[80];
+    if (free_valid && total_valid)
+        snprintf(space, sizeof(space), "SD: %s free / %s total", free_text, total_text);
+    else if (free_valid)
+        snprintf(space, sizeof(space), "SD: %s free", free_text);
+    else if (total_valid)
+        snprintf(space, sizeof(space), "SD: %s total", total_text);
+    else
+        snprintf(space, sizeof(space), "SD: unavailable");
+
+    snprintf(state->storage, sizeof(state->storage), "%s · %d backup%s",
+             space, list->total, list->total == 1 ? "" : "s");
+}
+
 static bool ui_select_user(UiState *state, const UserAccounts *users,
                            Display *display, Ui *ui, PadState *pad) {
     fill_user_state(state, users, 0);
@@ -1422,6 +1469,8 @@ int main(void) {
     int pending_backup = -1;
     char action_error[256] = {0};
     StickNav nav_state = {0};
+    refresh_footer_storage(&state, &backups);
+    present(&display, &ui, &state);
 
     while (appletMainLoop()) {
         padUpdate(&pad);
@@ -1455,8 +1504,11 @@ int main(void) {
                                       &display, &ui, MODE_MANUAL,
                                       &selected_uid, &pending_mode);
             } else if (down & HidNpadButton_Y) {
-                show_backups(&backups, &state, &display, &ui, -1,
-                             action_error, sizeof(action_error));
+                if (show_backups(&backups, &state, &display, &ui, -1,
+                                 action_error, sizeof(action_error))) {
+                    refresh_footer_storage(&state, &backups);
+                    present(&display, &ui, &state);
+                }
             }
             break;
 
@@ -1530,6 +1582,8 @@ int main(void) {
                     } else {
                         show_backups(&backups, &state, &display, &ui, 1,
                                      action_error, sizeof(action_error));
+                        refresh_footer_storage(&state, &backups);
+                        present(&display, &ui, &state);
                     }
                 } else {
                     pending_backup = state.backup_selected - 1;
@@ -1632,6 +1686,8 @@ int main(void) {
                 show_backups(&backups, &state, &display, &ui,
                              state.backup_selected, action_error,
                              sizeof(action_error));
+                refresh_footer_storage(&state, &backups);
+                present(&display, &ui, &state);
             } else if (down & HidNpadButton_B) {
                 fill_backup_state(&state, &backups, state.backup_selected);
                 present(&display, &ui, &state);

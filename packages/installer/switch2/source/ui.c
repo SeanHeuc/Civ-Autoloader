@@ -454,43 +454,46 @@ static int hint(Canvas *canvas, Font *font, int right, int y,
 }
 
 static void draw_footer(Ui *ui, Canvas *canvas, const UiState *state) {
-    char left[96];
-    snprintf(left, sizeof(left), "Civ-Autoloader-S2  %s", APP_VERSION);
+    char left[192];
+    if (state->storage[0])
+        snprintf(left, sizeof(left), "%s", state->storage);
+    else
+        snprintf(left, sizeof(left), "Civ-Autoloader-S2  %s", APP_VERSION);
     font_draw(&ui->font, canvas, 40, 682, left, 12, COL_DIM, 0, false);
 
     int right = 1280 - 40;
 
     if (state->screen == UI_SELECT_USER) {
-        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
-        hint(canvas, &ui->font, right, 676, "A", "Select", COL_CYAN);
+        right = hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "A", "Select", COL_CYAN);
     } else if (state->screen == UI_BACKUPS) {
-        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
-        hint(canvas, &ui->font, right, 676, "X", "Delete", COL_RED);
-        hint(canvas, &ui->font, right, 676, "A", "Select", COL_CYAN);
-        hint(canvas, &ui->font, right, 676, "B", "Back", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "X", "Delete", COL_RED);
+        right = hint(canvas, &ui->font, right, 676, "A", "Select", COL_CYAN);
+        right = hint(canvas, &ui->font, right, 676, "B", "Back", COL_MUTED);
     } else if (state->screen == UI_CONFIRM_BACKUP) {
-        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
-        hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
-        hint(canvas, &ui->font, right, 676, "X", "No backup", COL_YELLOW);
-        hint(canvas, &ui->font, right, 676, "A", "Back up & write", COL_GREEN);
+        right = hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "X", "No backup", COL_YELLOW);
+        right = hint(canvas, &ui->font, right, 676, "A", "Back up & write", COL_GREEN);
     } else if (state->screen == UI_CONFIRM_RESTORE) {
-        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
-        hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
-        hint(canvas, &ui->font, right, 676, "A", "Restore", COL_GREEN);
+        right = hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "A", "Restore", COL_GREEN);
     } else if (state->screen == UI_CONFIRM_DELETE) {
-        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
-        hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
-        hint(canvas, &ui->font, right, 676, "A", "Delete", COL_RED);
+        right = hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "A", "Delete", COL_RED);
     } else if (state->screen == UI_ERROR) {
-        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
-        hint(canvas, &ui->font, right, 676, "A", "Retry", COL_CYAN);
+        right = hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "A", "Retry", COL_CYAN);
     } else if (state->screen == UI_READY || state->screen == UI_DONE) {
-        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
-        hint(canvas, &ui->font, right, 676, "Y", "Backups", COL_PURPLE);
-        hint(canvas, &ui->font, right, 676, "X", "Manual (dev)", COL_YELLOW);
-        hint(canvas, &ui->font, right, 676, "A", "Overwrite", COL_CYAN);
+        right = hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "Y", "Backups", COL_PURPLE);
+        right = hint(canvas, &ui->font, right, 676, "X", "Manual (dev)", COL_YELLOW);
+        right = hint(canvas, &ui->font, right, 676, "A", "Overwrite", COL_CYAN);
     } else {
-        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
     }
 }
 
