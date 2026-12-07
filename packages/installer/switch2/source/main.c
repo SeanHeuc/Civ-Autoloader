@@ -56,7 +56,10 @@ typedef struct {
     bool manual;
     bool has_original_backup;
     u64 size;
-    char modified[32];
+    u64 free_space;
+    u64 total_space;
+    bool free_valid;
+    bool total_valid;
 } SaveInfo;
 
 typedef enum {
@@ -85,42 +88,6 @@ static void format_size(u64 size, char *out, size_t out_size) {
         snprintf(out, out_size, "%llu KiB", (unsigned long long)(size / 1024));
     } else {
         snprintf(out, out_size, "%llu B", (unsigned long long)size);
-    }
-}
-
-// Howard Hinnant's civil_from_days, so the date still appears when time:u is
-// unavailable; the fallback is UTC.
-static void utc_date(u64 timestamp, char *out, size_t out_size) {
-    s64 z = (s64)(timestamp / 86400) + 719468;
-    const s64 era = (z >= 0 ? z : z - 146096) / 146097;
-    const unsigned doe = (unsigned)(z - era * 146097);
-    const unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    const s64 year = (s64)yoe + era * 400;
-    const unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    const unsigned mp = (5 * doy + 2) / 153;
-    const unsigned day = doy - (153 * mp + 2) / 5 + 1;
-    const unsigned month = mp + (mp < 10 ? 3 : -9);
-    const s64 y = year + (month <= 2);
-    const unsigned seconds = (unsigned)(timestamp % 86400);
-    snprintf(out, out_size, "%04d-%02u-%02u %02u:%02u UTC",
-             (int)y, month, day, seconds / 3600, (seconds / 60) % 60);
-}
-
-static void format_timestamp(u64 timestamp, char *out, size_t out_size) {
-    if (!timestamp) {
-        snprintf(out, out_size, "modified date unknown");
-        return;
-    }
-
-    TimeCalendarTime calendar = {0};
-    TimeCalendarAdditionalInfo extra = {0};
-    if (R_SUCCEEDED(timeToCalendarTimeWithMyRule(timestamp, &calendar, &extra))) {
-        snprintf(out, out_size, "%04u-%02u-%02u %02u:%02u",
-                 (unsigned)calendar.year, (unsigned)calendar.month,
-                 (unsigned)calendar.day, (unsigned)calendar.hour,
-                 (unsigned)calendar.minute);
-    } else {
-        utc_date(timestamp, out, out_size);
     }
 }
 
@@ -358,10 +325,30 @@ static bool original_backup_exists(SaveContext *context) {
     return R_SUCCEEDED(fsFsGetEntryType(&context->fs, ORIGINAL_BAK_PATH, &type));
 }
 
+static void read_save_space(SaveContext *context, SaveInfo *info) {
+    s64 free_space = 0;
+    Result rc = fsFsGetFreeSpace(&context->fs, "/", &free_space);
+    if (R_FAILED(rc))
+        rc = fsFsGetFreeSpace(&context->fs, SAVE_DIR, &free_space);
+    if (R_SUCCEEDED(rc) && free_space >= 0) {
+        info->free_space = (u64)free_space;
+        info->free_valid = true;
+    }
+
+    s64 total_space = 0;
+    rc = fsFsGetTotalSpace(&context->fs, "/", &total_space);
+    if (R_FAILED(rc))
+        rc = fsFsGetTotalSpace(&context->fs, SAVE_DIR, &total_space);
+    if (R_SUCCEEDED(rc) && total_space >= 0) {
+        info->total_space = (u64)total_space;
+        info->total_valid = true;
+    }
+}
+
 static Result inspect_save(SaveContext *context, SaveInfo *info,
                            char *error, size_t error_size) {
     memset(info, 0, sizeof(*info));
-    snprintf(info->modified, sizeof(info->modified), "modified date unknown");
+    read_save_space(context, info);
 
     FsDirEntryType type = 0;
     Result rc = fsFsGetEntryType(&context->fs, SAVE_PATH, &type);
@@ -376,11 +363,6 @@ static Result inspect_save(SaveContext *context, SaveInfo *info,
 
     info->exists = true;
     info->has_original_backup = original_backup_exists(context);
-
-    FsTimeStampRaw timestamp = {0};
-    if (R_SUCCEEDED(fsFsGetFileTimeStampRaw(&context->fs, SAVE_PATH, &timestamp)) &&
-        timestamp.is_valid)
-        format_timestamp(timestamp.modified, info->modified, sizeof(info->modified));
 
     FsFile file = {0};
     rc = fsFsOpenFile(&context->fs, SAVE_PATH, FsOpenMode_Read, &file);
@@ -608,6 +590,25 @@ static void set_checking(UiState *state) {
     state->has_original_backup = false;
 }
 
+static bool format_space_line(const SaveInfo *info, char *out, size_t out_size) {
+    char free_text[32] = "?";
+    char total_text[32] = "?";
+    if (info->free_valid)
+        format_size(info->free_space, free_text, sizeof(free_text));
+    if (info->total_valid)
+        format_size(info->total_space, total_text, sizeof(total_text));
+
+    if (info->free_valid && info->total_valid)
+        snprintf(out, out_size, "Save space: %s free / %s total", free_text, total_text);
+    else if (info->free_valid)
+        snprintf(out, out_size, "Save space: %s free", free_text);
+    else if (info->total_valid)
+        snprintf(out, out_size, "Save space: %s total", total_text);
+    else
+        return false;
+    return true;
+}
+
 static void set_ready(UiState *state, const SaveInfo *info) {
     char size[32];
     format_size(info->size, size, sizeof(size));
@@ -617,17 +618,28 @@ static void set_ready(UiState *state, const SaveInfo *info) {
     state->has_original_backup = info->has_original_backup;
     state->progress = 0;
 
+    char space[96] = {0};
+    format_space_line(info, space, sizeof(space));
+
     if (!info->exists) {
-        set_state(state, UI_READY, "No save found",
-                  "XSTRIG.Civ7Save is not present in /saves/Single.",
+        char detail[384];
+        if (space[0])
+            snprintf(detail, sizeof(detail),
+                     "No save file in /saves/Single.\n%s", space);
+        else
+            snprintf(detail, sizeof(detail),
+                     "No save file in /saves/Single.");
+        set_state(state, UI_READY, "No save found", detail,
                   "A creates the autoloader save.\n"
                   "X writes the manual-payload save (development/debug only).", 0);
         return;
     }
 
     char detail[384];
-    snprintf(detail, sizeof(detail), "XSTRIG.Civ7Save · %s · %s",
-             size, info->modified);
+    if (space[0])
+        snprintf(detail, sizeof(detail), "XSTRIG.Civ7Save · %s\n%s", size, space);
+    else
+        snprintf(detail, sizeof(detail), "XSTRIG.Civ7Save · %s", size);
 
     if (info->autoloader) {
         const char *note;
@@ -817,7 +829,6 @@ static void run_action(SaveContext *context, bool *have_session, SaveInfo *info,
         updated.autoloader = true;
         updated.manual = mode == MODE_MANUAL;
         updated.size = image_size;
-        snprintf(updated.modified, sizeof(updated.modified), "modified date unknown");
     }
     *info = updated;
     set_done(state, info, mode);
@@ -991,8 +1002,6 @@ int main(void) {
         return console_fallback();
     }
 
-    const bool time_ready = R_SUCCEEDED(timeInitialize());
-
     UiState state = {0};
     SaveContext context = {0};
     SaveInfo info = {0};
@@ -1019,8 +1028,6 @@ int main(void) {
                 break;
             svcSleepThread(16 * 1000 * 1000);
         }
-        if (time_ready)
-            timeExit();
         ui_close(&ui);
         framebufferClose(&display.fb);
         return 1;
@@ -1028,8 +1035,6 @@ int main(void) {
 
     if (!ui_select_user(&state, &users, &display, &ui, &pad)) {
         accountExit();
-        if (time_ready)
-            timeExit();
         ui_close(&ui);
         framebufferClose(&display.fb);
         return 0;
@@ -1076,8 +1081,6 @@ int main(void) {
     if (have_session)
         save_context_close(&context);
     accountExit();
-    if (time_ready)
-        timeExit();
 
     ui_close(&ui);
     framebufferClose(&display.fb);

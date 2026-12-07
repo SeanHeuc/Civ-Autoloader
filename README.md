@@ -149,8 +149,8 @@ exploit or a PC. Copy `Civ-Autoloader-S2.nro` to the Switch 2 SD card:
 
 From hbmenu, hold **R** on the Civ VII tile and choose this NRO. It first asks
 which console user to use (each user has a separate Civ VII save; Up/Down + A),
-then detects whether that user's save is an autoloader save and shows its last
-modified date. A regular Civ VII save is copied to
+then detects whether that user's save is an autoloader save and shows its size
+and the save FS free/total space. A regular Civ VII save is copied to
 `XSTRIG.Civ7Save.original.bak` automatically before the menu appears.
 
 - **A** writes the normal autoloader save

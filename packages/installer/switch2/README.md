@@ -25,7 +25,7 @@ save FS. Up/Down selects, A confirms.
 
 After that it reads the selected user's `XSTRIG.Civ7Save`:
 
-- shows its size and last modified date
+- shows its size and the save FS free/total space
 - checks for the `XSSP:` autoloader marker
 - if it is a **regular Civ VII save**, automatically copies it to
   `XSTRIG.Civ7Save.original.bak` before the ready screen appears

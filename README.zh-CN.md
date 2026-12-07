@@ -149,7 +149,7 @@ kaiHEN 已经在运行时，不再需要聊天漏洞或 PC 就能替换存档。
 （每个用户的 Civ VII 存档是独立的；Up/Down 选择，A 确认），然后检测该用户的
 当前存档：
 
-- 显示 `XSTRIG.Civ7Save` 的大小和上次修改日期
+- 显示 `XSTRIG.Civ7Save` 的大小，以及存档分区的可用/总空间
 - 检查 `XSSP:` autoloader 标记
 - 如果是普通 Civ VII 存档，自动复制到 `XSTRIG.Civ7Save.original.bak`
 - 如果已经是 autoloader 存档，不会重复备份

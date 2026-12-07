@@ -303,8 +303,8 @@ In hbmenu, hold **R** on the Civ VII tile and choose the NRO. On launch it
 enumerates the console accounts (`accountListAllUsers`, with `acc:su` and
 last-opened-user fallbacks) and asks which user to open; each user has a
 separate Civ VII save. After selection it reads that user's
-`XSTRIG.Civ7Save`, shows its size and modified date, and looks for the `XSSP:`
-autoloader marker. A regular Civ VII save is copied to
+`XSTRIG.Civ7Save`, shows its size and the save FS free/total space, and looks
+for the `XSSP:` autoloader marker. A regular Civ VII save is copied to
 `XSTRIG.Civ7Save.original.bak` automatically. The ready screen then offers:
 
 - **A** — write the normal autoloader save
