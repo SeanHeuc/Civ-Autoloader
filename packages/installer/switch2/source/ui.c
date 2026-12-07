@@ -465,6 +465,7 @@ static void draw_footer(Ui *ui, Canvas *canvas, const UiState *state) {
 
     if (state->screen == UI_SELECT_USER) {
         right = hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
         right = hint(canvas, &ui->font, right, 676, "A", "Select", COL_CYAN);
     } else if (state->screen == UI_BACKUPS) {
         right = hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
@@ -489,6 +490,7 @@ static void draw_footer(Ui *ui, Canvas *canvas, const UiState *state) {
         right = hint(canvas, &ui->font, right, 676, "A", "Retry", COL_CYAN);
     } else if (state->screen == UI_READY || state->screen == UI_DONE) {
         right = hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "B", "User", COL_MUTED);
         right = hint(canvas, &ui->font, right, 676, "Y", "Backups", COL_PURPLE);
         right = hint(canvas, &ui->font, right, 676, "X", "Manual (dev)", COL_YELLOW);
         right = hint(canvas, &ui->font, right, 676, "A", "Overwrite", COL_CYAN);

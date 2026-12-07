@@ -378,7 +378,6 @@ static void fill_user_state(UiState *state, const UserAccounts *users, int selec
         snprintf(state->users[index].name, sizeof(state->users[index].name),
                  "%s", users->entries[index].name);
     }
-    state->user_name[0] = 0;
 }
 
 static void read_save_space(SaveContext *context, SaveInfo *info) {
@@ -1238,9 +1237,17 @@ static void refresh_footer_storage(UiState *state, BackupList *list) {
              space, list->total, list->total == 1 ? "" : "s");
 }
 
+static int user_index_for_uid(const UserAccounts *users, const AccountUid *uid) {
+    for (int index = 0; index < users->count; ++index) {
+        if (memcmp(&users->entries[index].uid, uid, sizeof(*uid)) == 0)
+            return index;
+    }
+    return 0;
+}
+
 static bool ui_select_user(UiState *state, const UserAccounts *users,
-                           Display *display, Ui *ui, PadState *pad) {
-    fill_user_state(state, users, 0);
+                           Display *display, Ui *ui, PadState *pad, int initial) {
+    fill_user_state(state, users, initial);
     present(display, ui, state);
 
     StickNav nav_state = {0};
@@ -1449,7 +1456,13 @@ int main(void) {
         return 1;
     }
 
-    if (!ui_select_user(&state, &users, &display, &ui, &pad)) {
+    BackupList backups = {0};
+    const bool storage_fs = R_SUCCEEDED(fsInitialize());
+    refresh_footer_storage(&state, &backups);
+    if (storage_fs)
+        fsExit();
+
+    if (!ui_select_user(&state, &users, &display, &ui, &pad, 0)) {
         accountExit();
         if (time_ready)
             timeExit();
@@ -1458,19 +1471,16 @@ int main(void) {
         return 0;
     }
 
-    const AccountUid selected_uid = users.entries[state.user_selected].uid;
+    AccountUid selected_uid = users.entries[state.user_selected].uid;
     snprintf(state.user_name, sizeof(state.user_name), "%s",
              users.entries[state.user_selected].name);
 
     open_and_inspect(&context, &have_session, &info, &state, &display, &ui, &selected_uid);
 
-    BackupList backups = {0};
     WriteMode pending_mode = MODE_AUTOLOADER;
     int pending_backup = -1;
     char action_error[256] = {0};
     StickNav nav_state = {0};
-    refresh_footer_storage(&state, &backups);
-    present(&display, &ui, &state);
 
     while (appletMainLoop()) {
         padUpdate(&pad);
@@ -1507,6 +1517,23 @@ int main(void) {
                 if (show_backups(&backups, &state, &display, &ui, -1,
                                  action_error, sizeof(action_error))) {
                     refresh_footer_storage(&state, &backups);
+                    present(&display, &ui, &state);
+                }
+            } else if (down & HidNpadButton_B) {
+                refresh_footer_storage(&state, &backups);
+                const int current = user_index_for_uid(&users, &selected_uid);
+                if (ui_select_user(&state, &users, &display, &ui, &pad, current)) {
+                    if (have_session) {
+                        save_context_close(&context);
+                        have_session = false;
+                    }
+                    selected_uid = users.entries[state.user_selected].uid;
+                    snprintf(state.user_name, sizeof(state.user_name), "%s",
+                             users.entries[state.user_selected].name);
+                    open_and_inspect(&context, &have_session, &info, &state,
+                                     &display, &ui, &selected_uid);
+                } else {
+                    set_ready(&state, &info);
                     present(&display, &ui, &state);
                 }
             }
