@@ -33,8 +33,8 @@ static const char *TAG = "install";
 #define CHUNK 131072
 #define TPL_OFF 0x000000
 #define APPLY_OFF 0x180000
-#define CFS_OFF 0x1C0000
-#define LOADERJS_OFF 0x230000
+#define CFS_OFF 0x1D0000
+#define LOADERJS_OFF 0x240000
 #define TPL_REGION (APPLY_OFF - TPL_OFF)
 #define APPLY_REGION (CFS_OFF - APPLY_OFF)
 #define CFS_REGION (LOADERJS_OFF - CFS_OFF)
