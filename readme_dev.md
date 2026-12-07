@@ -305,7 +305,8 @@ last-opened-user fallbacks) and asks which user to open; each user has a
 separate Civ VII save. After selection it reads that user's
 `XSTRIG.Civ7Save`, shows its size and the save FS free/total space, and looks
 for the `XSSP:` autoloader marker. A regular Civ VII save is copied to
-`XSTRIG.Civ7Save.original.bak` automatically. The ready screen then offers:
+`/Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save` on the SD card automatically.
+The ready screen then offers:
 
 - **A** — write the normal autoloader save
 - **X** — write the manual-payload save (development/debugging only)
@@ -313,7 +314,8 @@ for the `XSSP:` autoloader marker. A regular Civ VII save is copied to
 
 The normal save is written to `XSTRIG.Civ7Save.tmp`; the old save is moved to
 `XSTRIG.Civ7Save.bak`, the temp is renamed, and the commit follows. A failed
-rename or commit restores the old save. The `.bak` is kept after success.
+rename or commit restores the old save. The transient `.bak` is removed on
+success; the original snapshot is the timestamped SD copy.
 
 The manual save (`data/manual-save.bin`) is built from
 `stage/manual-bootstrap.js`, the `--manual-payload` listener. It waits on TCP

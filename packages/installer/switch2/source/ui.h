@@ -43,7 +43,7 @@ typedef struct {
     UiScreen screen;
     char title[96];
     char detail[384];
-    char note[256];
+    char note[512];
     /// 0..1000. The bar is drawn from it; the percentage is progress / 10.
     uint32_t progress;
     bool save_exists;

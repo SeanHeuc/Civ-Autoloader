@@ -151,7 +151,8 @@ kaiHEN 已经在运行时，不再需要聊天漏洞或 PC 就能替换存档。
 
 - 显示 `XSTRIG.Civ7Save` 的大小，以及存档分区的可用/总空间
 - 检查 `XSSP:` autoloader 标记
-- 如果是普通 Civ VII 存档，自动复制到 `XSTRIG.Civ7Save.original.bak`
+- 如果是普通 Civ VII 存档，自动复制到 SD 卡：
+  `/Civ-Autoloader-S2/<时间戳>/XSTRIG.Civ7Save`
 - 如果已经是 autoloader 存档，不会重复备份
 
 然后进入菜单：
@@ -162,8 +163,9 @@ kaiHEN 已经在运行时，不再需要聊天漏洞或 PC 就能替换存档。
 | **X** | 写入 manual-payload 存档（仅开发和调试） |
 | **+** | 退出 |
 
-**按 A 之前不会覆盖任何文件。** 写入成功后，旧存档保留为
-`XSTRIG.Civ7Save.bak`。关闭 NRO，正常启动 Civ VII，选择 **Load Game**。
+**按 A 之前不会覆盖任何文件。** 写入成功后，存档区只保留新存档；原始快照在
+SD 卡的 `/Civ-Autoloader-S2/<时间戳>/` 目录里。关闭 NRO，正常启动 Civ VII，
+选择 **Load Game**。
 
 1.6.0 beta 及以后推荐用这个方式更新。下面的 ESP32 和 Switch 1 方式用于首次
 安装和恢复。

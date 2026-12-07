@@ -22,7 +22,7 @@
 #define SAVE_PATH "/saves/Single/XSTRIG.Civ7Save"
 #define TMP_PATH "/saves/Single/XSTRIG.Civ7Save.tmp"
 #define BAK_PATH "/saves/Single/XSTRIG.Civ7Save.bak"
-#define ORIGINAL_BAK_PATH "/saves/Single/XSTRIG.Civ7Save.original.bak"
+#define SD_BACKUP_ROOT "/Civ-Autoloader-S2"
 #define CHUNK 0x10000
 #define FS_RESULT_NOT_FOUND 0x202
 #define MANUAL_SAVE_LIMIT 1400000
@@ -55,6 +55,7 @@ typedef struct {
     bool autoloader;
     bool manual;
     bool has_original_backup;
+    char backup_path[192];
     u64 size;
     u64 free_space;
     u64 total_space;
@@ -89,6 +90,46 @@ static void format_size(u64 size, char *out, size_t out_size) {
     } else {
         snprintf(out, out_size, "%llu B", (unsigned long long)size);
     }
+}
+
+static void utc_backup_stamp(u64 timestamp, char *out, size_t out_size) {
+    s64 z = (s64)(timestamp / 86400) + 719468;
+    const s64 era = (z >= 0 ? z : z - 146096) / 146097;
+    const unsigned doe = (unsigned)(z - era * 146097);
+    const unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const s64 year = (s64)yoe + era * 400;
+    const unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const unsigned mp = (5 * doy + 2) / 153;
+    const unsigned day = doy - (153 * mp + 2) / 5 + 1;
+    const unsigned month = mp + (mp < 10 ? 3 : -9);
+    const s64 y = year + (month <= 2);
+    const unsigned seconds = (unsigned)(timestamp % 86400);
+    snprintf(out, out_size, "%04d%02u%02u_%02u%02u_%02u",
+             (int)y, month, day, seconds / 3600, (seconds / 60) % 60, seconds % 60);
+}
+
+static void backup_stamp(char *out, size_t out_size) {
+    u64 timestamp = 0;
+    if (R_SUCCEEDED(timeGetCurrentTime(TimeType_UserSystemClock, &timestamp)) && timestamp) {
+        TimeCalendarTime calendar = {0};
+        TimeCalendarAdditionalInfo extra = {0};
+        if (R_SUCCEEDED(timeToCalendarTimeWithMyRule(timestamp, &calendar, &extra))) {
+            snprintf(out, out_size, "%04u%02u%02u_%02u%02u_%02u",
+                     (unsigned)calendar.year, (unsigned)calendar.month,
+                     (unsigned)calendar.day, (unsigned)calendar.hour,
+                     (unsigned)calendar.minute, (unsigned)calendar.second);
+            return;
+        }
+        utc_backup_stamp(timestamp, out, out_size);
+        return;
+    }
+
+    if (R_SUCCEEDED(timeGetCurrentTime(TimeType_NetworkSystemClock, &timestamp)) && timestamp) {
+        utc_backup_stamp(timestamp, out, out_size);
+        return;
+    }
+
+    snprintf(out, out_size, "00000000_0000_00");
 }
 
 static bool contains_bytes(const u8 *haystack, size_t haystack_size, const char *needle) {
@@ -320,11 +361,6 @@ static void fill_user_state(UiState *state, const UserAccounts *users, int selec
     state->user_name[0] = 0;
 }
 
-static bool original_backup_exists(SaveContext *context) {
-    FsDirEntryType type = 0;
-    return R_SUCCEEDED(fsFsGetEntryType(&context->fs, ORIGINAL_BAK_PATH, &type));
-}
-
 static void read_save_space(SaveContext *context, SaveInfo *info) {
     s64 free_space = 0;
     Result rc = fsFsGetFreeSpace(&context->fs, "/", &free_space);
@@ -353,7 +389,6 @@ static Result inspect_save(SaveContext *context, SaveInfo *info,
     FsDirEntryType type = 0;
     Result rc = fsFsGetEntryType(&context->fs, SAVE_PATH, &type);
     if (rc == (Result)FS_RESULT_NOT_FOUND) {
-        info->has_original_backup = original_backup_exists(context);
         return 0;
     }
     if (R_FAILED(rc)) {
@@ -362,7 +397,6 @@ static Result inspect_save(SaveContext *context, SaveInfo *info,
     }
 
     info->exists = true;
-    info->has_original_backup = original_backup_exists(context);
 
     FsFile file = {0};
     rc = fsFsOpenFile(&context->fs, SAVE_PATH, FsOpenMode_Read, &file);
@@ -417,11 +451,12 @@ static Result inspect_save(SaveContext *context, SaveInfo *info,
     return 0;
 }
 
-static Result copy_file(SaveContext *context, const char *from, const char *to,
-                        progress_fn progress, void *progress_ctx,
-                        char *error, size_t error_size) {
+static Result copy_between_fs(FsFileSystem *source_fs, const char *from,
+                              FsFileSystem *dest_fs, const char *to,
+                              progress_fn progress, void *progress_ctx,
+                              char *error, size_t error_size) {
     FsFile source = {0}, target = {0};
-    Result rc = fsFsOpenFile(&context->fs, from, FsOpenMode_Read, &source);
+    Result rc = fsFsOpenFile(source_fs, from, FsOpenMode_Read, &source);
     if (R_FAILED(rc)) {
         snprintf(error, error_size, "open backup source failed: 0x%08x", (unsigned)rc);
         return rc;
@@ -435,17 +470,17 @@ static Result copy_file(SaveContext *context, const char *from, const char *to,
         return R_FAILED(rc) ? rc : 1;
     }
 
-    fsFsDeleteFile(&context->fs, to);
-    rc = fsFsCreateFile(&context->fs, to, size, 0);
+    fsFsDeleteFile(dest_fs, to);
+    rc = fsFsCreateFile(dest_fs, to, size, 0);
     if (R_FAILED(rc)) {
-        snprintf(error, error_size, "create backup failed: 0x%08x", (unsigned)rc);
+        snprintf(error, error_size, "create backup on SD failed: 0x%08x", (unsigned)rc);
         fsFileClose(&source);
         return rc;
     }
 
-    rc = fsFsOpenFile(&context->fs, to, FsOpenMode_Write, &target);
+    rc = fsFsOpenFile(dest_fs, to, FsOpenMode_Write, &target);
     if (R_FAILED(rc)) {
-        snprintf(error, error_size, "open backup output failed: 0x%08x", (unsigned)rc);
+        snprintf(error, error_size, "open SD backup output failed: 0x%08x", (unsigned)rc);
         fsFileClose(&source);
         return rc;
     }
@@ -468,7 +503,7 @@ static Result copy_file(SaveContext *context, const char *from, const char *to,
         }
         rc = fsFileWrite(&target, offset, buffer, got, FsWriteOption_None);
         if (R_FAILED(rc)) {
-            snprintf(error, error_size, "write backup at %lld failed: 0x%08x",
+            snprintf(error, error_size, "write SD backup at %lld failed: 0x%08x",
                      (long long)offset, (unsigned)rc);
             break;
         }
@@ -483,25 +518,71 @@ static Result copy_file(SaveContext *context, const char *from, const char *to,
     if (R_SUCCEEDED(rc) && R_FAILED(flush_rc))
         rc = flush_rc;
     if (R_SUCCEEDED(rc)) {
-        rc = fsFsCommit(&context->fs);
+        rc = fsFsCommit(dest_fs);
         if (R_FAILED(rc))
-            snprintf(error, error_size, "commit backup failed: 0x%08x", (unsigned)rc);
+            snprintf(error, error_size, "commit SD backup failed: 0x%08x", (unsigned)rc);
     }
     return rc;
 }
 
-static Result backup_original(SaveContext *context, const SaveInfo *info,
+static Result backup_original(SaveContext *context, SaveInfo *info,
                               progress_fn progress, void *progress_ctx,
                               char *error, size_t error_size) {
     if (!info->exists || info->autoloader || info->has_original_backup)
         return 0;
 
-    return copy_file(context, SAVE_PATH, ORIGINAL_BAK_PATH,
-                     progress, progress_ctx, error, error_size);
+    FsFileSystem sd = {0};
+    Result rc = fsOpenSdCardFileSystem(&sd);
+    if (R_FAILED(rc)) {
+        snprintf(error, error_size, "open SD card failed: 0x%08x", (unsigned)rc);
+        return rc;
+    }
+
+    fsFsCreateDirectory(&sd, SD_BACKUP_ROOT); // exists is fine
+
+    char stamp[32] = {0};
+    backup_stamp(stamp, sizeof(stamp));
+    char directory[128] = {0};
+    bool created = false;
+    for (int attempt = 0; attempt < 20; ++attempt) {
+        if (attempt == 0)
+            snprintf(directory, sizeof(directory), "%s/%s", SD_BACKUP_ROOT, stamp);
+        else
+            snprintf(directory, sizeof(directory), "%s/%s_%d", SD_BACKUP_ROOT, stamp, attempt);
+
+        rc = fsFsCreateDirectory(&sd, directory);
+        if (R_SUCCEEDED(rc)) {
+            created = true;
+            break;
+        }
+
+        FsDirEntryType type = 0;
+        if (R_FAILED(fsFsGetEntryType(&sd, directory, &type)))
+            break;
+    }
+
+    if (!created) {
+        snprintf(error, error_size, "create SD backup directory failed: 0x%08x", (unsigned)rc);
+        fsFsClose(&sd);
+        return R_FAILED(rc) ? rc : 1;
+    }
+
+    char destination[192] = {0};
+    snprintf(destination, sizeof(destination), "%s/XSTRIG.Civ7Save", directory);
+    rc = copy_between_fs(&context->fs, SAVE_PATH, &sd, destination,
+                         progress, progress_ctx, error, error_size);
+    if (R_SUCCEEDED(rc)) {
+        snprintf(info->backup_path, sizeof(info->backup_path), "%s", destination);
+        info->has_original_backup = true;
+    }
+
+    fsFsClose(&sd);
+    return rc;
 }
 
-// Writes one embedded image. The old save is moved to .bak and kept there; the
-// temp file is renamed over the save only after every chunk is on disk.
+// Writes one embedded image. The old save is moved to a transient .bak for
+// the rename window; the temp file is renamed over the save only after every
+// chunk is on disk, and the .bak is removed on success.
 static Result write_image(SaveContext *context, const u8 *image, u32 image_size,
                           progress_fn progress, void *progress_ctx,
                           char *error, size_t error_size) {
@@ -576,8 +657,9 @@ static Result write_image(SaveContext *context, const u8 *image, u32 image_size,
         return rc;
     }
 
-    // Keep .bak for a manual rollback. The first original save, when there was
-    // one, is already preserved as .original.bak.
+    // The save area keeps only the new save. The original was copied to the
+    // SD card before the ready screen; the transient .bak is removed now.
+    fsFsDeleteFile(&context->fs, BAK_PATH);
     return 0;
 }
 
@@ -654,13 +736,16 @@ static void set_ready(UiState *state, const SaveInfo *info) {
                   info->manual ? "Autoloader save (manual payload)" : "Autoloader save",
                   detail, note, 0);
     } else {
-        const char *note;
-        if (info->has_original_backup) {
-            note = "Original backup: XSTRIG.Civ7Save.original.bak.\n"
-                   "X writes the manual-payload save (development/debug only).";
+        char note[512];
+        if (info->has_original_backup && info->backup_path[0]) {
+            snprintf(note, sizeof(note),
+                     "Original backup: %s\n"
+                     "X writes the manual-payload save (development/debug only).",
+                     info->backup_path);
         } else {
-            note = "The original save will be backed up automatically.\n"
-                   "X writes the manual-payload save (development/debug only).";
+            snprintf(note, sizeof(note),
+                     "The original save will be backed up to the SD card automatically.\n"
+                     "X writes the manual-payload save (development/debug only).");
         }
         set_state(state, UI_READY, "Regular Civ VII save", detail, note, 0);
     }
@@ -750,8 +835,8 @@ static bool open_and_inspect(SaveContext *context, bool *have_session, SaveInfo 
     // untouched on disk; the copy is committed before the ready screen.
     if (info->exists && !info->autoloader && !info->has_original_backup) {
         set_state(state, UI_BUSY, "Backing up original save",
-                  "XSTRIG.Civ7Save.original.bak",
-                  "The original save is preserved before anything is overwritten.", 0);
+                  "SD:/Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save",
+                  "The original save is preserved on the SD card before anything is overwritten.", 0);
         present(display, ui, state);
 
         UiProgress progress = {display, ui, state};
@@ -762,7 +847,6 @@ static bool open_and_inspect(SaveContext *context, bool *have_session, SaveInfo 
             present(display, ui, state);
             return false;
         }
-        info->has_original_backup = true;
     }
 
     set_ready(state, info);
@@ -783,8 +867,8 @@ static void run_action(SaveContext *context, bool *have_session, SaveInfo *info,
 
     if (info->exists && !info->autoloader && !info->has_original_backup) {
         set_state(state, UI_BUSY, "Backing up original save",
-                  "XSTRIG.Civ7Save.original.bak",
-                  "The original save is kept before anything is overwritten.", 0);
+                  "SD:/Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save",
+                  "The original save is kept on the SD card before anything is overwritten.", 0);
         present(display, ui, state);
 
         Result rc = backup_original(context, info, ui_progress, &progress,
@@ -794,7 +878,6 @@ static void run_action(SaveContext *context, bool *have_session, SaveInfo *info,
             present(display, ui, state);
             return;
         }
-        info->has_original_backup = true;
     }
 
     const u8 *image = mode == MODE_MANUAL ? manual_save_bin : autoloader_save_bin;
@@ -900,6 +983,7 @@ static int console_select_user(const UserAccounts *users, PadState *pad) {
 
 static int console_fallback(void) {
     consoleInit(NULL);
+    const bool time_ready = R_SUCCEEDED(timeInitialize());
 
     PadState pad;
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
@@ -920,6 +1004,8 @@ static int console_fallback(void) {
                 break;
             consoleUpdate(NULL);
         }
+        if (time_ready)
+            timeExit();
         consoleExit(NULL);
         return 1;
     }
@@ -927,6 +1013,8 @@ static int console_fallback(void) {
     const int selected = console_select_user(&users, &pad);
     if (selected < 0) {
         accountExit();
+        if (time_ready)
+            timeExit();
         consoleExit(NULL);
         return 0;
     }
@@ -986,6 +1074,8 @@ static int console_fallback(void) {
     }
 
     accountExit();
+    if (time_ready)
+        timeExit();
     consoleExit(NULL);
     return 0;
 }
@@ -1001,6 +1091,8 @@ int main(void) {
         ui_close(&ui);
         return console_fallback();
     }
+
+    const bool time_ready = R_SUCCEEDED(timeInitialize());
 
     UiState state = {0};
     SaveContext context = {0};
@@ -1028,6 +1120,8 @@ int main(void) {
                 break;
             svcSleepThread(16 * 1000 * 1000);
         }
+        if (time_ready)
+            timeExit();
         ui_close(&ui);
         framebufferClose(&display.fb);
         return 1;
@@ -1035,6 +1129,8 @@ int main(void) {
 
     if (!ui_select_user(&state, &users, &display, &ui, &pad)) {
         accountExit();
+        if (time_ready)
+            timeExit();
         ui_close(&ui);
         framebufferClose(&display.fb);
         return 0;
@@ -1081,6 +1177,8 @@ int main(void) {
     if (have_session)
         save_context_close(&context);
     accountExit();
+    if (time_ready)
+        timeExit();
 
     ui_close(&ui);
     framebufferClose(&display.fb);

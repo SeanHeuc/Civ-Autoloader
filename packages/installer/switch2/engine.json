@@ -33,7 +33,7 @@
   },
   "notes": [
     "A writes the normal embedded save; X writes the manual-payload save for development and debugging only.",
-    "A regular Civ VII save is copied to XSTRIG.Civ7Save.original.bak before the ready screen; autoloader saves are not backed up again.",
-    "The previous save is kept as XSTRIG.Civ7Save.bak after a successful write."
+    "A regular Civ VII save is copied to /Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save on the SD card before the ready screen; autoloader saves are not backed up again.",
+    "The save area keeps only the new save after a successful write; the transient .bak is removed."
   ]
 }

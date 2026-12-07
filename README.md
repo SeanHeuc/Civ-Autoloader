@@ -151,7 +151,8 @@ From hbmenu, hold **R** on the Civ VII tile and choose this NRO. It first asks
 which console user to use (each user has a separate Civ VII save; Up/Down + A),
 then detects whether that user's save is an autoloader save and shows its size
 and the save FS free/total space. A regular Civ VII save is copied to
-`XSTRIG.Civ7Save.original.bak` automatically before the menu appears.
+`/Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save` on the SD card automatically
+before the menu appears.
 
 - **A** writes the normal autoloader save
 - **X** writes the manual-payload save (development/debugging only)
@@ -159,7 +160,7 @@ and the save FS free/total space. A regular Civ VII save is copied to
 
 Nothing is overwritten until A or X is pressed. After a successful A write,
 close the NRO, start Civ VII normally, and choose **Load Game**. The previous
-save is kept as `XSTRIG.Civ7Save.bak`.
+save area keeps only the new save; the original snapshot is on the SD card.
 
 This is the recommended update path for 1.6.0 beta and later. The ESP32 and
 Switch 1 entries below are for the first install and for recovery.
