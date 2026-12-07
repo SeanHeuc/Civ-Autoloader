@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+// Build the autoloader save for civ-autoloader-installer.nro.
+//
+// The NRO only copies this file into Civ VII's save data. Building it here
+// keeps the save codec in one place: the same persist-bootstrap.js and
+// pristine template the ESP32 streams, run through save-codec.js with the
+// same flags (hideTriggerText: true, triggerTiming: false).
+//
+//   node packages/installer/tools/make_save.mjs \
+//     --cfs third_party/CivSwitchFS \
+//     --out packages/installer/nro/data/autoloader-save.bin
+import fs from "node:fs";
+import path from "node:path";
+
+function arg(name, fallback) {
+    const at = process.argv.indexOf("--" + name);
+    return at >= 0 && process.argv[at + 1] ? process.argv[at + 1] : fallback;
+}
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../..");
+const cfs = path.resolve(arg("cfs", path.join(root, "third_party/CivSwitchFS")));
+const out = path.resolve(arg("out", path.join(root, "packages/installer/nro/data/autoloader-save.bin")));
+
+globalThis.window = globalThis;
+const codecSource = fs.readFileSync(path.join(cfs, "persist/save-codec.js"), "utf8");
+// The codec is a plain IIFE assigning window.__cfsSaveCodec; no DOM needed.
+new Function(codecSource)();
+
+const codec = globalThis.__cfsSaveCodec;
+if (!codec || typeof codec.replace !== "function") {
+    throw new Error("save-codec.js did not install window.__cfsSaveCodec");
+}
+
+const template = fs.readFileSync(path.join(cfs, "dist/persist/save-template.bin"));
+const stage = fs.readFileSync(path.join(cfs, "dist/persist/persist-bootstrap.js"), "utf8");
+const save = codec.replace(template, stage, false, true);
+
+fs.mkdirSync(path.dirname(out), { recursive: true });
+fs.writeFileSync(out, save);
+
+const header = Buffer.from(save.subarray(0, 4)).toString("ascii");
+console.log("wrote " + out + " (" + save.length + " bytes, header " + header + ")");

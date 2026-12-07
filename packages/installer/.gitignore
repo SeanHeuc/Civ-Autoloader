@@ -1,0 +1,5 @@
+nro/build/
+nro/data/
+nro/*.nro
+nro/*.nacp
+nro/*.elf
