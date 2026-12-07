@@ -1,10 +1,10 @@
 {
   "format": "civ-autoloader.engine",
   "apiVersion": 1,
-  "id": "nx2-direct",
-  "name": "Switch 2 title override (NX2)",
+  "id": "switch2-direct",
+  "name": "Switch 2 title override (S2)",
   "version": "0.1.0",
-  "entry": "civ-autoloader-nx2.nro",
+  "entry": "Civ-Autoloader-S2.nro",
   "runtime": "libounce",
   "platforms": ["switch2-kaihen"],
   "consolePort": 0,

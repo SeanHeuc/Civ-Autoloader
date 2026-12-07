@@ -18,8 +18,8 @@ const ROOT = path.resolve(HERE, "..", "..");
 const SEARCH = [
     path.join(ROOT, "packages", "installer", "esp32"),
     path.join(ROOT, "packages", "installer", "linux"),
-    path.join(ROOT, "packages", "installer", "nx1-installer"),
-    path.join(ROOT, "packages", "installer", "nx2")
+    path.join(ROOT, "packages", "installer", "switch1"),
+    path.join(ROOT, "packages", "installer", "switch2")
 ];
 
 function loadEngine(directory) {
@@ -49,7 +49,7 @@ function listEngines() {
 
 function table(engines) {
     const rows = [["id", "name", "platforms", "port", "status", "tested"]];
-    const tested = { "esp32-ldn": "yes", "linux-ldn": "no", "nro-ldn": "yes", "nx2-direct": "no" };
+    const tested = { "esp32-ldn": "yes", "linux-ldn": "no", "switch1-ldn": "yes", "switch2-direct": "no" };
     for (const engine of engines) {
         rows.push([
             engine.id,

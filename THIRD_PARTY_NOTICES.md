@@ -16,12 +16,12 @@ Each component keeps its own license.
 | ftpd | Unlicense | `packages/sdcard/vendor/plugins/ftpd.nso`; vendored in OunceShell (`switch2/third_party/ftpd`, from `mtheall/ftpd` v2.3.1) |
 | libnx | ISC | devkitPro |
 | libounce | ISC | devkitPro / ounce-devkit |
-| stb_truetype | public domain / MIT | `packages/installer/nx2/third_party/stb` (from `nothings/stb`) |
-| civ-autoloader logo | user-provided | `packages/installer/nx2/logo.png` |
+| stb_truetype | public domain / MIT | `packages/installer/switch2/third_party/stb` (from `nothings/stb`) |
+| civ-autoloader logo | user-provided | `packages/installer/switch2/logo.png` |
 | CivSwitchLDN | GPL-3.0-only | ESP32 LDN transport (`main/civ7.c`, `main/main.c`); `packages/installer/linux/ldn` |
 | Kinnay LDN | GPL-3.0 | key derivation / advertisement format |
 | pokeldn | AGPL-3.0 | ESP32 `wpa_funcs` association patch |
-| xiaolizi23/civswitch-ldn-nx | GPL-3.0-only | `packages/installer/nx1-installer` (Switch 1 homebrew entry) |
+| xiaolizi23/civswitch-ldn-nx | GPL-3.0-only | `packages/installer/switch1` (Switch 1 homebrew entry) |
 | IZCIVSwitch | GPL-2.0-or-later | `packages/installer/linux/bash/network-panel.sh`, `ldn/panel_network.py`, the `engine.json` shape |
 
 ## Build tools
@@ -46,7 +46,7 @@ Each component keeps its own license.
   2. replace the ported LDN code with a clean-room implementation.
 - The JavaScript payloads (`CivSwitch`, `CivSwitchFS`, the overlay) are MIT and
   are not linked with the GPL firmware code.
-- `packages/installer/nx1-installer` is a GPL-3.0-only derivative of
+- `packages/installer/switch1` is a GPL-3.0-only derivative of
   `xiaolizi23/civswitch-ldn-nx`, which itself derives from CivSwitchLDN. It
   stays in its own directory with its own license file.
 - `packages/installer/linux` vendors CivSwitchLDN's `ldn/` (GPL-3.0-only) and

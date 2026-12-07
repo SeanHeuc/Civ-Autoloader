@@ -37,12 +37,12 @@ include $(DEVKITPRO)/libnx/switch_rules
 #   of a homebrew executable (.nro). This is intended to be used for sysmodules.
 #   NACP building is skipped as well.
 #---------------------------------------------------------------------------------
-TARGET		:=	civ-autoloader-nx
+TARGET		:=	Civ-Autoloader-S1
 BUILD		:=	build
 SOURCES		:=	source
 DATA		:=	data
 INCLUDES	:=	
-APP_TITLE	:=	civ-autoloader NX
+APP_TITLE	:=	Civ-Autoloader-S1
 APP_AUTHOR	:=	civ-autoloader
 APP_VERSION	:=	$(shell python3 -c "import json;print(json.load(open('$(TOPDIR)/../../userland/version.json'))['version'])")
 ICON		:=	icon.jpg
@@ -117,6 +117,7 @@ export INCLUDE	:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
 
 export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
+
 ifeq ($(strip $(CONFIG_JSON)),)
 	jsons := $(wildcard *.json)
 	ifneq (,$(findstring $(TARGET).json,$(jsons)))
@@ -159,7 +160,10 @@ ifneq ($(ROMFS),)
 	export NROFLAGS += --romfsdir=$(CURDIR)/$(ROMFS)
 endif
 
+$(OUTPUT).nacp: $(TOPDIR)/../../userland/version.json
+
 .PHONY: $(BUILD) clean all
+.DEFAULT_GOAL := all
 
 #---------------------------------------------------------------------------------
 all: $(BUILD)

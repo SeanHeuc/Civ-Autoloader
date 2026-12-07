@@ -7,8 +7,8 @@ only the delivery host differs.
 | Directory | Host | Status |
 |---|---|---|
 | `esp32/` | ESP32-S3 board, fully offline LDN | tested (Switch 2, 23.0.1) |
-| `nx1-installer/` | Switch 1 homebrew, native LDN | tested (1.2 beta) |
-| `nx2/` | Switch 2 homebrew, kaiHEN title override | new in 1.6.0 beta; graphical save updater |
+| `switch1/` | Switch 1 homebrew, native LDN | tested (1.6.0 beta) |
+| `switch2/` | Switch 2 homebrew, kaiHEN title override | new in 1.6.0 beta; graphical save updater |
 | `linux/` | Linux PC + Wi-Fi radio | protocol complete, not end-to-end tested |
 
 All entries end with the console showing:
@@ -22,16 +22,16 @@ AUTOLOADER: kaiHEN installation complete. You can close Civ7 now.
 ```text
 packages/installer/
   esp32/            ESP-IDF project; LDN client + UDP installer
-  nx1-installer/    Switch 1 NRO; LDN client + UDP installer
-  nx2/              Switch 2 NRO (GUI); writes the save through kaiHEN's FS access
+  switch1/    Switch 1 NRO; LDN client + UDP installer
+  switch2/              Switch 2 NRO (GUI); writes the save through kaiHEN's FS access
   linux/            Linux LDN client (CivSwitchLDN port)
   build-payload.js  core.js + UDP :9027 receiver -> chat lines
   list-engines.js   reads every engine.json
   tools/            shared installer tooling (save image generation)
 ```
 
-The NRO names are `civ-autoloader-nx.nro` (Switch 1 host) and
-`civ-autoloader-nx2.nro` (Switch 2 title override). The NX2 entry is the
+The NRO names are `Civ-Autoloader-S1.nro` (Switch 1 host) and
+`Civ-Autoloader-S2.nro` (Switch 2 title override). The S2 entry is the
 recommended save updater once kaiHEN is already running; the ESP32 and NX1
 entries exist for the first install and for recovery.
 

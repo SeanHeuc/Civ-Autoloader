@@ -25,10 +25,10 @@ packages/installer/linux/.venv/
 packages/installer/linux/*.b64
 
 # Switch 1 NRO build output
-packages/installer/nx1-installer/build/
-packages/installer/nx1-installer/*.elf
-packages/installer/nx1-installer/*.nro
-packages/installer/nx1-installer/*.nacp
+packages/installer/switch1/build/
+packages/installer/switch1/*.elf
+packages/installer/switch1/*.nro
+packages/installer/switch1/*.nacp
 
 # Local logs
 logs/

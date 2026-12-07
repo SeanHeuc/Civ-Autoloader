@@ -50,7 +50,7 @@ progress bar.
 - **Semi-untethered.** The save and HEN survive until the console restarts; no
   dongle or PC stays attached.
 - **Four installers.** ESP32-S3 (fully offline), Switch 1 homebrew NRO (LDN),
-  Switch 2 NRO (NX2, direct save update through kaiHEN's FS access), and a
+  Switch 2 NRO (S2, direct save update through kaiHEN's FS access), and a
   Linux LDN entry.
 - **One-click build and flash.** `build_and_flash.py` assembles the payloads and
   blobs, builds the firmware, and flashes with a full chip erase by default.
@@ -240,7 +240,7 @@ are needed. Both consoles must be close together (local wireless only).
 Build:
 
 ```sh
-cd packages/installer/nx1-installer
+cd packages/installer/switch1
 export DEVKITPRO=/path/to/devkitpro
 
 # Rebuild the embedded payloads, then the NRO.
@@ -251,16 +251,16 @@ make
 # python3 tools/generate_assets.py --no-build && make
 ```
 
-Output: `civ-autoloader-nx.nro`. Copy it to the **Switch 1** SD card:
+Output: `Civ-Autoloader-S1.nro`. Copy it to the **Switch 1** SD card:
 
 ```text
-/switch/civ-autoloader-nx.nro
+/switch/Civ-Autoloader-S1.nro
 ```
 
 Launch it from the Album (applet mode). The app shows:
 
 ```text
-civ-autoloader NX by sean v1.3 beta
+Civ-Autoloader-S1 v1.3 beta
 press ZR: install CivSwitch
 press R: install autoloader (kaiHEN)
 ```
@@ -279,24 +279,24 @@ The NRO blocks with instructions if `ldn_mitm` is resident, and refuses
 application mode (hold-R title override) unless the overridden title is Civ VII
 itself.
 
-## Switch 2 NRO (NX2)
+## Switch 2 NRO (S2)
 
-The NX2 entry is the graphical save updater for a console that already runs
+The S2 entry is the graphical save updater for a console that already runs
 kaiHEN. It does not join an LDN lobby: it is launched as a Civ VII title
 override, opens the game's save FS through kaiHEN's FS patches, and writes the
 embedded save.
 
 ```sh
-cd packages/installer/nx2
+cd packages/installer/switch2
 export DEVKITPRO=/path/to/devkitpro
 export PATH=$DEVKITPRO/devkitA64/bin:$DEVKITPRO/tools/bin:$PATH
 make
 ```
 
-Output: `civ-autoloader-nx2.nro`. Copy it to the **Switch 2** SD card:
+Output: `Civ-Autoloader-S2.nro`. Copy it to the **Switch 2** SD card:
 
 ```text
-/switch/civ-autoloader-nx2.nro
+/switch/Civ-Autoloader-S2.nro
 ```
 
 In hbmenu, hold **R** on the Civ VII tile and choose the NRO. The window shows
@@ -393,7 +393,7 @@ port, because a reader and the flasher cannot share `/dev/cu.usbmodem*`.
 ### Switch 1 NRO
 
 ```sh
-cd packages/installer/nx1-installer
+cd packages/installer/switch1
 export DEVKITPRO=/path/to/devkitpro
 python3 tools/generate_assets.py      # version.h + chat/classic/persist assets
 make clean all
@@ -621,8 +621,8 @@ lobby.
 packages/
   installer/
     esp32/               ESP-IDF firmware (tested entry)
-    nx1-installer/       Switch 1 homebrew entry (LDN)
-    nx2/                 Switch 2 NRO (GUI, direct save update)
+    switch1/       Switch 1 homebrew entry (LDN)
+    switch2/                 Switch 2 NRO (GUI, direct save update)
     linux/               Linux PC entry
     build-payload.js     shared chat payload assembler
     list-engines.js      reads every engine.json
@@ -650,7 +650,7 @@ node packages/installer/list-engines.js
 id         name                                   platforms              port  status   tested
 esp32-ldn  ESP32-S3 board over local wireless     esp32s3                9027  present  yes
 linux-ldn  Linux PC over local wireless           linux-x64,linux-arm64  9027  present  no
-nro-ldn    Switch 1 homebrew over local wireless  switch1-homebrew       9027  present  no
+switch1-ldn    Switch 1 homebrew over local wireless  switch1-homebrew       9027  present  no
 ```
 
 ## License

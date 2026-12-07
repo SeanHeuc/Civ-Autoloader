@@ -1,10 +1,10 @@
 {
   "format": "civ-autoloader.engine",
   "apiVersion": 1,
-  "id": "nro-ldn",
+  "id": "switch1-ldn",
   "name": "Switch 1 homebrew over local wireless",
   "version": "0.2.0",
-  "entry": "civ-autoloader-nx.nro",
+  "entry": "Civ-Autoloader-S1.nro",
   "runtime": "libnx",
   "platforms": ["switch1-homebrew"],
   "consolePort": 9027,

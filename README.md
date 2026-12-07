@@ -49,8 +49,8 @@ From this release page:
 
 ```text
 civ-autoloader-esp32-<version>.zip   prebuilt ESP32 firmware + flash helper
-civ-autoloader-nx.nro                installer for a Switch 1 host
-civ-autoloader-nx2.nro               graphical save updater for Switch 2 (kaiHEN)
+Civ-Autoloader-S1.nro                installer for a Switch 1 host
+Civ-Autoloader-S2.nro               graphical save updater for Switch 2 (kaiHEN)
 SHA256SUMS.txt                       optional checksums
 ```
 
@@ -80,8 +80,8 @@ The SD card needs at least:
 /kaihen/system.json
 ```
 
-If you use the Switch 1 NRO host, also copy `civ-autoloader-nx.nro` to
-`/switch/civ-autoloader-nx.nro`.
+If you use the Switch 1 NRO host, also copy `Civ-Autoloader-S1.nro` to
+`/switch/Civ-Autoloader-S1.nro`.
 
 ### 3. Flash the board
 
@@ -138,13 +138,13 @@ Autoloader finished. You can close Civ7 now.
 The bar ends green at 100% and the header says `finished`. Close Civ VII, then
 hold **R** while opening a Switch 1 or Switch 2 game to start hbmenu.
 
-## Updating the save — Switch 2 NRO (NX2)
+## Updating the save — Switch 2 NRO (S2)
 
 Once kaiHEN is already running, the save can be replaced without the chat
-exploit or a PC. Copy `civ-autoloader-nx2.nro` to the Switch 2 SD card:
+exploit or a PC. Copy `Civ-Autoloader-S2.nro` to the Switch 2 SD card:
 
 ```text
-/switch/civ-autoloader-nx2.nro
+/switch/Civ-Autoloader-S2.nro
 ```
 
 From hbmenu, hold **R** on the Civ VII tile and choose this NRO. The window
@@ -160,11 +160,11 @@ Switch 1 entries below are for the first install and for recovery.
 A hacked Switch 1 runs the installer as homebrew, so no PC and no `prod.keys`
 are needed. Both consoles must be close together (local wireless only).
 
-1. Download `civ-autoloader-nx.nro` from the release.
+1. Download `Civ-Autoloader-S1.nro` from the release.
 2. Copy it to the Switch 1 SD card:
 
    ```text
-   /switch/civ-autoloader-nx.nro
+   /switch/Civ-Autoloader-S1.nro
    ```
 
 3. Make sure the **Switch 2** SD card has the kaiHEN files (from the kaiHEN
@@ -172,7 +172,7 @@ are needed. Both consoles must be close together (local wireless only).
 4. Launch it from the Album (applet mode). The app shows:
 
    ```text
-   civ-autoloader NX by sean
+   Civ-Autoloader-S1
    press R: install autoloader (kaiHEN)
    ```
 

@@ -5,7 +5,7 @@
 - ESP-IDF **v6.1** (with `idf.py` and `esptool`)
 - Node.js 20+ and npm
 - Python 3
-- devkitPro + libnx (NX1 NRO) + libounce (NX2 NRO; also needed to rebuild
+- devkitPro + libnx (S1 NRO) + libounce (S2 NRO; also needed to rebuild
   kaiHEN)
 
 ## Submodules
@@ -59,18 +59,18 @@ blobs/keys.bin           LDN keys for the `keys` partition
 build/esp32-ldn-civ7.bin
 ```
 
-## Switch 2 NRO (NX2)
+## Switch 2 NRO (S2)
 
 ```sh
 export DEVKITPRO=/path/to/devkitpro
 export PATH=$DEVKITPRO/devkitA64/bin:$DEVKITPRO/tools/bin:$PATH
-cd packages/installer/nx2
+cd packages/installer/switch2
 make
 ```
 
-`make` runs `tools/make_save.mjs` first, then builds `civ-autoloader-nx2.nro`.
+`make` runs `tools/make_save.mjs` first, then builds `Civ-Autoloader-S2.nro`.
 The NRO embeds the save image and the generated `source/logo_rgba.h`; both are
-gitignored. Copy the NRO to `/switch/civ-autoloader-nx2.nro` and launch it from
+gitignored. Copy the NRO to `/switch/Civ-Autoloader-S2.nro` and launch it from
 hbmenu as a Civ VII title override (hold **R** on the Civ VII tile).
 
 ## Prebuilt package

@@ -29,7 +29,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)                        # packages/installer/nx1-installer
+ROOT = os.path.dirname(HERE)                        # packages/installer/switch1
 PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(ROOT)))
 BUILD_PAYLOAD = os.path.join(PROJECT, "packages", "installer", "build-payload.js")
 
@@ -57,7 +57,7 @@ def write_version_header(out_path: str) -> str:
         fh.write("// Source: packages/userland/version.json\n")
         fh.write("#ifndef CIV_AUTOLOADER_VERSION_H\n")
         fh.write("#define CIV_AUTOLOADER_VERSION_H\n\n")
-        fh.write('#define APP_TITLE "civ-autoloader NX by sean"\n')
+        fh.write('#define APP_TITLE "Civ-Autoloader-S1"\n')
         fh.write('#define APP_VERSION "%s"\n\n' % version)
         fh.write("#endif\n")
     return version

@@ -1,10 +1,10 @@
-# Switch 1 NRO transport
+# Civ-Autoloader-S1
 
 Installs Civ VII saves from a **second console** running homebrew, over the
 game's local-wireless (LDN) lobby. No PC, no `prod.keys`, no Wi-Fi/LAN.
 
 ```text
-civ-autoloader NX by sean v1.21 beta
+Civ-Autoloader-S1 v1.6.0 beta
 press ZR: install CivSwitch
 press R: install autoloader (kaiHEN)
 ```
@@ -66,7 +66,7 @@ Generate them once with `python3 packages/sdcard/stage.py` and copy the
 
 ```sh
 export DEVKITPRO=/opt/devkitpro
-cd packages/installer/nx1-installer
+cd packages/installer/switch1
 
 # regenerate the three embedded assets from the current payloads
 python3 tools/generate_assets.py
@@ -74,10 +74,10 @@ python3 tools/generate_assets.py
 make clean all
 ```
 
-Output: `civ-autoloader-nx.nro`. Copy it to the console:
+Output: `Civ-Autoloader-S1.nro`. Copy it to the console:
 
 ```text
-/sdcard/switch/civ-autoloader-nx.nro
+/sdcard/switch/Civ-Autoloader-S1.nro
 ```
 
 `tools/generate_assets.py` produces:
@@ -95,7 +95,7 @@ data/save_template.bin              pristine save template
 1. Put the SD card with the NRO into the Switch 1.
 2. On the **Switch 2**: start Civilization VII and open
    `MULTIPLAYER → WIRELESS → CREATE GAME → HOST LOBBY`. Leave it open.
-3. On the **Switch 1**: launch `civ-autoloader-nx.nro` from the Album
+3. On the **Switch 1**: launch `Civ-Autoloader-S1.nro` from the Album
    (applet mode). A hold-R title override is only allowed when it overrides
    Civilization VII itself.
 4. Pick one:

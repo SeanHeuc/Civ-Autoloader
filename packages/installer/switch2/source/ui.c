@@ -240,7 +240,7 @@ static void draw_top(Ui *ui, Canvas *canvas, const UiState *state) {
     rect(canvas, 640, 0, 640, 3, COL_PURPLE);
 
     dot(canvas, 40, 20, 7, COL_GREEN);
-    font_draw(&ui->font, canvas, 54, 17, "NX2 INSTALLER", 11, COL_MUTED, 0, false);
+    font_draw(&ui->font, canvas, 54, 17, "CIV-AUTOLOADER S2", 11, COL_MUTED, 0, false);
 
     const int pill_w = 132, pill_h = 28;
     const int pill_x = 1280 - 40 - pill_w;
@@ -294,7 +294,7 @@ static int hint(Canvas *canvas, Font *font, int right, int y,
 
 static void draw_footer(Ui *ui, Canvas *canvas, const UiState *state) {
     char left[96];
-    snprintf(left, sizeof(left), "civ-autoloader  %s", APP_VERSION);
+    snprintf(left, sizeof(left), "Civ-Autoloader-S2  %s", APP_VERSION);
     font_draw(&ui->font, canvas, 40, 670, left, 12, COL_DIM, 0, false);
 
     int right = 1280 - 40;

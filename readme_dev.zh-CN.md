@@ -221,7 +221,7 @@ N-Hole 是板子的第二项工作，和存档安装器相互独立。一次 LDN
 构建：
 
 ```sh
-cd packages/installer/nx1-installer
+cd packages/installer/switch1
 export DEVKITPRO=/path/to/devkitpro
 
 # 重新生成内嵌 payload，然后构建 NRO。
@@ -232,16 +232,16 @@ make
 # python3 tools/generate_assets.py --no-build && make
 ```
 
-输出：`civ-autoloader-nx.nro`。复制到 **Switch 1** 的 SD 卡：
+输出：`Civ-Autoloader-S1.nro`。复制到 **Switch 1** 的 SD 卡：
 
 ```text
-/switch/civ-autoloader-nx.nro
+/switch/Civ-Autoloader-S1.nro
 ```
 
 从 Album（applet 模式）启动。应用会显示：
 
 ```text
-civ-autoloader NX by sean v1.3 beta
+Civ-Autoloader-S1 v1.3 beta
 press ZR: install CivSwitch
 press R: install autoloader (kaiHEN)
 ```
@@ -333,7 +333,7 @@ python3 tools/flash.py --all      # 同时刷 bootloader、分区表、模板、
 ### Switch 1 NRO
 
 ```sh
-cd packages/installer/nx1-installer
+cd packages/installer/switch1
 export DEVKITPRO=/path/to/devkitpro
 python3 tools/generate_assets.py      # version.h + chat/classic/persist assets
 make clean all
@@ -544,8 +544,8 @@ guard 延迟、成功计数和 CRC32）。安装时这段记录是全零。
 packages/
   installer/
     esp32/               ESP-IDF 固件（已测试入口）
-    nx1-installer/       Switch 1 homebrew 入口（LDN）
-    nx2/                 Switch 2 NRO（图形界面，直接更新存档）
+    switch1/       Switch 1 homebrew 入口（LDN）
+    switch2/                 Switch 2 NRO（图形界面，直接更新存档）
     linux/               Linux PC 入口
     build-payload.js     共享 chat payload 组装器
     list-engines.js      读取所有 engine.json
@@ -573,7 +573,7 @@ node packages/installer/list-engines.js
 id         name                                   platforms              port  status   tested
 esp32-ldn  ESP32-S3 board over local wireless     esp32s3                9027  present  yes
 linux-ldn  Linux PC over local wireless           linux-x64,linux-arm64  9027  present  no
-nro-ldn    Switch 1 homebrew over local wireless  switch1-homebrew       9027  present  no
+switch1-ldn    Switch 1 homebrew over local wireless  switch1-homebrew       9027  present  no
 ```
 
 ## 站在巨人的肩膀上

@@ -36,8 +36,8 @@ publish. Do not publish directly.
 ## Assets
 
 - `dist/civ-autoloader-esp32-<version>.zip`
-- `packages/installer/nx1-installer/civ-autoloader-nx.nro`
-- `packages/installer/nx2/civ-autoloader-nx2.nro`
+- `packages/installer/switch1/Civ-Autoloader-S1.nro`
+- `packages/installer/switch2/Civ-Autoloader-S2.nro`
 - `dist/SHA256SUMS.txt`
 
 There is no `civ-autoloader-sd-<version>.zip`: the SD card files come from the

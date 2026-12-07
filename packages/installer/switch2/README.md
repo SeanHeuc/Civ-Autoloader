@@ -1,4 +1,4 @@
-# civ-autoloader NX2
+# Civ-Autoloader-S2
 
 Switch 2 homebrew that writes the Civ VII autoloader save into the game's save
 data while kaiHEN is running. Use it to **update** an existing autoloader
@@ -35,7 +35,7 @@ ESP32 streams, through `persist/save-codec.js`:
 ```sh
 node packages/installer/tools/make_save.mjs \
   --cfs third_party/CivSwitchFS \
-  --out packages/installer/nx2/data/autoloader-save.bin
+  --out packages/installer/switch2/data/autoloader-save.bin
 ```
 
 ## Build
@@ -43,16 +43,16 @@ node packages/installer/tools/make_save.mjs \
 ```sh
 export DEVKITPRO=/opt/devkitpro
 export PATH=$DEVKITPRO/devkitA64/bin:$DEVKITPRO/tools/bin:$PATH
-cd packages/installer/nx2
+cd packages/installer/switch2
 make
 ```
 
 It builds against **libounce** (`libounce/switch2_rules`, `-lounce_core`), so
 the NRO is native Switch 2 homebrew rather than a Switch 1 compatibility
-binary. Output: `civ-autoloader-nx2.nro`. Copy it to:
+binary. Output: `Civ-Autoloader-S2.nro`. Copy it to:
 
 ```text
-/switch/civ-autoloader-nx2.nro
+/switch/Civ-Autoloader-S2.nro
 ```
 
 `make` first runs `tools/make_save.mjs` (the `payload` target), then builds the

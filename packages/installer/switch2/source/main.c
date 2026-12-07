@@ -1,4 +1,4 @@
-// civ-autoloader NX2 installer.
+// Civ-Autoloader-S2 installer.
 //
 // Writes the Civ VII autoloader save (built by tools/make_save.mjs and embedded
 // as data/autoloader-save.bin) into the game's save data. Launch it from
@@ -301,7 +301,7 @@ static int console_fallback(void) {
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&pad);
 
-    printf("civ-autoloader NX2\n\n");
+    printf("Civ-Autoloader-S2\n\n");
     printf("The graphical UI could not start; using the console.\n\n");
 
     char error[256] = {0};

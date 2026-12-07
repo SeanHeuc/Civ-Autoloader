@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Build the autoloader save for civ-autoloader-nx2.nro.
+// Build the autoloader save for Civ-Autoloader-S2.nro.
 //
 // The NRO only copies this file into Civ VII's save data. Building it here
 // keeps the save codec in one place: the same persist-bootstrap.js and
@@ -8,7 +8,7 @@
 //
 //   node packages/installer/tools/make_save.mjs \
 //     --cfs third_party/CivSwitchFS \
-//     --out packages/installer/nx2/data/autoloader-save.bin
+//     --out packages/installer/switch2/data/autoloader-save.bin
 import fs from "node:fs";
 import path from "node:path";
 
@@ -19,7 +19,7 @@ function arg(name, fallback) {
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../..");
 const cfs = path.resolve(arg("cfs", path.join(root, "third_party/CivSwitchFS")));
-const out = path.resolve(arg("out", path.join(root, "packages/installer/nx2/data/autoloader-save.bin")));
+const out = path.resolve(arg("out", path.join(root, "packages/installer/switch2/data/autoloader-save.bin")));
 
 globalThis.window = globalThis;
 const codecSource = fs.readFileSync(path.join(cfs, "persist/save-codec.js"), "utf8");

@@ -10,19 +10,19 @@ TOPDIR ?= $(CURDIR)
 include $(DEVKITPRO)/libounce/switch2_rules
 
 #---------------------------------------------------------------------------------
-# civ-autoloader-nx2.nro: writes the autoloader save into Civ VII's save data
+# Civ-Autoloader-S2.nro: writes the autoloader save into Civ VII's save data
 # while kaiHEN is running. Launch it from hbmenu as a title override of Civ VII,
 # so the process holds Civ VII's program ID and fs allows its save.
 #
 # The UI follows ns2-lang-tool: pl:u shared fonts, stb_truetype, and a linear
 # RGBA framebuffer with a 1280x720 logical canvas.
 #---------------------------------------------------------------------------------
-TARGET		:=	civ-autoloader-nx2
+TARGET		:=	Civ-Autoloader-S2
 BUILD		:=	build
 SOURCES		:=	source
 DATA		:=	data
 INCLUDES	:=	third_party/stb
-APP_TITLE	:=	civ-autoloader NX2
+APP_TITLE	:=	Civ-Autoloader-S2
 APP_AUTHOR	:=	civ-autoloader
 APP_VERSION	:=	$(shell python3 -c "import json;print(json.load(open('$(TOPDIR)/../../userland/version.json'))['version'])")
 ICON		:=	icon.jpg
@@ -70,6 +70,29 @@ export INCLUDE	:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
 			-I$(CURDIR)/$(BUILD)
 export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
+ifeq ($(strip $(ICON)),)
+	icons := $(wildcard *.jpg)
+	ifneq (,$(findstring $(TARGET).jpg,$(icons)))
+		export APP_ICON := $(TOPDIR)/$(TARGET).jpg
+	else
+		ifneq (,$(findstring icon.jpg,$(icons)))
+			export APP_ICON := $(TOPDIR)/icon.jpg
+		endif
+	endif
+else
+	export APP_ICON := $(TOPDIR)/$(ICON)
+endif
+
+ifeq ($(strip $(NO_ICON)),)
+	export NROFLAGS += --icon=$(APP_ICON)
+endif
+
+ifeq ($(strip $(NO_NACP)),)
+	export NROFLAGS += --nacp=$(CURDIR)/$(TARGET).nacp
+endif
+
+$(OUTPUT).nacp: $(TOPDIR)/../../userland/version.json
+
 .PHONY: $(BUILD) clean all payload
 .DEFAULT_GOAL := all
 
@@ -84,8 +107,7 @@ payload:
 
 all:
 	@$(MAKE) --no-print-directory payload
-	@[ -d $(BUILD) ] || mkdir -p $(BUILD)
-	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+	@$(MAKE) --no-print-directory $(BUILD)
 
 $(BUILD):
 	@[ -d $@ ] || mkdir -p $@

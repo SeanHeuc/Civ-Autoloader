@@ -50,8 +50,8 @@ SD 卡里需要 `hbmenu.nro` 和 `kaihen/` 文件，来自单独的 kaiHEN relea
 
 ```text
 civ-autoloader-esp32-<version>.zip   预编译 ESP32 固件 + 刷写脚本
-civ-autoloader-nx.nro                Switch 1 安装器
-civ-autoloader-nx2.nro               Switch 2 图形化存档更新器（kaiHEN）
+Civ-Autoloader-S1.nro                Switch 1 安装器
+Civ-Autoloader-S2.nro               Switch 2 图形化存档更新器（kaiHEN）
 SHA256SUMS.txt                       可选校验
 ```
 
@@ -81,8 +81,8 @@ SD 卡至少需要：
 /kaihen/system.json
 ```
 
-如果使用 Switch 1 NRO，再把 `civ-autoloader-nx.nro` 复制到
-`/switch/civ-autoloader-nx.nro`。在 `Load Game` **之前**把卡插入 Switch 2。
+如果使用 Switch 1 NRO，再把 `Civ-Autoloader-S1.nro` 复制到
+`/switch/Civ-Autoloader-S1.nro`。在 `Load Game` **之前**把卡插入 Switch 2。
 
 ### 3. 刷写板子
 
@@ -124,7 +124,7 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
 屏幕会切到 autoloader 面板并运行：
 
 ```text
-Civ-Autoloader v1.5 by sean (build ...)
+Civ-Autoloader v1.6.0 beta by sean (build ...)
 Preparing file-system access...
 ...
 Preparing kaiHEN...
@@ -136,13 +136,13 @@ Autoloader finished. You can close Civ7 now.
 进度条到 100% 变绿，标题显示 `finished`。关闭 Civ VII，然后在打开 Switch 1
 或 Switch 2 游戏时按住 **R**，即可进入 hbmenu。
 
-## 更新存档 — Switch 2 NRO（NX2）
+## 更新存档 — Switch 2 NRO（S2）
 
 kaiHEN 已经在运行时，不再需要聊天漏洞或 PC 就能替换存档。把
-`civ-autoloader-nx2.nro` 复制到 Switch 2 SD 卡：
+`Civ-Autoloader-S2.nro` 复制到 Switch 2 SD 卡：
 
 ```text
-/switch/civ-autoloader-nx2.nro
+/switch/Civ-Autoloader-S2.nro
 ```
 
 在 hbmenu 里对 Civ VII 按住 **R**，选择这个 NRO。窗口会显示 logo 和写入进度；
@@ -157,11 +157,11 @@ kaiHEN 已经在运行时，不再需要聊天漏洞或 PC 就能替换存档。
 已破解的 Switch 1 把安装器当作 homebrew 运行，所以不需要 PC，也不需要
 `prod.keys`。两台机器要靠近（仅本地无线）。
 
-1. 从 release 下载 `civ-autoloader-nx.nro`。
+1. 从 release 下载 `Civ-Autoloader-S1.nro`。
 2. 复制到 Switch 1 的 SD 卡：
 
    ```text
-   /switch/civ-autoloader-nx.nro
+   /switch/Civ-Autoloader-S1.nro
    ```
 
 3. 确认 **Switch 2** 的 SD 卡里有 kaiHEN 的文件（来自 kaiHEN release，不是
@@ -169,7 +169,7 @@ kaiHEN 已经在运行时，不再需要聊天漏洞或 PC 就能替换存档。
 4. 从 Album 启动（applet 模式）。界面显示：
 
    ```text
-   civ-autoloader NX by sean v1.5
+   Civ-Autoloader-S1 v1.6.0 beta
    press R: install autoloader (kaiHEN)
    ```
 
