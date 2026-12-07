@@ -901,8 +901,7 @@ static void set_ready(UiState *state, const SaveInfo *info) {
             snprintf(detail, sizeof(detail),
                      "No save file in /saves/Single.");
         set_state(state, UI_READY, "No save found", detail,
-                  "A creates the autoloader save.\n"
-                  "X writes the manual-payload save (development/debug only).", 0);
+                  "A creates the autoloader save; X writes the manual-payload save.", 0);
         return;
     }
 
@@ -915,11 +914,9 @@ static void set_ready(UiState *state, const SaveInfo *info) {
     if (info->autoloader) {
         const char *note;
         if (info->manual) {
-            note = "This save waits for a payload on TCP 9026.\n"
-                   "A rewrites the normal autoloader save.";
+            note = "Manual-payload save: Load Game, then send the payload on TCP 9026.";
         } else {
-            note = "A rewrites the autoloader save.\n"
-                   "X writes the manual-payload save (development/debug only).";
+            note = "A overwrites this autoloader save. Y opens backups.";
         }
         set_state(state, UI_READY,
                   info->manual ? "Autoloader save (manual payload)" : "Autoloader save",
@@ -928,13 +925,10 @@ static void set_ready(UiState *state, const SaveInfo *info) {
         char note[512];
         if (info->has_original_backup && info->backup_path[0]) {
             snprintf(note, sizeof(note),
-                     "Original backup: SD:%s\n"
-                     "X writes the manual-payload save (development/debug only).",
-                     info->backup_path);
+                     "Original backup: SD:%s", info->backup_path);
         } else {
             snprintf(note, sizeof(note),
-                     "A or X will ask you to back up the original to SD first.\n"
-                     "X writes the manual-payload save (development/debug only).");
+                     "A/X will ask to back up this save to SD before writing.");
         }
         set_state(state, UI_READY, "Regular Civ VII save", detail, note, 0);
     }

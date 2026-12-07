@@ -25,6 +25,11 @@
 #define COL_RED rgba(255, 110, 125, 255)
 #define COL_YELLOW rgba(255, 198, 92, 255)
 
+#define CARD_X 280
+#define CARD_Y 300
+#define CARD_W 720
+#define CARD_H 300
+
 static float g_scale = 1.0f;
 static int g_off_x = 0;
 static int g_off_y = 0;
@@ -276,7 +281,7 @@ static const char *status_label(UiScreen screen) {
 }
 
 static void draw_user_select(Ui *ui, Canvas *canvas, const UiState *state) {
-    const int x = 300, y = 440, w = 680, h = 210;
+    const int x = CARD_X, y = CARD_Y, w = CARD_W, h = CARD_H;
     card(canvas, x, y, w, h, 20, COL_PANEL, COL_BORDER);
 
     dot(canvas, x + 26, y + 24, 9, COL_CYAN);
@@ -287,10 +292,10 @@ static void draw_user_select(Ui *ui, Canvas *canvas, const UiState *state) {
     font_draw(&ui->font, canvas, x + w - 26 - font_width(&ui->font, count, 12),
               y + 20, count, 12, COL_CYAN, 0, false);
 
-    font_draw(&ui->font, canvas, x + 26, y + 42, "Choose a user", 25, COL_TEXT, w - 52, true);
-    font_draw(&ui->font, canvas, x + 26, y + 76,
-              "Each user has a separate Civ VII save. Up / Down to choose.",
-              12, COL_MUTED, w - 52, false);
+    font_draw(&ui->font, canvas, x + 28, y + 54, "Choose a user", 26, COL_TEXT, w - 56, true);
+    font_draw(&ui->font, canvas, x + 28, y + 94,
+              "Each console user has a separate Civ VII save.",
+              13, COL_MUTED, w - 56, false);
 
     const int visible = 4;
     int first = state->user_selected - 1;
@@ -302,20 +307,20 @@ static void draw_user_select(Ui *ui, Canvas *canvas, const UiState *state) {
         const int index = first + row;
         if (index >= state->user_count)
             break;
-        const int ry = y + 100 + row * 25;
+        const int ry = y + 130 + row * 30;
         const bool selected = index == state->user_selected;
         if (selected)
-            pill(canvas, x + 22, ry - 3, w - 44, 23, rgba(30, 52, 80, 255));
-        dot(canvas, x + 32, ry + 5, 7, selected ? COL_CYAN : COL_DIM);
-        font_draw(&ui->font, canvas, x + 48, ry,
-                  state->users[index].name, 15,
-                  selected ? COL_TEXT : COL_SOFT, w - 90, selected);
+            pill(canvas, x + 24, ry - 4, w - 48, 26, rgba(30, 52, 80, 255));
+        dot(canvas, x + 36, ry + 6, 8, selected ? COL_CYAN : COL_DIM);
+        font_draw(&ui->font, canvas, x + 54, ry,
+                  state->users[index].name, 16,
+                  selected ? COL_TEXT : COL_SOFT, w - 100, selected);
     }
 
 }
 
 static void draw_backups(Ui *ui, Canvas *canvas, const UiState *state) {
-    const int x = 300, y = 440, w = 680, h = 210;
+    const int x = CARD_X, y = CARD_Y, w = CARD_W, h = CARD_H;
     card(canvas, x, y, w, h, 20, COL_PANEL, COL_BORDER);
 
     dot(canvas, x + 26, y + 24, 9, COL_CYAN);
@@ -327,10 +332,10 @@ static void draw_backups(Ui *ui, Canvas *canvas, const UiState *state) {
     font_draw(&ui->font, canvas, x + w - 26 - font_width(&ui->font, count, 12),
               y + 20, count, 12, COL_CYAN, 0, false);
 
-    font_draw(&ui->font, canvas, x + 26, y + 42, "Backups", 25, COL_TEXT, w - 52, true);
-    font_draw(&ui->font, canvas, x + 26, y + 76,
-              "A: create / restore   X: delete   B: back",
-              12, COL_MUTED, w - 52, false);
+    font_draw(&ui->font, canvas, x + 28, y + 54, "Backups", 26, COL_TEXT, w - 56, true);
+    font_draw(&ui->font, canvas, x + 28, y + 94,
+              "Restore or delete a snapshot from the SD card.",
+              13, COL_MUTED, w - 56, false);
 
     const int visible = 4;
     int first = state->backup_selected - 1;
@@ -343,29 +348,29 @@ static void draw_backups(Ui *ui, Canvas *canvas, const UiState *state) {
         const int total = state->backup_count + 1;
         if (index >= total)
             break;
-        const int ry = y + 100 + row * 25;
+        const int ry = y + 130 + row * 30;
         const bool selected = index == state->backup_selected;
         if (selected)
-            pill(canvas, x + 22, ry - 3, w - 44, 23, rgba(30, 52, 80, 255));
-        dot(canvas, x + 32, ry + 5, 7, selected ? COL_CYAN : (index == 0 ? COL_GREEN : COL_DIM));
+            pill(canvas, x + 24, ry - 4, w - 48, 26, rgba(30, 52, 80, 255));
+        dot(canvas, x + 36, ry + 6, 8, selected ? COL_CYAN : (index == 0 ? COL_GREEN : COL_DIM));
 
         if (index == 0) {
-            font_draw(&ui->font, canvas, x + 48, ry,
-                      "Create backup now", 15, selected ? COL_TEXT : COL_SOFT,
-                      w - 90, selected);
+            font_draw(&ui->font, canvas, x + 54, ry,
+                      "Create backup now", 16, selected ? COL_TEXT : COL_SOFT,
+                      w - 100, selected);
         } else {
             const UiBackup *backup = &state->backups[index - 1];
-            font_draw(&ui->font, canvas, x + 48, ry, backup->when, 15,
-                      selected ? COL_TEXT : COL_SOFT, w - 180, selected);
+            font_draw(&ui->font, canvas, x + 54, ry, backup->when, 16,
+                      selected ? COL_TEXT : COL_SOFT, w - 190, selected);
             font_draw(&ui->font, canvas,
-                      x + w - 26 - font_width(&ui->font, backup->size, 11),
+                      x + w - 28 - font_width(&ui->font, backup->size, 11),
                       ry + 3, backup->size, 11, COL_MUTED, 0, false);
         }
     }
 
     if (state->backup_count == 0) {
-        font_draw(&ui->font, canvas, x + 48, y + 127,
-                  "No backups yet.", 12, COL_DIM, w - 90, false);
+        font_draw(&ui->font, canvas, x + 54, y + 162,
+                  "No backups yet.", 13, COL_DIM, w - 100, false);
     }
 }
 
@@ -379,38 +384,54 @@ static void draw_status(Ui *ui, Canvas *canvas, const UiState *state) {
         return;
     }
 
-    const int x = 300, y = 440, w = 680, h = 210;
+    const int x = CARD_X, y = CARD_Y, w = CARD_W, h = CARD_H;
     const uint32_t accent = accent_for(state->screen);
-    card(canvas, x, y, w, h, 20, COL_PANEL, COL_BORDER);
+    card(canvas, x, y, w, h, 22, COL_PANEL, COL_BORDER);
 
     char label[96];
     snprintf(label, sizeof(label), "%s%s%.20s", status_label(state->screen),
              state->user_name[0] ? " · " : "", state->user_name);
 
-    dot(canvas, x + 26, y + 24, 9, accent);
-    font_draw(&ui->font, canvas, x + 46, y + 20, label,
+    dot(canvas, x + 28, y + 26, 9, accent);
+    font_draw(&ui->font, canvas, x + 48, y + 22, label,
               11, COL_MUTED, 0, false);
 
-    char pct[16];
-    if (state->screen == UI_BUSY || state->screen == UI_DONE)
+    if (state->screen == UI_BUSY || state->screen == UI_DONE) {
+        char pct[16];
         snprintf(pct, sizeof(pct), "%u%%", (unsigned)(state->progress / 10));
-    else
-        snprintf(pct, sizeof(pct), "--");
-    font_draw(&ui->font, canvas, x + w - 26 - font_width(&ui->font, pct, 12),
-              y + 20, pct, 12, accent, 0, false);
+        font_draw(&ui->font, canvas, x + w - 28 - font_width(&ui->font, pct, 12),
+                  y + 22, pct, 12, accent, 0, false);
+    } else if (state->screen == UI_READY) {
+        const char *badge = "EMPTY";
+        uint32_t badge_color = COL_DIM;
+        if (state->save_exists && state->save_is_manual) {
+            badge = "MANUAL";
+            badge_color = COL_YELLOW;
+        } else if (state->save_exists && state->save_is_autoloader) {
+            badge = "AUTOLOADER";
+            badge_color = COL_GREEN;
+        } else if (state->save_exists) {
+            badge = "REGULAR";
+            badge_color = COL_CYAN;
+        }
+        font_draw(&ui->font, canvas, x + w - 28 - font_width(&ui->font, badge, 11),
+                  y + 22, badge, 11, badge_color, 0, false);
+    }
 
-    font_draw(&ui->font, canvas, x + 26, y + 46, state->title, 25, COL_TEXT, w - 52, true);
-    font_draw(&ui->font, canvas, x + 26, y + 84, state->detail, 14, COL_SOFT, w - 52, false);
+    font_draw(&ui->font, canvas, x + 28, y + 56, state->title, 28, COL_TEXT, w - 56, true);
+    font_draw(&ui->font, canvas, x + 28, y + 102, state->detail, 14, COL_SOFT, w - 56, false);
+
+    rect(canvas, x + 28, y + 154, w - 56, 1, COL_BORDER);
 
     if (state->note[0]) {
         const uint32_t note_color = state->screen == UI_READY && state->save_exists &&
             !state->save_is_autoloader ? COL_YELLOW : COL_MUTED;
-        font_draw(&ui->font, canvas, x + 26, y + 128, state->note, 12, note_color,
-                  w - 52, false);
+        font_draw(&ui->font, canvas, x + 28, y + 172, state->note, 13, note_color,
+                  w - 56, false);
     }
 
     if (state->screen == UI_BUSY || state->screen == UI_DONE) {
-        const int bar_x = x + 26, bar_y = y + h - 26, bar_w = w - 52, bar_h = 8;
+        const int bar_x = x + 28, bar_y = y + h - 30, bar_w = w - 56, bar_h = 8;
         pill(canvas, bar_x, bar_y, bar_w, bar_h, COL_TRACK);
         int fill = (int)((uint64_t)bar_w * state->progress / 1000);
         if (fill > 0)
@@ -440,29 +461,37 @@ static void draw_footer(Ui *ui, Canvas *canvas, const UiState *state) {
     int right = 1280 - 40;
 
     if (state->screen == UI_SELECT_USER) {
-        right = hint(canvas, &ui->font, right, 676, "A", "Select", COL_CYAN);
+        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        hint(canvas, &ui->font, right, 676, "A", "Select", COL_CYAN);
     } else if (state->screen == UI_BACKUPS) {
-        right = hint(canvas, &ui->font, right, 676, "B", "Back", COL_MUTED);
-        right = hint(canvas, &ui->font, right, 676, "X", "Delete", COL_RED);
-        right = hint(canvas, &ui->font, right, 676, "A", "Select", COL_CYAN);
+        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        hint(canvas, &ui->font, right, 676, "X", "Delete", COL_RED);
+        hint(canvas, &ui->font, right, 676, "A", "Select", COL_CYAN);
+        hint(canvas, &ui->font, right, 676, "B", "Back", COL_MUTED);
     } else if (state->screen == UI_CONFIRM_BACKUP) {
-        right = hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
-        right = hint(canvas, &ui->font, right, 676, "X", "No backup", COL_YELLOW);
-        right = hint(canvas, &ui->font, right, 676, "A", "Back up & write", COL_GREEN);
+        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
+        hint(canvas, &ui->font, right, 676, "X", "No backup", COL_YELLOW);
+        hint(canvas, &ui->font, right, 676, "A", "Back up & write", COL_GREEN);
     } else if (state->screen == UI_CONFIRM_RESTORE) {
-        right = hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
-        right = hint(canvas, &ui->font, right, 676, "A", "Restore", COL_GREEN);
+        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
+        hint(canvas, &ui->font, right, 676, "A", "Restore", COL_GREEN);
     } else if (state->screen == UI_CONFIRM_DELETE) {
-        right = hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
-        right = hint(canvas, &ui->font, right, 676, "A", "Delete", COL_RED);
+        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
+        hint(canvas, &ui->font, right, 676, "A", "Delete", COL_RED);
     } else if (state->screen == UI_ERROR) {
-        right = hint(canvas, &ui->font, right, 676, "A", "Retry", COL_CYAN);
+        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        hint(canvas, &ui->font, right, 676, "A", "Retry", COL_CYAN);
     } else if (state->screen == UI_READY || state->screen == UI_DONE) {
-        right = hint(canvas, &ui->font, right, 676, "Y", "Backups", COL_PURPLE);
-        right = hint(canvas, &ui->font, right, 676, "A", "Write", COL_CYAN);
-        right = hint(canvas, &ui->font, right, 676, "X", "Manual (dev)", COL_YELLOW);
+        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
+        hint(canvas, &ui->font, right, 676, "Y", "Backups", COL_PURPLE);
+        hint(canvas, &ui->font, right, 676, "X", "Manual (dev)", COL_YELLOW);
+        hint(canvas, &ui->font, right, 676, "A", "Overwrite", COL_CYAN);
+    } else {
+        hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
     }
-    hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
 }
 
 bool ui_open(Ui *ui, char *error, size_t error_size) {
@@ -492,12 +521,12 @@ void ui_render(Ui *ui, Canvas *canvas, const UiState *state) {
 
     draw_top(ui, canvas, state);
 
-    card(canvas, 476, 28, 328, 320, 28, COL_PANEL2, COL_BORDER);
-    draw_image(canvas, &ui->logo, 512, 60, 256, 256);
+    card(canvas, 550, 20, 180, 180, 24, COL_PANEL2, COL_BORDER);
+    draw_image(canvas, &ui->logo, 566, 36, 148, 148);
 
-    text_center(canvas, &ui->font, 640, 360, "Civ-Autoloader", 44, COL_TEXT, true);
-    text_center(canvas, &ui->font, 640, 414, "Nintendo Switch 2 save installer",
-                15, COL_MUTED, false);
+    text_center(canvas, &ui->font, 640, 210, "Civ-Autoloader", 36, COL_TEXT, true);
+    text_center(canvas, &ui->font, 640, 260, "Nintendo Switch 2 save installer",
+                14, COL_MUTED, false);
 
     draw_status(ui, canvas, state);
     draw_footer(ui, canvas, state);
