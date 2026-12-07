@@ -739,7 +739,7 @@ static void set_ready(UiState *state, const SaveInfo *info) {
         char note[512];
         if (info->has_original_backup && info->backup_path[0]) {
             snprintf(note, sizeof(note),
-                     "Original backup: %s\n"
+                     "Original backup: SD:%s\n"
                      "X writes the manual-payload save (development/debug only).",
                      info->backup_path);
         } else {
