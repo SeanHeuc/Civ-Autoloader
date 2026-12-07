@@ -294,7 +294,7 @@ static void draw_user_select(Ui *ui, Canvas *canvas, const UiState *state) {
 
     font_draw(&ui->font, canvas, x + 28, y + 54, "Choose a user", 26, COL_TEXT, w - 56, true);
     font_draw(&ui->font, canvas, x + 28, y + 94,
-              "Each console user has a separate Civ VII save.",
+              "Each user has a separate save · sticks or D-pad to choose.",
               13, COL_MUTED, w - 56, false);
 
     const int visible = 4;
@@ -334,7 +334,7 @@ static void draw_backups(Ui *ui, Canvas *canvas, const UiState *state) {
 
     font_draw(&ui->font, canvas, x + 28, y + 54, "Backups", 26, COL_TEXT, w - 56, true);
     font_draw(&ui->font, canvas, x + 28, y + 94,
-              "Restore or delete a snapshot from the SD card.",
+              "Restore or delete a snapshot · sticks or D-pad to choose.",
               13, COL_MUTED, w - 56, false);
 
     const int visible = 4;

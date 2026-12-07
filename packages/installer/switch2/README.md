@@ -21,7 +21,7 @@ shows the title-override hint and writes nothing.
 
 On launch the NRO first asks **which user** to open. Each Switch user has a
 separate Civ VII save, so the account is chosen before anything touches the
-save FS. Up/Down selects, A confirms.
+save FS. Up/Down (or either analog stick) selects, A confirms.
 
 After that it reads the selected user's `XSTRIG.Civ7Save`:
 
@@ -75,7 +75,7 @@ Create backup now
 
 | Button | Action |
 |---|---|
-| Up / Down | Choose |
+| Up / Down / Left / Right | Choose (D-pad or either analog stick) |
 | **A** | Create a backup, or restore the selected backup |
 | **X** | Delete the selected backup |
 | **B** | Back to the save menu |

@@ -1067,6 +1067,82 @@ static void run_action(SaveContext *context, bool *have_session, SaveInfo *info,
     present(display, ui, state);
 }
 
+typedef enum {
+    NAV_NONE,
+    NAV_UP,
+    NAV_DOWN,
+    NAV_LEFT,
+    NAV_RIGHT,
+} NavDir;
+
+typedef struct {
+    NavDir dir;
+    u64 next;
+    u64 freq;
+} StickNav;
+
+static NavDir stick_direction(const PadState *pad) {
+    const HidAnalogStickState left = padGetStickPos(pad, 0);
+    const HidAnalogStickState right = padGetStickPos(pad, 1);
+    const s32 left_mag = (left.x < 0 ? -left.x : left.x) +
+                         (left.y < 0 ? -left.y : left.y);
+    const s32 right_mag = (right.x < 0 ? -right.x : right.x) +
+                          (right.y < 0 ? -right.y : right.y);
+    const HidAnalogStickState stick = left_mag >= right_mag ? left : right;
+    const s32 ax = stick.x < 0 ? -stick.x : stick.x;
+    const s32 ay = stick.y < 0 ? -stick.y : stick.y;
+    const s32 deadzone = 10000;
+
+    if (ax < deadzone && ay < deadzone)
+        return NAV_NONE;
+    if (ax > ay)
+        return stick.x > 0 ? NAV_RIGHT : NAV_LEFT;
+    return stick.y > 0 ? NAV_UP : NAV_DOWN;
+}
+
+static NavDir nav_direction(const PadState *pad, StickNav *nav, u64 down) {
+    if (down & (HidNpadButton_A | HidNpadButton_B | HidNpadButton_X |
+                HidNpadButton_Y | HidNpadButton_Plus)) {
+        nav->dir = NAV_NONE;
+        return NAV_NONE;
+    }
+
+    NavDir button = NAV_NONE;
+    if (down & HidNpadButton_Up)
+        button = NAV_UP;
+    else if (down & HidNpadButton_Down)
+        button = NAV_DOWN;
+    else if (down & HidNpadButton_Left)
+        button = NAV_LEFT;
+    else if (down & HidNpadButton_Right)
+        button = NAV_RIGHT;
+
+    if (button != NAV_NONE) {
+        nav->dir = NAV_NONE;
+        return button;
+    }
+
+    if (!nav->freq)
+        nav->freq = armGetSystemTickFreq() ? armGetSystemTickFreq() : 19200000ULL;
+
+    const NavDir direction = stick_direction(pad);
+    const u64 now = svcGetSystemTick();
+    if (direction != nav->dir) {
+        nav->dir = direction;
+        if (direction != NAV_NONE) {
+            nav->next = now + nav->freq * 350 / 1000;
+            return direction;
+        }
+        return NAV_NONE;
+    }
+
+    if (direction != NAV_NONE && now >= nav->next) {
+        nav->next = now + nav->freq * 100 / 1000;
+        return direction;
+    }
+    return NAV_NONE;
+}
+
 static void start_write_or_prompt(SaveContext *context, bool *have_session,
                                   SaveInfo *info, UiState *state,
                                   Display *display, Ui *ui, WriteMode mode,
@@ -1120,16 +1196,18 @@ static bool ui_select_user(UiState *state, const UserAccounts *users,
     fill_user_state(state, users, 0);
     present(display, ui, state);
 
+    StickNav nav_state = {0};
     while (appletMainLoop()) {
         padUpdate(pad);
         const u64 down = padGetButtonsDown(pad);
+        const NavDir nav = nav_direction(pad, &nav_state, down);
 
         if (down & (HidNpadButton_Plus | HidNpadButton_B))
             return false;
 
-        if (state->user_count > 0 && (down & (HidNpadButton_Up | HidNpadButton_Down))) {
+        if (state->user_count > 0 && nav != NAV_NONE) {
             int selected = state->user_selected;
-            if (down & HidNpadButton_Up)
+            if (nav == NAV_UP || nav == NAV_LEFT)
                 selected = (selected + state->user_count - 1) % state->user_count;
             else
                 selected = (selected + 1) % state->user_count;
@@ -1343,10 +1421,12 @@ int main(void) {
     WriteMode pending_mode = MODE_AUTOLOADER;
     int pending_backup = -1;
     char action_error[256] = {0};
+    StickNav nav_state = {0};
 
     while (appletMainLoop()) {
         padUpdate(&pad);
         const u64 down = padGetButtonsDown(&pad);
+        const NavDir nav = nav_direction(&pad, &nav_state, down);
 
         if (down & HidNpadButton_Plus)
             break;
@@ -1419,10 +1499,10 @@ int main(void) {
         }
 
         case UI_BACKUPS:
-            if (down & (HidNpadButton_Up | HidNpadButton_Down)) {
+            if (nav != NAV_NONE) {
                 int selected = state.backup_selected;
                 const int total = state.backup_count + 1;
-                if (down & HidNpadButton_Up)
+                if (nav == NAV_UP || nav == NAV_LEFT)
                     selected = (selected + total - 1) % total;
                 else
                     selected = (selected + 1) % total;
