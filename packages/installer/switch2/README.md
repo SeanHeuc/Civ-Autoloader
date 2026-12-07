@@ -19,7 +19,11 @@ shows the title-override hint and writes nothing.
 
 ## The opening screen
 
-On launch the NRO reads the current `XSTRIG.Civ7Save`:
+On launch the NRO first asks **which user** to open. Each Switch user has a
+separate Civ VII save, so the account is chosen before anything touches the
+save FS. Up/Down selects, A confirms.
+
+After that it reads the selected user's `XSTRIG.Civ7Save`:
 
 - shows its size and last modified date
 - checks for the `XSSP:` autoloader marker

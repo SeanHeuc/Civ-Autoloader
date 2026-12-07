@@ -23,7 +23,14 @@ typedef struct {
     const uint32_t *pixels;
 } Image;
 
+#define UI_MAX_USERS 8
+
+typedef struct {
+    char name[64];
+} UiUser;
+
 typedef enum {
+    UI_SELECT_USER,
     UI_CHECKING,
     UI_READY,
     UI_BUSY,
@@ -43,6 +50,10 @@ typedef struct {
     bool save_is_autoloader;
     bool save_is_manual;
     bool has_original_backup;
+    char user_name[64];
+    UiUser users[UI_MAX_USERS];
+    int user_count;
+    int user_selected;
 } UiState;
 
 typedef struct {

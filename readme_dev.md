@@ -299,7 +299,10 @@ Output: `Civ-Autoloader-S2.nro`. Copy it to the **Switch 2** SD card:
 /switch/Civ-Autoloader-S2.nro
 ```
 
-In hbmenu, hold **R** on the Civ VII tile and choose the NRO. On launch it reads
+In hbmenu, hold **R** on the Civ VII tile and choose the NRO. On launch it
+enumerates the console accounts (`accountListAllUsers`, with `acc:su` and
+last-opened-user fallbacks) and asks which user to open; each user has a
+separate Civ VII save. After selection it reads that user's
 `XSTRIG.Civ7Save`, shows its size and modified date, and looks for the `XSSP:`
 autoloader marker. A regular Civ VII save is copied to
 `XSTRIG.Civ7Save.original.bak` automatically. The ready screen then offers:

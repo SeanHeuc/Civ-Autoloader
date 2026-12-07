@@ -145,7 +145,9 @@ kaiHEN 已经在运行时，不再需要聊天漏洞或 PC 就能替换存档。
 /switch/Civ-Autoloader-S2.nro
 ```
 
-在 hbmenu 里对 Civ VII 按住 **R**，选择这个 NRO。进入后会先检测当前存档：
+在 hbmenu 里对 Civ VII 按住 **R**，选择这个 NRO。进入后先选择主机用户
+（每个用户的 Civ VII 存档是独立的；Up/Down 选择，A 确认），然后检测该用户的
+当前存档：
 
 - 显示 `XSTRIG.Civ7Save` 的大小和上次修改日期
 - 检查 `XSSP:` autoloader 标记

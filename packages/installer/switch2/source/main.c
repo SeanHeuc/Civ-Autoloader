@@ -26,6 +26,7 @@
 #define CHUNK 0x10000
 #define FS_RESULT_NOT_FOUND 0x202
 #define MANUAL_SAVE_LIMIT 1400000
+#define MAX_USERS 8
 
 typedef struct {
     Framebuffer fb;
@@ -36,9 +37,18 @@ typedef struct {
 typedef struct {
     FsFileSystem fs;
     bool fs_ready;
-    bool account_ready;
     bool save_ready;
 } SaveContext;
+
+typedef struct {
+    AccountUid uid;
+    char name[64];
+} UserAccount;
+
+typedef struct {
+    UserAccount entries[MAX_USERS];
+    int count;
+} UserAccounts;
 
 typedef struct {
     bool exists;
@@ -208,15 +218,13 @@ static void present(Display *display, Ui *ui, const UiState *state) {
 static void save_context_close(SaveContext *context) {
     if (context->save_ready)
         fsFsClose(&context->fs);
-    if (context->account_ready)
-        accountExit();
     if (context->fs_ready)
         fsExit();
     memset(context, 0, sizeof(*context));
 }
 
-static Result save_context_open(SaveContext *context, char *error, size_t error_size,
-                                bool *denied) {
+static Result save_context_open(SaveContext *context, const AccountUid *uid,
+                                char *error, size_t error_size, bool *denied) {
     memset(context, 0, sizeof(*context));
     if (denied)
         *denied = false;
@@ -228,25 +236,9 @@ static Result save_context_open(SaveContext *context, char *error, size_t error_
         return rc;
     }
 
-    rc = accountInitialize(AccountServiceType_Application);
-    context->account_ready = R_SUCCEEDED(rc);
-    if (!context->account_ready) {
-        snprintf(error, error_size, "accountInitialize failed: 0x%08x", (unsigned)rc);
-        save_context_close(context);
-        return rc;
-    }
-
-    AccountUid uid = {0};
-    rc = accountGetPreselectedUser(&uid);
-    if (R_FAILED(rc)) {
-        snprintf(error, error_size, "No user for the save data: 0x%08x", (unsigned)rc);
-        save_context_close(context);
-        return rc;
-    }
-
     FsSaveDataAttribute attr = {0};
     attr.application_id = CIV7_TITLE_ID;
-    attr.uid = uid;
+    attr.uid = *uid;
     attr.save_data_type = FsSaveDataType_Account;
     attr.save_data_rank = FsSaveDataRank_Primary;
     attr.save_data_index = 0;
@@ -262,6 +254,103 @@ static Result save_context_open(SaveContext *context, char *error, size_t error_
 
     context->save_ready = true;
     return 0;
+}
+
+static Result account_users_load(UserAccounts *users, char *error, size_t error_size) {
+    memset(users, 0, sizeof(*users));
+
+    AccountUid uids[MAX_USERS] = {0};
+    s32 total = 0;
+
+    // A title override usually has acc:u0. Fall back to acc:su for a normal
+    // homebrew launch; the selected UID, not the service type, owns the save.
+    Result rc = accountInitialize(AccountServiceType_Application);
+    if (R_SUCCEEDED(rc)) {
+        rc = accountListAllUsers(uids, MAX_USERS, &total);
+        if (R_FAILED(rc) || total <= 0) {
+            AccountUid last = {0};
+            if (R_SUCCEEDED(accountGetLastOpenedUser(&last)) && accountUidIsValid(&last)) {
+                uids[0] = last;
+                total = 1;
+                rc = 0;
+            } else {
+                accountExit();
+                rc = accountInitialize(AccountServiceType_Administrator);
+                if (R_FAILED(rc)) {
+                    snprintf(error, error_size, "accountInitialize failed: 0x%08x", (unsigned)rc);
+                    return rc;
+                }
+                memset(uids, 0, sizeof(uids));
+                total = 0;
+                rc = accountListAllUsers(uids, MAX_USERS, &total);
+            }
+        }
+    } else {
+        rc = accountInitialize(AccountServiceType_Administrator);
+        if (R_FAILED(rc)) {
+            snprintf(error, error_size, "accountInitialize failed: 0x%08x", (unsigned)rc);
+            return rc;
+        }
+        rc = accountListAllUsers(uids, MAX_USERS, &total);
+    }
+
+    if (R_FAILED(rc) || total <= 0) {
+        // acc:u0 can list no users on a title override. The last-opened user
+        // is still available and is the only sensible single-user fallback.
+        AccountUid last = {0};
+        if (R_SUCCEEDED(accountGetLastOpenedUser(&last)) && accountUidIsValid(&last)) {
+            uids[0] = last;
+            total = 1;
+            rc = 0;
+        }
+    }
+
+    if (R_FAILED(rc) || total <= 0) {
+        snprintf(error, error_size, "accountListAllUsers failed: 0x%08x", (unsigned)rc);
+        accountExit();
+        return R_FAILED(rc) ? rc : 1;
+    }
+
+    const int count = total > MAX_USERS ? MAX_USERS : (int)total;
+    for (int index = 0; index < count; ++index) {
+        users->entries[index].uid = uids[index];
+
+        char nickname[0x21] = {0};
+        AccountProfile profile = {0};
+        AccountProfileBase base = {0};
+        if (R_SUCCEEDED(accountGetProfile(&profile, uids[index]))) {
+            if (R_SUCCEEDED(accountProfileGet(&profile, NULL, &base))) {
+                memcpy(nickname, base.nickname, sizeof(base.nickname));
+                nickname[0x20] = 0;
+            }
+            accountProfileClose(&profile);
+        }
+        if (!nickname[0])
+            snprintf(nickname, sizeof(nickname), "User %d", index + 1);
+        snprintf(users->entries[index].name, sizeof(users->entries[index].name),
+                 "%s", nickname);
+    }
+
+    users->count = count;
+    return 0;
+}
+
+static void fill_user_state(UiState *state, const UserAccounts *users, int selected) {
+    set_state(state, UI_SELECT_USER, "Choose a user",
+              "Each user has a separate Civ VII save.", "", 0);
+    state->user_count = users->count;
+    if (state->user_count > MAX_USERS)
+        state->user_count = MAX_USERS;
+    if (selected < 0)
+        selected = 0;
+    if (selected >= state->user_count)
+        selected = state->user_count ? state->user_count - 1 : 0;
+    state->user_selected = selected;
+    for (int index = 0; index < state->user_count; ++index) {
+        snprintf(state->users[index].name, sizeof(state->users[index].name),
+                 "%s", users->entries[index].name);
+    }
+    state->user_name[0] = 0;
 }
 
 static bool original_backup_exists(SaveContext *context) {
@@ -614,13 +703,14 @@ static void ui_progress(void *opaque, u32 written, u32 total) {
 }
 
 static bool open_and_inspect(SaveContext *context, bool *have_session, SaveInfo *info,
-                             UiState *state, Display *display, Ui *ui) {
+                             UiState *state, Display *display, Ui *ui,
+                             const AccountUid *uid) {
     set_checking(state);
     present(display, ui, state);
 
     char error[256] = {0};
     bool denied = false;
-    Result rc = save_context_open(context, error, sizeof(error), &denied);
+    Result rc = save_context_open(context, uid, error, sizeof(error), &denied);
     if (R_FAILED(rc)) {
         *have_session = false;
         if (denied) {
@@ -669,9 +759,10 @@ static bool open_and_inspect(SaveContext *context, bool *have_session, SaveInfo 
 }
 
 static void run_action(SaveContext *context, bool *have_session, SaveInfo *info,
-                       UiState *state, Display *display, Ui *ui, WriteMode mode) {
+                       UiState *state, Display *display, Ui *ui, WriteMode mode,
+                       const AccountUid *uid) {
     if (!*have_session) {
-        if (!open_and_inspect(context, have_session, info, state, display, ui))
+        if (!open_and_inspect(context, have_session, info, state, display, ui, uid))
             return;
     }
 
@@ -733,6 +824,69 @@ static void run_action(SaveContext *context, bool *have_session, SaveInfo *info,
     present(display, ui, state);
 }
 
+static bool ui_select_user(UiState *state, const UserAccounts *users,
+                           Display *display, Ui *ui, PadState *pad) {
+    fill_user_state(state, users, 0);
+    present(display, ui, state);
+
+    while (appletMainLoop()) {
+        padUpdate(pad);
+        const u64 down = padGetButtonsDown(pad);
+
+        if (down & (HidNpadButton_Plus | HidNpadButton_B))
+            return false;
+
+        if (state->user_count > 0 && (down & (HidNpadButton_Up | HidNpadButton_Down))) {
+            int selected = state->user_selected;
+            if (down & HidNpadButton_Up)
+                selected = (selected + state->user_count - 1) % state->user_count;
+            else
+                selected = (selected + 1) % state->user_count;
+            fill_user_state(state, users, selected);
+            present(display, ui, state);
+        }
+
+        if (down & HidNpadButton_A)
+            return true;
+
+        svcSleepThread(16 * 1000 * 1000);
+    }
+    return false;
+}
+
+static void console_draw_users(const UserAccounts *users, int selected) {
+    consoleClear();
+    printf("Civ-Autoloader-S2\n\nSelect a user:\n\n");
+    for (int index = 0; index < users->count; ++index)
+        printf("%c %d. %s\n", index == selected ? '>' : ' ', index + 1,
+               users->entries[index].name);
+    printf("\nUp/Down: choose   A: select   +: exit\n");
+    consoleUpdate(NULL);
+}
+
+static int console_select_user(const UserAccounts *users, PadState *pad) {
+    int selected = 0;
+    console_draw_users(users, selected);
+
+    while (appletMainLoop()) {
+        padUpdate(pad);
+        const u64 down = padGetButtonsDown(pad);
+        if (down & HidNpadButton_Plus)
+            return -1;
+        if (users->count > 0 && (down & (HidNpadButton_Up | HidNpadButton_Down))) {
+            if (down & HidNpadButton_Up)
+                selected = (selected + users->count - 1) % users->count;
+            else
+                selected = (selected + 1) % users->count;
+            console_draw_users(users, selected);
+        }
+        if (down & HidNpadButton_A)
+            return selected;
+        svcSleepThread(16 * 1000 * 1000);
+    }
+    return -1;
+}
+
 static int console_fallback(void) {
     consoleInit(NULL);
 
@@ -742,7 +896,31 @@ static int console_fallback(void) {
 
     printf("Civ-Autoloader-S2\n\n");
     printf("The graphical UI could not start.\n");
-    printf("A: write autoloader save   X: manual-payload save (dev)   +: exit\n\n");
+
+    UserAccounts users = {0};
+    char error[256] = {0};
+    Result rc = account_users_load(&users, error, sizeof(error));
+    if (R_FAILED(rc)) {
+        printf("\n%s\nPress + to exit.\n", error);
+        consoleUpdate(NULL);
+        while (appletMainLoop()) {
+            padUpdate(&pad);
+            if (padGetButtonsDown(&pad) & HidNpadButton_Plus)
+                break;
+            consoleUpdate(NULL);
+        }
+        consoleExit(NULL);
+        return 1;
+    }
+
+    const int selected = console_select_user(&users, &pad);
+    if (selected < 0) {
+        accountExit();
+        consoleExit(NULL);
+        return 0;
+    }
+    const AccountUid uid = users.entries[selected].uid;
+    printf("\nA: write autoloader save   X: manual-payload save (dev)   +: exit\n\n");
     consoleUpdate(NULL);
 
     while (appletMainLoop()) {
@@ -756,23 +934,23 @@ static int console_fallback(void) {
         const WriteMode mode = (down & HidNpadButton_X) ? MODE_MANUAL : MODE_AUTOLOADER;
         SaveContext context = {0};
         SaveInfo info = {0};
-        char error[256] = {0};
+        char write_error[256] = {0};
         bool denied = false;
 
-        Result rc = save_context_open(&context, error, sizeof(error), &denied);
+        rc = save_context_open(&context, &uid, write_error, sizeof(write_error), &denied);
         if (R_FAILED(rc)) {
-            printf("\n%s\n", error);
+            printf("\n%s\n", write_error);
             if (denied)
                 printf("Launch this NRO as a title override of Civ VII.\n");
             consoleUpdate(NULL);
             continue;
         }
 
-        rc = inspect_save(&context, &info, error, sizeof(error));
+        rc = inspect_save(&context, &info, write_error, sizeof(write_error));
         if (R_SUCCEEDED(rc) && info.exists && !info.autoloader) {
             printf("\nBacking up the original save...\n");
             consoleUpdate(NULL);
-            rc = backup_original(&context, &info, NULL, NULL, error, sizeof(error));
+            rc = backup_original(&context, &info, NULL, NULL, write_error, sizeof(write_error));
         }
         if (R_SUCCEEDED(rc)) {
             const u8 *image = mode == MODE_MANUAL ? manual_save_bin : autoloader_save_bin;
@@ -780,7 +958,7 @@ static int console_fallback(void) {
                 ? (u32)manual_save_bin_size : (u32)autoloader_save_bin_size;
             printf("\nWriting %s...\n", mode == MODE_MANUAL ? "manual payload save" : "autoloader save");
             consoleUpdate(NULL);
-            rc = write_image(&context, image, image_size, NULL, NULL, error, sizeof(error));
+            rc = write_image(&context, image, image_size, NULL, NULL, write_error, sizeof(write_error));
         }
 
         if (R_SUCCEEDED(rc)) {
@@ -789,13 +967,14 @@ static int console_fallback(void) {
                 ? "Load Game, then send tcp-payload.js to the console IP:9026.\n"
                 : "Launch Civ VII and choose Load Game.\n");
         } else {
-            printf("\nFailed: %s\n", error);
+            printf("\nFailed: %s\n", write_error);
         }
         save_context_close(&context);
         printf("\nA/X: another write   +: exit\n");
         consoleUpdate(NULL);
     }
 
+    accountExit();
     consoleExit(NULL);
     return 0;
 }
@@ -823,7 +1002,44 @@ int main(void) {
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&pad);
 
-    open_and_inspect(&context, &have_session, &info, &state, &display, &ui);
+    set_state(&state, UI_CHECKING, "Loading users",
+              "Reading the console accounts...", "", 0);
+    present(&display, &ui, &state);
+
+    UserAccounts users = {0};
+    char user_error[256] = {0};
+    Result account_rc = account_users_load(&users, user_error, sizeof(user_error));
+    if (R_FAILED(account_rc)) {
+        set_error(&state, "User list failed", user_error);
+        present(&display, &ui, &state);
+        while (appletMainLoop()) {
+            padUpdate(&pad);
+            const u64 down = padGetButtonsDown(&pad);
+            if (down & (HidNpadButton_Plus | HidNpadButton_B))
+                break;
+            svcSleepThread(16 * 1000 * 1000);
+        }
+        if (time_ready)
+            timeExit();
+        ui_close(&ui);
+        framebufferClose(&display.fb);
+        return 1;
+    }
+
+    if (!ui_select_user(&state, &users, &display, &ui, &pad)) {
+        accountExit();
+        if (time_ready)
+            timeExit();
+        ui_close(&ui);
+        framebufferClose(&display.fb);
+        return 0;
+    }
+
+    const AccountUid selected_uid = users.entries[state.user_selected].uid;
+    snprintf(state.user_name, sizeof(state.user_name), "%s",
+             users.entries[state.user_selected].name);
+
+    open_and_inspect(&context, &have_session, &info, &state, &display, &ui, &selected_uid);
 
     WriteMode last_mode = MODE_AUTOLOADER;
     while (appletMainLoop()) {
@@ -840,18 +1056,18 @@ int main(void) {
 
         if (down & HidNpadButton_A) {
             if (!have_session) {
-                open_and_inspect(&context, &have_session, &info, &state, &display, &ui);
+                open_and_inspect(&context, &have_session, &info, &state, &display, &ui, &selected_uid);
             } else {
                 const WriteMode mode = state.screen == UI_ERROR ? last_mode : MODE_AUTOLOADER;
                 last_mode = mode;
-                run_action(&context, &have_session, &info, &state, &display, &ui, mode);
+                run_action(&context, &have_session, &info, &state, &display, &ui, mode, &selected_uid);
             }
         } else if (down & HidNpadButton_X) {
             last_mode = MODE_MANUAL;
             if (!have_session)
-                open_and_inspect(&context, &have_session, &info, &state, &display, &ui);
+                open_and_inspect(&context, &have_session, &info, &state, &display, &ui, &selected_uid);
             if (have_session)
-                run_action(&context, &have_session, &info, &state, &display, &ui, MODE_MANUAL);
+                run_action(&context, &have_session, &info, &state, &display, &ui, MODE_MANUAL, &selected_uid);
         }
 
         svcSleepThread(16 * 1000 * 1000);
@@ -859,6 +1075,7 @@ int main(void) {
 
     if (have_session)
         save_context_close(&context);
+    accountExit();
     if (time_ready)
         timeExit();
 

@@ -230,6 +230,7 @@ static uint32_t accent_for(UiScreen screen) {
     case UI_DONE: return COL_GREEN;
     case UI_ERROR:
     case UI_NO_TITLE: return COL_RED;
+    case UI_SELECT_USER:
     case UI_CHECKING:
     case UI_READY:
     case UI_BUSY:
@@ -255,6 +256,7 @@ static void draw_top(Ui *ui, Canvas *canvas, const UiState *state) {
 
 static const char *status_label(UiScreen screen) {
     switch (screen) {
+    case UI_SELECT_USER: return "USER";
     case UI_CHECKING: return "SAVE DATA";
     case UI_READY: return "CURRENT SAVE";
     case UI_BUSY: return "WRITING";
@@ -265,13 +267,61 @@ static const char *status_label(UiScreen screen) {
     }
 }
 
+static void draw_user_select(Ui *ui, Canvas *canvas, const UiState *state) {
+    const int x = 300, y = 440, w = 680, h = 210;
+    card(canvas, x, y, w, h, 20, COL_PANEL, COL_BORDER);
+
+    dot(canvas, x + 26, y + 24, 9, COL_CYAN);
+    font_draw(&ui->font, canvas, x + 46, y + 20, "SELECT USER", 11, COL_MUTED, 0, false);
+    char count[32];
+    snprintf(count, sizeof(count), "%d / %d", state->user_selected + 1,
+             state->user_count);
+    font_draw(&ui->font, canvas, x + w - 26 - font_width(&ui->font, count, 12),
+              y + 20, count, 12, COL_CYAN, 0, false);
+
+    font_draw(&ui->font, canvas, x + 26, y + 42, "Choose a user", 25, COL_TEXT, w - 52, true);
+    font_draw(&ui->font, canvas, x + 26, y + 76,
+              "Each user has a separate Civ VII save. Up / Down to choose.",
+              12, COL_MUTED, w - 52, false);
+
+    const int visible = 4;
+    int first = state->user_selected - 1;
+    if (first < 0) first = 0;
+    if (first > state->user_count - visible) first = state->user_count - visible;
+    if (first < 0) first = 0;
+
+    for (int row = 0; row < visible; ++row) {
+        const int index = first + row;
+        if (index >= state->user_count)
+            break;
+        const int ry = y + 100 + row * 25;
+        const bool selected = index == state->user_selected;
+        if (selected)
+            pill(canvas, x + 22, ry - 3, w - 44, 23, rgba(30, 52, 80, 255));
+        dot(canvas, x + 32, ry + 5, 7, selected ? COL_CYAN : COL_DIM);
+        font_draw(&ui->font, canvas, x + 48, ry,
+                  state->users[index].name, 15,
+                  selected ? COL_TEXT : COL_SOFT, w - 90, selected);
+    }
+
+}
+
 static void draw_status(Ui *ui, Canvas *canvas, const UiState *state) {
+    if (state->screen == UI_SELECT_USER) {
+        draw_user_select(ui, canvas, state);
+        return;
+    }
+
     const int x = 300, y = 440, w = 680, h = 210;
     const uint32_t accent = accent_for(state->screen);
     card(canvas, x, y, w, h, 20, COL_PANEL, COL_BORDER);
 
+    char label[96];
+    snprintf(label, sizeof(label), "%s%s%.20s", status_label(state->screen),
+             state->user_name[0] ? " · " : "", state->user_name);
+
     dot(canvas, x + 26, y + 24, 9, accent);
-    font_draw(&ui->font, canvas, x + 46, y + 20, status_label(state->screen),
+    font_draw(&ui->font, canvas, x + 46, y + 20, label,
               11, COL_MUTED, 0, false);
 
     char pct[16];
@@ -322,7 +372,10 @@ static void draw_footer(Ui *ui, Canvas *canvas, const UiState *state) {
 
     int right = 1280 - 40;
 
-    if (state->screen == UI_READY || state->screen == UI_DONE || state->screen == UI_ERROR) {
+    if (state->screen == UI_SELECT_USER) {
+        right = hint(canvas, &ui->font, right, 676, "A", "Select", COL_CYAN);
+    } else if (state->screen == UI_READY || state->screen == UI_DONE ||
+               state->screen == UI_ERROR) {
         right = hint(canvas, &ui->font, right, 676, "A", "Write", COL_CYAN);
         right = hint(canvas, &ui->font, right, 676, "X", "Manual (dev)", COL_YELLOW);
     }
