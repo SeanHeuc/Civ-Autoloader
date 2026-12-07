@@ -2,7 +2,7 @@
 //
 // Two builds need this and they used to carry separate copies that had already
 // drifted apart: packages/userland/tools/compress.cjs (the ESP32 payload) and
-// packages/transport/compress.js (the NRO and Linux entries). One module now.
+// packages/installer/compress.js (the NRO and Linux entries). One module now.
 //
 //   terser -> deflateRaw -> base-25 -> <img/onerror> chat lines
 //

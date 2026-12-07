@@ -51,6 +51,7 @@ SD 卡里需要 `hbmenu.nro` 和 `kaihen/` 文件，来自单独的 kaiHEN relea
 ```text
 civ-autoloader-esp32-<version>.zip   预编译 ESP32 固件 + 刷写脚本
 civ-autoloader-nx.nro                Switch 1 安装器
+civ-autoloader-nx2.nro               Switch 2 图形化存档更新器（kaiHEN）
 SHA256SUMS.txt                       可选校验
 ```
 
@@ -134,6 +135,22 @@ Autoloader finished. You can close Civ7 now.
 
 进度条到 100% 变绿，标题显示 `finished`。关闭 Civ VII，然后在打开 Switch 1
 或 Switch 2 游戏时按住 **R**，即可进入 hbmenu。
+
+## 更新存档 — Switch 2 NRO（NX2）
+
+kaiHEN 已经在运行时，不再需要聊天漏洞或 PC 就能替换存档。把
+`civ-autoloader-nx2.nro` 复制到 Switch 2 SD 卡：
+
+```text
+/switch/civ-autoloader-nx2.nro
+```
+
+在 hbmenu 里对 Civ VII 按住 **R**，选择这个 NRO。窗口会显示 logo 和写入进度；
+看到 **Save written** 后关闭它，正常启动 Civ VII，选择 **Load Game**。NRO 会
+先把旧存档保留为 `XSTRIG.Civ7Save.bak`，新存档写好后才会替换。
+
+1.6.0 beta 及以后推荐用这个方式更新。下面的 ESP32 和 Switch 1 方式用于首次
+安装和恢复。
 
 ## 快速开始 — Switch 1 NRO
 

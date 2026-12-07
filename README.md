@@ -50,6 +50,7 @@ From this release page:
 ```text
 civ-autoloader-esp32-<version>.zip   prebuilt ESP32 firmware + flash helper
 civ-autoloader-nx.nro                installer for a Switch 1 host
+civ-autoloader-nx2.nro               graphical save updater for Switch 2 (kaiHEN)
 SHA256SUMS.txt                       optional checksums
 ```
 
@@ -136,6 +137,23 @@ Autoloader finished. You can close Civ7 now.
 
 The bar ends green at 100% and the header says `finished`. Close Civ VII, then
 hold **R** while opening a Switch 1 or Switch 2 game to start hbmenu.
+
+## Updating the save — Switch 2 NRO (NX2)
+
+Once kaiHEN is already running, the save can be replaced without the chat
+exploit or a PC. Copy `civ-autoloader-nx2.nro` to the Switch 2 SD card:
+
+```text
+/switch/civ-autoloader-nx2.nro
+```
+
+From hbmenu, hold **R** on the Civ VII tile and choose this NRO. The window
+shows the logo and the write progress; when it says **Save written**, close it
+and start Civ VII normally. Choose **Load Game**. The NRO keeps the old save as
+`XSTRIG.Civ7Save.bak` until the new one is in place.
+
+This is the recommended update path for 1.6.0 beta and later. The ESP32 and
+Switch 1 entries below are for the first install and for recovery.
 
 ## Quick start — Switch 1 NRO
 

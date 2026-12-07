@@ -53,7 +53,7 @@ python3 tools/make_chat_payload.py
 or through the firmware entry point, which just delegates here:
 
 ```sh
-cd packages/firmware/esp32 && python3 tools/make_payload.py
+cd packages/installer/esp32 && python3 tools/make_payload.py
 ```
 
 ### Why the encoding is blockwise
@@ -71,8 +71,8 @@ stride, the work is linear, and the same buffer decodes in **1.4 ms**. It costs
 +3.4% in size, about one extra chat line.
 
 Both builds use this one codec: the ESP32 chat payload and the NRO/Linux
-entries through `packages/transport/build-payload.js`. There used to be a
-second copy under `packages/transport/`, already drifted; it is gone.
+entries through `packages/installer/build-payload.js`. There used to be a
+second copy under `packages/installer/`, already drifted; it is gone.
 
 ### Why the pieces are concatenated
 

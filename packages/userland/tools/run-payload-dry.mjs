@@ -30,7 +30,7 @@ function flatten(file) {
 
 const lib = name => path.join(USERLAND, "lib", name);
 const core = path.join(USERLAND, "civswitch", "core.js");
-const channel = path.join(PROJECT, "packages", "firmware", "esp32", "tools",
+const channel = path.join(PROJECT, "packages", "installer", "esp32", "tools",
                           "udp_loader.js");
 const ENTRY = "        remote_js_loader();";
 

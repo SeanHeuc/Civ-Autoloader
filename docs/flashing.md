@@ -28,7 +28,7 @@ Then continue with [Prepare the SD card](#prepare-the-sd-card) and
 
 ```sh
 source /path/to/esp-idf/export.sh
-cd packages/firmware/esp32
+cd packages/installer/esp32
 python3 tools/build_and_flash.py --keys prod.keys \
   --port /dev/cu.usbmodemXXXX --flash
 ```

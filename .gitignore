@@ -1,34 +1,34 @@
 # Firmware build output and generated headers
-packages/firmware/esp32/build/
-packages/firmware/esp32/blobs/
-packages/firmware/esp32/dist/
+packages/installer/esp32/build/
+packages/installer/esp32/blobs/
+packages/installer/esp32/dist/
 # Release packages (make_package.py)
 dist/
-packages/firmware/esp32/sdkconfig
-packages/firmware/esp32/sdkconfig.old
-packages/firmware/esp32/managed_components/
-packages/firmware/esp32/dependencies.lock
-packages/firmware/esp32/main/keys.h
-packages/firmware/esp32/main/chat_payload.h
-packages/firmware/esp32/main/build_time.h
+packages/installer/esp32/sdkconfig
+packages/installer/esp32/sdkconfig.old
+packages/installer/esp32/managed_components/
+packages/installer/esp32/dependencies.lock
+packages/installer/esp32/main/keys.h
+packages/installer/esp32/main/chat_payload.h
+packages/installer/esp32/main/build_time.h
 
 # User-provided keys and local secrets.  Never commit these.
-packages/firmware/esp32/prod.keys
-packages/transport/linux/prod.keys
+packages/installer/esp32/prod.keys
+packages/installer/linux/prod.keys
 prod.keys
 *.pem
 *.key
 
 # Linux LDN helper: venv, capabilities, generated assets
-packages/transport/linux/ldn/.venv/
-packages/transport/linux/.venv/
-packages/transport/linux/*.b64
+packages/installer/linux/ldn/.venv/
+packages/installer/linux/.venv/
+packages/installer/linux/*.b64
 
 # Switch 1 NRO build output
-packages/transport/nro/build/
-packages/transport/nro/*.elf
-packages/transport/nro/*.nro
-packages/transport/nro/*.nacp
+packages/installer/nx1-installer/build/
+packages/installer/nx1-installer/*.elf
+packages/installer/nx1-installer/*.nro
+packages/installer/nx1-installer/*.nacp
 
 # Local logs
 logs/
@@ -51,4 +51,4 @@ __pycache__/
 .DS_Store
 
 # Linux LDN helper cache
-packages/transport/linux/ldn/__pycache__/
+packages/installer/linux/ldn/__pycache__/

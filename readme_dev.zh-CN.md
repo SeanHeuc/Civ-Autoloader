@@ -124,11 +124,11 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
 探测。可以先加 `--check` 只校验不刷写。
 
 **从源码构建。** 把你的 `prod.keys` 放到
-`packages/firmware/esp32/prod.keys`（已被 gitignore），然后：
+`packages/installer/esp32/prod.keys`（已被 gitignore），然后：
 
 ```sh
 source /path/to/esp-idf/export.sh
-cd packages/firmware/esp32
+cd packages/installer/esp32
 python3 tools/build_and_flash.py --keys prod.keys \
   --port /dev/cu.usbmodemXXXX --flash
 ```
@@ -221,7 +221,7 @@ N-Hole 是板子的第二项工作，和存档安装器相互独立。一次 LDN
 构建：
 
 ```sh
-cd packages/transport/nro
+cd packages/installer/nx1-installer
 export DEVKITPRO=/path/to/devkitpro
 
 # 重新生成内嵌 payload，然后构建 NRO。
@@ -264,7 +264,7 @@ Up/Down 选择，然后按 **A**。
 NetworkManager、Python 3.12+、`libcap2-bin`。
 
 ```sh
-cd packages/transport/linux
+cd packages/installer/linux
 npm install                 # 创建 ldn/.venv，并请求 sudo 执行 setcap
 cp /path/to/prod.keys prod.keys
 node index.js --verbose
@@ -306,7 +306,7 @@ git submodule update --init --recursive
 
 ```sh
 source /path/to/esp-idf/export.sh
-cd packages/firmware/esp32
+cd packages/installer/esp32
 cp /path/to/prod.keys prod.keys        # 已被 gitignore，永远不要提交
 python3 tools/build_and_flash.py --keys prod.keys
 ```
@@ -333,7 +333,7 @@ python3 tools/flash.py --all      # 同时刷 bootloader、分区表、模板、
 ### Switch 1 NRO
 
 ```sh
-cd packages/transport/nro
+cd packages/installer/nx1-installer
 export DEVKITPRO=/path/to/devkitpro
 python3 tools/generate_assets.py      # version.h + chat/classic/persist assets
 make clean all
@@ -406,13 +406,13 @@ logs/serial-run.log           serial-record.py
 logs/serial-live.log          read-serial.py（追加）
 ```
 
-`packages/firmware/esp32/build/log/` 是 ESP-IDF 自己的构建日志，位于 `build/`
+`packages/installer/esp32/build/log/` 是 ESP-IDF 自己的构建日志，位于 `build/`
 下（已被 gitignore）；它不是运行日志。
 
 ### 串口 console
 
 ```sh
-cd packages/firmware/esp32
+cd packages/installer/esp32
 python3 tools/read-serial.py                 # 实时读取，同时追加 logs/serial-live.log
 python3 tools/wait-log.py --port /dev/cu.usbmodem2101
 python3 tools/console.py tail 30             # 实时日志的最后几行
@@ -439,7 +439,7 @@ python3 tools/console.py run "dev on" "launchloop:180" "henboot:240"
 (cd third_party/CivSwitchFS && node tools/persist-build.mjs --manual-payload)
 
 # 2. 把 listener 放进存档 blob
-(cd packages/firmware/esp32 && python3 tools/make_persist_blobs.py --no-build)
+(cd packages/installer/esp32 && python3 tools/make_persist_blobs.py --no-build)
 python3 tools/flash.py
 
 # 3. Load Game 后，存档会打印 "Awaiting payload at <ip>:9026"
@@ -542,10 +542,11 @@ guard 延迟、成功计数和 CRC32）。安装时这段记录是全零。
 
 ```text
 packages/
-  firmware/esp32/        ESP-IDF 固件（已测试入口）
-  transport/
-    linux/               Linux PC 入口（已测试）
-    nro/                 Switch 1 homebrew 入口
+  installer/
+    esp32/               ESP-IDF 固件（已测试入口）
+    nx1-installer/       Switch 1 homebrew 入口（LDN）
+    nx2/                 Switch 2 NRO（图形界面，直接更新存档）
+    linux/               Linux PC 入口
     build-payload.js     共享 chat payload 组装器
     list-engines.js      读取所有 engine.json
   userland/
@@ -565,7 +566,7 @@ logs/                    运行日志（gitignored，按需创建）
 每个 transport 通过 `engine.json` 声明自己：
 
 ```sh
-node packages/transport/list-engines.js
+node packages/installer/list-engines.js
 ```
 
 ```text
@@ -632,6 +633,6 @@ nro-ldn    Switch 1 homebrew over local wireless  switch1-homebrew       9027  p
 ## 许可证
 
 原始 JavaScript payload 和工具是 MIT。ESP32 固件的 LDN 传输移植自
-GPL-3.0-only / AGPL-3.0 项目，所以 `packages/firmware/esp32` 以 GPL-3.0
+GPL-3.0-only / AGPL-3.0 项目，所以 `packages/installer/esp32` 以 GPL-3.0
 分发（其中源自 pokeldn 的部分以 AGPL-3.0 分发）。第三方组件保留自己的许可证；
 见 `THIRD_PARTY_NOTICES.md` 和 `packages/sdcard/licenses/`。

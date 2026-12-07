@@ -5,7 +5,8 @@
 - ESP-IDF **v6.1** (with `idf.py` and `esptool`)
 - Node.js 20+ and npm
 - Python 3
-- devkitPro + libnx + libounce (only for rebuilding kaiHEN)
+- devkitPro + libnx (NX1 NRO) + libounce (NX2 NRO; also needed to rebuild
+  kaiHEN)
 
 ## Submodules
 
@@ -31,7 +32,7 @@ branch.
 Put your own `prod.keys` at:
 
 ```text
-packages/firmware/esp32/prod.keys
+packages/installer/esp32/prod.keys
 ```
 
 It is gitignored. Never commit it.
@@ -45,7 +46,7 @@ This is what lets a prebuilt app image be shared without keys.
 
 ```sh
 source /path/to/esp-idf/export.sh
-cd packages/firmware/esp32
+cd packages/installer/esp32
 python3 tools/build_and_flash.py --keys prod.keys
 ```
 
@@ -57,6 +58,20 @@ blobs/blob_apply.bin     save installer + CivSwitchFS persist bootstrap
 blobs/keys.bin           LDN keys for the `keys` partition
 build/esp32-ldn-civ7.bin
 ```
+
+## Switch 2 NRO (NX2)
+
+```sh
+export DEVKITPRO=/path/to/devkitpro
+export PATH=$DEVKITPRO/devkitA64/bin:$DEVKITPRO/tools/bin:$PATH
+cd packages/installer/nx2
+make
+```
+
+`make` runs `tools/make_save.mjs` first, then builds `civ-autoloader-nx2.nro`.
+The NRO embeds the save image and the generated `source/logo_rgba.h`; both are
+gitignored. Copy the NRO to `/switch/civ-autoloader-nx2.nro` and launch it from
+hbmenu as a Civ VII title override (hold **R** on the Civ VII tile).
 
 ## Prebuilt package
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the firmware's chat_payload.h from the shared chat-payload assembler.
 
-The assembly itself lives in `packages/transport/build-payload.js`: it is the
+The assembly itself lives in `packages/installer/build-payload.js`: it is the
 one place that knows the module order, the flatten rules and the codec, and the
 NRO and Linux transports call it as well. This file only runs it and turns its
 JSON output into the C header the ESP32 firmware embeds.
@@ -28,9 +28,9 @@ USERLAND = os.path.dirname(HERE)
 PROJECT = os.path.dirname(os.path.dirname(USERLAND))
 
 BUILD_PAYLOAD = os.path.join(
-    PROJECT, "packages", "transport", "build-payload.js")
+    PROJECT, "packages", "installer", "build-payload.js")
 DEFAULT_OUT = os.path.join(
-    PROJECT, "packages", "firmware", "esp32", "main", "chat_payload.h")
+    PROJECT, "packages", "installer", "esp32", "main", "chat_payload.h")
 
 
 def escape(text: str) -> str:

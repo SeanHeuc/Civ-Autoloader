@@ -147,7 +147,7 @@ node tools/run-payload-dry.mjs         # log path does not throw
 # release build
 cd ../../third_party/CivSwitchFS
 node tools/persist-build.mjs           # embedded, not --manual-payload
-cd ../../packages/firmware/esp32
+cd ../../packages/installer/esp32
 python3 tools/make_persist_blobs.py --no-build
 python3 tools/make_payload.py
 ```

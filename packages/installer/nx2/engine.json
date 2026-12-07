@@ -1,0 +1,33 @@
+{
+  "format": "civ-autoloader.engine",
+  "apiVersion": 1,
+  "id": "nx2-direct",
+  "name": "Switch 2 title override (NX2)",
+  "version": "0.1.0",
+  "entry": "civ-autoloader-nx2.nro",
+  "runtime": "libounce",
+  "platforms": ["switch2-kaihen"],
+  "consolePort": 0,
+  "transport": "direct",
+  "description": "A Switch 2 NRO launched as a Civ VII title override opens the game's save FS directly, writes the embedded autoloader save, and shows a graphical progress window.",
+  "requirements": {
+    "os": "Switch 2 with kaiHEN running",
+    "modules": "none",
+    "launch": "hbmenu; hold R on the Civ VII tile, then choose this NRO",
+    "keys": "none",
+    "blobs": "embedded in the NRO"
+  },
+  "provides": {
+    "stages": ["save"],
+    "confirmation": "Save written"
+  },
+  "networkImpact": {
+    "releases": "nothing",
+    "keeps": "all networking",
+    "restores": "not applicable"
+  },
+  "notes": [
+    "Updates an existing autoloader install; the first install still needs the LDN entry points.",
+    "Keeps the old save as XSTRIG.Civ7Save.bak until the rename succeeds."
+  ]
+}

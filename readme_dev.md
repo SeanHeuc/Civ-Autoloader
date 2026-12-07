@@ -49,8 +49,9 @@ progress bar.
   reused on the next boot; no manual delay tuning.
 - **Semi-untethered.** The save and HEN survive until the console restarts; no
   dongle or PC stays attached.
-- **Three transports.** ESP32-S3 (fully offline), Switch 1 homebrew NRO, and a
-  Linux LDN entry (tested on hardware with the LDN fixes).
+- **Four installers.** ESP32-S3 (fully offline), Switch 1 homebrew NRO (LDN),
+  Switch 2 NRO (NX2, direct save update through kaiHEN's FS access), and a
+  Linux LDN entry.
 - **One-click build and flash.** `build_and_flash.py` assembles the payloads and
   blobs, builds the firmware, and flashes with a full chip erase by default.
 
@@ -132,11 +133,11 @@ omit `--port` to let esptool auto-detect it. Use `--check` to validate without
 flashing.
 
 **From source.** Put your own `prod.keys` at
-`packages/firmware/esp32/prod.keys` (gitignored), then:
+`packages/installer/esp32/prod.keys` (gitignored), then:
 
 ```sh
 source /path/to/esp-idf/export.sh
-cd packages/firmware/esp32
+cd packages/installer/esp32
 python3 tools/build_and_flash.py --keys prod.keys \
   --port /dev/cu.usbmodemXXXX --flash
 ```
@@ -239,7 +240,7 @@ are needed. Both consoles must be close together (local wireless only).
 Build:
 
 ```sh
-cd packages/transport/nro
+cd packages/installer/nx1-installer
 export DEVKITPRO=/path/to/devkitpro
 
 # Rebuild the embedded payloads, then the NRO.
@@ -278,13 +279,49 @@ The NRO blocks with instructions if `ldn_mitm` is resident, and refuses
 application mode (hold-R title override) unless the overridden title is Civ VII
 itself.
 
+## Switch 2 NRO (NX2)
+
+The NX2 entry is the graphical save updater for a console that already runs
+kaiHEN. It does not join an LDN lobby: it is launched as a Civ VII title
+override, opens the game's save FS through kaiHEN's FS patches, and writes the
+embedded save.
+
+```sh
+cd packages/installer/nx2
+export DEVKITPRO=/path/to/devkitpro
+export PATH=$DEVKITPRO/devkitA64/bin:$DEVKITPRO/tools/bin:$PATH
+make
+```
+
+Output: `civ-autoloader-nx2.nro`. Copy it to the **Switch 2** SD card:
+
+```text
+/switch/civ-autoloader-nx2.nro
+```
+
+In hbmenu, hold **R** on the Civ VII tile and choose the NRO. The window shows
+the logo, the wordmark, the byte count, and a progress bar. On success it says
+**Save written**; press **A** or **+** to exit, then launch Civ VII and choose
+**Load Game**. On failure the card keeps the error and offers **A** to retry.
+
+The save is written to `XSTRIG.Civ7Save.tmp`; the old save is moved to
+`XSTRIG.Civ7Save.bak`, the temp is renamed, and the commit follows. A failed
+rename restores the backup.
+
+The NRO builds against **libounce** (`libounce/switch2_rules`,
+`-lounce_core`), so it is native Switch 2 homebrew. The UI uses the same stack
+as `ns2-lang-tool`: `pl:u` shared fonts, `stb_truetype`, and a linear RGBA
+framebuffer with a 1280x720 logical canvas.
+`source/logo_rgba.h` is generated from `logo.png` (256x256, premultiplied
+BGRA); `icon.jpg` is the logo with `civ-autoloader` underneath.
+
 ## Linux PC
 
 Requirements: real Linux (not WSL), one Wi-Fi radio with nl80211,
 NetworkManager, Python 3.12+, `libcap2-bin`.
 
 ```sh
-cd packages/transport/linux
+cd packages/installer/linux
 npm install                 # creates ldn/.venv, asks sudo for setcap
 cp /path/to/prod.keys prod.keys
 node index.js --verbose
@@ -329,7 +366,7 @@ submodule any more.
 
 ```sh
 source /path/to/esp-idf/export.sh
-cd packages/firmware/esp32
+cd packages/installer/esp32
 cp /path/to/prod.keys prod.keys        # gitignored, never commit it
 python3 tools/build_and_flash.py --keys prod.keys
 ```
@@ -356,7 +393,7 @@ port, because a reader and the flasher cannot share `/dev/cu.usbmodem*`.
 ### Switch 1 NRO
 
 ```sh
-cd packages/transport/nro
+cd packages/installer/nx1-installer
 export DEVKITPRO=/path/to/devkitpro
 python3 tools/generate_assets.py      # version.h + chat/classic/persist assets
 make clean all
@@ -435,13 +472,13 @@ logs/serial-run.log           serial-record.py
 logs/serial-live.log          read-serial.py (appends)
 ```
 
-`packages/firmware/esp32/build/log/` is ESP-IDF's own build log. It stays under
+`packages/installer/esp32/build/log/` is ESP-IDF's own build log. It stays under
 `build/`, which is gitignored; it is not a run log.
 
 ### Serial console
 
 ```sh
-cd packages/firmware/esp32
+cd packages/installer/esp32
 python3 tools/read-serial.py                 # live, also appends logs/serial-live.log
 python3 tools/wait-log.py --port /dev/cu.usbmodem2101
 python3 tools/console.py tail 30             # last lines of the live log
@@ -469,7 +506,7 @@ send it from the PC:
 (cd third_party/CivSwitchFS && node tools/persist-build.mjs --manual-payload)
 
 # 2. Put the listener into the save blobs
-(cd packages/firmware/esp32 && python3 tools/make_persist_blobs.py --no-build)
+(cd packages/installer/esp32 && python3 tools/make_persist_blobs.py --no-build)
 python3 tools/flash.py
 
 # 3. After Load Game, the save prints "Awaiting payload at <ip>:9026"
@@ -582,10 +619,11 @@ lobby.
 
 ```text
 packages/
-  firmware/esp32/        ESP-IDF firmware (tested entry)
-  transport/
-    linux/               Linux PC entry (tested)
-    nro/                 Switch 1 homebrew entry
+  installer/
+    esp32/               ESP-IDF firmware (tested entry)
+    nx1-installer/       Switch 1 homebrew entry (LDN)
+    nx2/                 Switch 2 NRO (GUI, direct save update)
+    linux/               Linux PC entry
     build-payload.js     shared chat payload assembler
     list-engines.js      reads every engine.json
   userland/
@@ -605,7 +643,7 @@ logs/                    run logs (gitignored, created on demand)
 Each transport declares itself in an `engine.json`:
 
 ```sh
-node packages/transport/list-engines.js
+node packages/installer/list-engines.js
 ```
 
 ```text
@@ -619,6 +657,6 @@ nro-ldn    Switch 1 homebrew over local wireless  switch1-homebrew       9027  p
 
 The original JavaScript payloads and tooling are MIT. The ESP32 firmware's LDN
 transport is ported from GPL-3.0-only / AGPL-3.0 projects, so
-`packages/firmware/esp32` is distributed under GPL-3.0 (and the pokeldn-derived
+`packages/installer/esp32` is distributed under GPL-3.0 (and the pokeldn-derived
 part under AGPL-3.0). Third-party components keep their own licenses; see
 `THIRD_PARTY_NOTICES.md` and `packages/sdcard/licenses/`.

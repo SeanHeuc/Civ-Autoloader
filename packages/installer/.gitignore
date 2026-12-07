@@ -1,5 +1,5 @@
-nro/build/
-nro/data/
-nro/*.nro
-nro/*.nacp
-nro/*.elf
+nx2/build/
+nx2/data/
+nx2/*.nro
+nx2/*.nacp
+nx2/*.elf

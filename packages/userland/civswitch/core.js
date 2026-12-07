@@ -1230,7 +1230,7 @@
         const sockaddr_in = malloc(16);
         const addrlen = malloc(8);
 
-        // The UDP loader entry point: packages/transport/build-payload.js
+        // The UDP loader entry point: packages/installer/build-payload.js
         // replaces the marker below with the UDP :9027 receiver.
         // UDP_LOADER_ENTRY
         

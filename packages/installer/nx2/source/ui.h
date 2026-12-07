@@ -1,0 +1,48 @@
+#pragma once
+
+#include "font.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct Canvas {
+    uint32_t *pixels;
+    int width;
+    int height;
+    int stride;
+} Canvas;
+
+static inline uint32_t rgba(int r, int g, int b, int a) {
+    return ((uint32_t)a << 24) | ((uint32_t)b << 16) | ((uint32_t)g << 8) | (uint32_t)r;
+}
+
+typedef struct {
+    int width;
+    int height;
+    const uint32_t *pixels;
+} Image;
+
+typedef enum {
+    UI_WORKING,
+    UI_DONE,
+    UI_ERROR,
+    UI_NO_TITLE,
+} UiScreen;
+
+typedef struct {
+    UiScreen screen;
+    char title[96];
+    char detail[384];
+    /// 0..1000. The bar is drawn from it; the percentage is progress / 10.
+    uint32_t progress;
+} UiState;
+
+typedef struct {
+    Font font;
+    Image logo;
+} Ui;
+
+bool ui_open(Ui *ui, char *error, size_t error_size);
+void ui_close(Ui *ui);
+void ui_render(Ui *ui, Canvas *canvas, const UiState *state);

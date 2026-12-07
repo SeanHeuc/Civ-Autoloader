@@ -67,7 +67,7 @@ fs.keepAlive(kaihen.commands())
 
 ### firmware
 
-`packages/firmware/esp32` is the ESP-IDF project. It embeds:
+`packages/installer/esp32` is the ESP-IDF project. It embeds:
 
 ```text
 chat_payload.h   userland + UDP installer
