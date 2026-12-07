@@ -299,21 +299,31 @@ Output: `Civ-Autoloader-S2.nro`. Copy it to the **Switch 2** SD card:
 /switch/Civ-Autoloader-S2.nro
 ```
 
-In hbmenu, hold **R** on the Civ VII tile and choose the NRO. The window shows
-the logo, the wordmark, the byte count, and a progress bar. On success it says
-**Save written**; press **A** or **+** to exit, then launch Civ VII and choose
-**Load Game**. On failure the card keeps the error and offers **A** to retry.
+In hbmenu, hold **R** on the Civ VII tile and choose the NRO. On launch it reads
+`XSTRIG.Civ7Save`, shows its size and modified date, and looks for the `XSSP:`
+autoloader marker. A regular Civ VII save is copied to
+`XSTRIG.Civ7Save.original.bak` automatically. The ready screen then offers:
 
-The save is written to `XSTRIG.Civ7Save.tmp`; the old save is moved to
+- **A** — write the normal autoloader save
+- **X** — write the manual-payload save (development/debugging only)
+- **+** — exit
+
+The normal save is written to `XSTRIG.Civ7Save.tmp`; the old save is moved to
 `XSTRIG.Civ7Save.bak`, the temp is renamed, and the commit follows. A failed
-rename restores the backup.
+rename or commit restores the old save. The `.bak` is kept after success.
+
+The manual save (`data/manual-save.bin`) is built from
+`stage/manual-bootstrap.js`, the `--manual-payload` listener. It waits on TCP
+`:9026` after `Load Game`; send `stage/tcp-payload.js` with
+`packages/userland/tools/tcp-payload.py`. It is deliberately behind **X** and
+labelled development/debugging in the UI.
 
 The NRO builds against **libounce** (`libounce/switch2_rules`,
 `-lounce_core`), so it is native Switch 2 homebrew. The UI uses the same stack
 as `ns2-lang-tool`: `pl:u` shared fonts, `stb_truetype`, and a linear RGBA
 framebuffer with a 1280x720 logical canvas.
 `source/logo_rgba.h` is generated from `logo.png` (256x256, premultiplied
-BGRA); `icon.jpg` is the logo with `civ-autoloader` underneath.
+BGRA); `icon.jpg` is the logo with `Civ-Autoloader` underneath.
 
 ## Linux PC
 

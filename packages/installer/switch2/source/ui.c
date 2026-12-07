@@ -23,6 +23,7 @@
 #define COL_PURPLE rgba(150, 124, 255, 255)
 #define COL_GREEN rgba(74, 214, 158, 255)
 #define COL_RED rgba(255, 110, 125, 255)
+#define COL_YELLOW rgba(255, 198, 92, 255)
 
 static float g_scale = 1.0f;
 static int g_off_x = 0;
@@ -229,7 +230,9 @@ static uint32_t accent_for(UiScreen screen) {
     case UI_DONE: return COL_GREEN;
     case UI_ERROR:
     case UI_NO_TITLE: return COL_RED;
-    case UI_WORKING:
+    case UI_CHECKING:
+    case UI_READY:
+    case UI_BUSY:
     default: return COL_CYAN;
     }
 }
@@ -240,7 +243,7 @@ static void draw_top(Ui *ui, Canvas *canvas, const UiState *state) {
     rect(canvas, 640, 0, 640, 3, COL_PURPLE);
 
     dot(canvas, 40, 20, 7, COL_GREEN);
-    font_draw(&ui->font, canvas, 54, 17, "CIV-AUTOLOADER S2", 11, COL_MUTED, 0, false);
+    font_draw(&ui->font, canvas, 54, 17, "CIV-AUTOLOADER-S2", 11, COL_MUTED, 0, false);
 
     const int pill_w = 132, pill_h = 28;
     const int pill_x = 1280 - 40 - pill_w;
@@ -250,28 +253,48 @@ static void draw_top(Ui *ui, Canvas *canvas, const UiState *state) {
               14 + (pill_h - 12) / 2 - 2, APP_VERSION, 12, COL_CYAN, 0, false);
 }
 
+static const char *status_label(UiScreen screen) {
+    switch (screen) {
+    case UI_CHECKING: return "SAVE DATA";
+    case UI_READY: return "CURRENT SAVE";
+    case UI_BUSY: return "WRITING";
+    case UI_DONE: return "RESULT";
+    case UI_ERROR: return "ERROR";
+    case UI_NO_TITLE: return "TITLE OVERRIDE";
+    default: return "SAVE DATA";
+    }
+}
+
 static void draw_status(Ui *ui, Canvas *canvas, const UiState *state) {
-    const int x = 300, y = 458, w = 680, h = 180;
+    const int x = 300, y = 440, w = 680, h = 210;
     const uint32_t accent = accent_for(state->screen);
     card(canvas, x, y, w, h, 20, COL_PANEL, COL_BORDER);
 
     dot(canvas, x + 26, y + 24, 9, accent);
-    font_draw(&ui->font, canvas, x + 46, y + 20, "CIVILIZATION VII", 11, COL_MUTED, 0, false);
+    font_draw(&ui->font, canvas, x + 46, y + 20, status_label(state->screen),
+              11, COL_MUTED, 0, false);
 
     char pct[16];
-    if (state->screen == UI_ERROR || state->screen == UI_NO_TITLE)
-        snprintf(pct, sizeof(pct), "--");
-    else
+    if (state->screen == UI_BUSY || state->screen == UI_DONE)
         snprintf(pct, sizeof(pct), "%u%%", (unsigned)(state->progress / 10));
+    else
+        snprintf(pct, sizeof(pct), "--");
     font_draw(&ui->font, canvas, x + w - 26 - font_width(&ui->font, pct, 12),
               y + 20, pct, 12, accent, 0, false);
 
     font_draw(&ui->font, canvas, x + 26, y + 46, state->title, 25, COL_TEXT, w - 52, true);
     font_draw(&ui->font, canvas, x + 26, y + 84, state->detail, 14, COL_SOFT, w - 52, false);
 
-    const int bar_x = x + 26, bar_y = y + h - 32, bar_w = w - 52, bar_h = 8;
-    pill(canvas, bar_x, bar_y, bar_w, bar_h, COL_TRACK);
-    if (state->screen != UI_ERROR && state->screen != UI_NO_TITLE) {
+    if (state->note[0]) {
+        const uint32_t note_color = state->screen == UI_READY && state->save_exists &&
+            !state->save_is_autoloader ? COL_YELLOW : COL_MUTED;
+        font_draw(&ui->font, canvas, x + 26, y + 128, state->note, 12, note_color,
+                  w - 52, false);
+    }
+
+    if (state->screen == UI_BUSY || state->screen == UI_DONE) {
+        const int bar_x = x + 26, bar_y = y + h - 26, bar_w = w - 52, bar_h = 8;
+        pill(canvas, bar_x, bar_y, bar_w, bar_h, COL_TRACK);
         int fill = (int)((uint64_t)bar_w * state->progress / 1000);
         if (fill > 0)
             pill(canvas, bar_x, bar_y, fill < bar_h ? bar_h : fill, bar_h, accent);
@@ -295,18 +318,15 @@ static int hint(Canvas *canvas, Font *font, int right, int y,
 static void draw_footer(Ui *ui, Canvas *canvas, const UiState *state) {
     char left[96];
     snprintf(left, sizeof(left), "Civ-Autoloader-S2  %s", APP_VERSION);
-    font_draw(&ui->font, canvas, 40, 670, left, 12, COL_DIM, 0, false);
+    font_draw(&ui->font, canvas, 40, 682, left, 12, COL_DIM, 0, false);
 
     int right = 1280 - 40;
 
-    if (state->screen == UI_ERROR) {
-        right = hint(canvas, &ui->font, right, 664, "A", "Retry", COL_CYAN);
-        right = hint(canvas, &ui->font, right, 664, "+", "Exit", COL_MUTED);
-    } else if (state->screen == UI_DONE) {
-        right = hint(canvas, &ui->font, right, 664, "A", "Exit", COL_GREEN);
-    } else {
-        right = hint(canvas, &ui->font, right, 664, "+", "Exit", COL_MUTED);
+    if (state->screen == UI_READY || state->screen == UI_DONE || state->screen == UI_ERROR) {
+        right = hint(canvas, &ui->font, right, 676, "A", "Write", COL_CYAN);
+        right = hint(canvas, &ui->font, right, 676, "X", "Manual (dev)", COL_YELLOW);
     }
+    hint(canvas, &ui->font, right, 676, "+", "Exit", COL_MUTED);
 }
 
 bool ui_open(Ui *ui, char *error, size_t error_size) {
@@ -339,8 +359,8 @@ void ui_render(Ui *ui, Canvas *canvas, const UiState *state) {
     card(canvas, 476, 28, 328, 320, 28, COL_PANEL2, COL_BORDER);
     draw_image(canvas, &ui->logo, 512, 60, 256, 256);
 
-    text_center(canvas, &ui->font, 640, 366, "civ-autoloader", 44, COL_TEXT, true);
-    text_center(canvas, &ui->font, 640, 422, "Nintendo Switch 2 save installer",
+    text_center(canvas, &ui->font, 640, 360, "Civ-Autoloader", 44, COL_TEXT, true);
+    text_center(canvas, &ui->font, 640, 414, "Nintendo Switch 2 save installer",
                 15, COL_MUTED, false);
 
     draw_status(ui, canvas, state);

@@ -104,6 +104,10 @@ payload:
 	@node $(CURDIR)/../tools/make_save.mjs \
 		--cfs $(CURDIR)/../../../third_party/CivSwitchFS \
 		--out $(CURDIR)/data/autoloader-save.bin
+	@node $(CURDIR)/../tools/make_save.mjs \
+		--cfs $(CURDIR)/../../../third_party/CivSwitchFS \
+		--stage $(CURDIR)/stage/manual-bootstrap.js \
+		--out $(CURDIR)/data/manual-save.bin
 
 all:
 	@$(MAKE) --no-print-directory payload
@@ -120,7 +124,7 @@ else
 
 DEPENDS	:=	$(OFILES:.o=.d)
 
-$(OUTPUT).nro	:	$(OUTPUT).elf $(OUTPUT).nacp
+$(OUTPUT).nro	:	$(OUTPUT).elf $(OUTPUT).nacp $(APP_ICON)
 $(OUTPUT).elf	:	$(OFILES)
 $(OFILES_SRC)	: $(HFILES_BIN)
 

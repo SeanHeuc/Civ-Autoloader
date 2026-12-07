@@ -5,14 +5,15 @@
 // hbmenu as a title override of Civ VII: the process then holds Civ VII's
 // program ID, which is what fs checks before it hands over the save FS.
 //
-// The UI is deliberately the same shape as ns2-lang-tool: a 1280x720 logical
-// canvas, pl:u shared fonts, and a linear RGBA framebuffer. The gear logo and
-// the civ-autoloader wordmark sit above the status card.
+// A writes the normal autoloader save. X writes the manual-payload save: the
+// development build that mounts the panel and listens on TCP :9026 for a
+// payload from the PC. The manual save is deliberately behind its own key.
 #include <switch.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "autoloader-save_bin.h"
+#include "manual-save_bin.h"
 #include "ui.h"
 
 // Civilization VII (Nintendo Switch) base title. Updates share its save data.
@@ -21,7 +22,10 @@
 #define SAVE_PATH "/saves/Single/XSTRIG.Civ7Save"
 #define TMP_PATH "/saves/Single/XSTRIG.Civ7Save.tmp"
 #define BAK_PATH "/saves/Single/XSTRIG.Civ7Save.bak"
+#define ORIGINAL_BAK_PATH "/saves/Single/XSTRIG.Civ7Save.original.bak"
 #define CHUNK 0x10000
+#define FS_RESULT_NOT_FOUND 0x202
+#define MANUAL_SAVE_LIMIT 1400000
 
 typedef struct {
     Framebuffer fb;
@@ -29,14 +33,96 @@ typedef struct {
     u32 height;
 } Display;
 
+typedef struct {
+    FsFileSystem fs;
+    bool fs_ready;
+    bool account_ready;
+    bool save_ready;
+} SaveContext;
+
+typedef struct {
+    bool exists;
+    bool autoloader;
+    bool manual;
+    bool has_original_backup;
+    u64 size;
+    char modified[32];
+} SaveInfo;
+
+typedef enum {
+    MODE_AUTOLOADER,
+    MODE_MANUAL,
+} WriteMode;
+
 typedef void (*progress_fn)(void *ctx, u32 written, u32 total);
 
 static void set_state(UiState *state, UiScreen screen, const char *title,
-                      const char *detail, u32 progress) {
+                      const char *detail, const char *note, u32 progress) {
     state->screen = screen;
     state->progress = progress;
-    snprintf(state->title, sizeof(state->title), "%s", title);
-    snprintf(state->detail, sizeof(state->detail), "%s", detail);
+    snprintf(state->title, sizeof(state->title), "%s", title ? title : "");
+    snprintf(state->detail, sizeof(state->detail), "%s", detail ? detail : "");
+    snprintf(state->note, sizeof(state->note), "%s", note ? note : "");
+}
+
+static void format_size(u64 size, char *out, size_t out_size) {
+    if (size >= 1024 * 1024) {
+        const u64 whole = size / (1024 * 1024);
+        const u64 tenth = (size % (1024 * 1024)) * 10 / (1024 * 1024);
+        snprintf(out, out_size, "%llu.%llu MiB",
+                 (unsigned long long)whole, (unsigned long long)tenth);
+    } else if (size >= 1024) {
+        snprintf(out, out_size, "%llu KiB", (unsigned long long)(size / 1024));
+    } else {
+        snprintf(out, out_size, "%llu B", (unsigned long long)size);
+    }
+}
+
+// Howard Hinnant's civil_from_days, so the date still appears when time:u is
+// unavailable; the fallback is UTC.
+static void utc_date(u64 timestamp, char *out, size_t out_size) {
+    s64 z = (s64)(timestamp / 86400) + 719468;
+    const s64 era = (z >= 0 ? z : z - 146096) / 146097;
+    const unsigned doe = (unsigned)(z - era * 146097);
+    const unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const s64 year = (s64)yoe + era * 400;
+    const unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const unsigned mp = (5 * doy + 2) / 153;
+    const unsigned day = doy - (153 * mp + 2) / 5 + 1;
+    const unsigned month = mp + (mp < 10 ? 3 : -9);
+    const s64 y = year + (month <= 2);
+    const unsigned seconds = (unsigned)(timestamp % 86400);
+    snprintf(out, out_size, "%04d-%02u-%02u %02u:%02u UTC",
+             (int)y, month, day, seconds / 3600, (seconds / 60) % 60);
+}
+
+static void format_timestamp(u64 timestamp, char *out, size_t out_size) {
+    if (!timestamp) {
+        snprintf(out, out_size, "modified date unknown");
+        return;
+    }
+
+    TimeCalendarTime calendar = {0};
+    TimeCalendarAdditionalInfo extra = {0};
+    if (R_SUCCEEDED(timeToCalendarTimeWithMyRule(timestamp, &calendar, &extra))) {
+        snprintf(out, out_size, "%04u-%02u-%02u %02u:%02u",
+                 (unsigned)calendar.year, (unsigned)calendar.month,
+                 (unsigned)calendar.day, (unsigned)calendar.hour,
+                 (unsigned)calendar.minute);
+    } else {
+        utc_date(timestamp, out, out_size);
+    }
+}
+
+static bool contains_bytes(const u8 *haystack, size_t haystack_size, const char *needle) {
+    const size_t needle_size = strlen(needle);
+    if (!needle_size || haystack_size < needle_size)
+        return false;
+    for (size_t index = 0; index + needle_size <= haystack_size; ++index) {
+        if (memcmp(haystack + index, needle, needle_size) == 0)
+            return true;
+    }
+    return false;
 }
 
 static bool display_size(u32 *width, u32 *height) {
@@ -119,25 +205,34 @@ static void present(Display *display, Ui *ui, const UiState *state) {
     framebufferEnd(&display->fb);
 }
 
-// Opens the save FS and replaces the autoloader save. The temp file + rename
-// keeps the old save readable until the new one is complete.
-static Result write_save(progress_fn progress, void *ctx,
-                         char *error, size_t error_size, bool *denied) {
+static void save_context_close(SaveContext *context) {
+    if (context->save_ready)
+        fsFsClose(&context->fs);
+    if (context->account_ready)
+        accountExit();
+    if (context->fs_ready)
+        fsExit();
+    memset(context, 0, sizeof(*context));
+}
+
+static Result save_context_open(SaveContext *context, char *error, size_t error_size,
+                                bool *denied) {
+    memset(context, 0, sizeof(*context));
     if (denied)
         *denied = false;
 
     Result rc = fsInitialize();
-    bool fs_ready = R_SUCCEEDED(rc);
-    if (!fs_ready) {
+    context->fs_ready = R_SUCCEEDED(rc);
+    if (!context->fs_ready) {
         snprintf(error, error_size, "fsInitialize failed: 0x%08x", (unsigned)rc);
         return rc;
     }
 
     rc = accountInitialize(AccountServiceType_Application);
-    bool account_ready = R_SUCCEEDED(rc);
-    if (!account_ready) {
+    context->account_ready = R_SUCCEEDED(rc);
+    if (!context->account_ready) {
         snprintf(error, error_size, "accountInitialize failed: 0x%08x", (unsigned)rc);
-        fsExit();
+        save_context_close(context);
         return rc;
     }
 
@@ -145,8 +240,7 @@ static Result write_save(progress_fn progress, void *ctx,
     rc = accountGetPreselectedUser(&uid);
     if (R_FAILED(rc)) {
         snprintf(error, error_size, "No user for the save data: 0x%08x", (unsigned)rc);
-        accountExit();
-        fsExit();
+        save_context_close(context);
         return rc;
     }
 
@@ -157,53 +251,214 @@ static Result write_save(progress_fn progress, void *ctx,
     attr.save_data_rank = FsSaveDataRank_Primary;
     attr.save_data_index = 0;
 
-    FsFileSystem saveFs = {0};
-    rc = fsOpenSaveDataFileSystem(&saveFs, FsSaveDataSpaceId_User, &attr);
+    rc = fsOpenSaveDataFileSystem(&context->fs, FsSaveDataSpaceId_User, &attr);
     if (R_FAILED(rc)) {
         if (denied)
             *denied = true;
         snprintf(error, error_size, "open Civ VII save failed: 0x%08x", (unsigned)rc);
-        accountExit();
-        fsExit();
+        save_context_close(context);
         return rc;
     }
 
-    const u32 total = (u32)autoloader_save_bin_size;
+    context->save_ready = true;
+    return 0;
+}
 
-    // The game creates the directory; a fresh profile may not have it yet.
-    fsFsCreateDirectory(&saveFs, SAVE_DIR);
-    fsFsDeleteFile(&saveFs, TMP_PATH);
+static bool original_backup_exists(SaveContext *context) {
+    FsDirEntryType type = 0;
+    return R_SUCCEEDED(fsFsGetEntryType(&context->fs, ORIGINAL_BAK_PATH, &type));
+}
 
-    rc = fsFsCreateFile(&saveFs, TMP_PATH, total, 0);
+static Result inspect_save(SaveContext *context, SaveInfo *info,
+                           char *error, size_t error_size) {
+    memset(info, 0, sizeof(*info));
+    snprintf(info->modified, sizeof(info->modified), "modified date unknown");
+
+    FsDirEntryType type = 0;
+    Result rc = fsFsGetEntryType(&context->fs, SAVE_PATH, &type);
+    if (rc == (Result)FS_RESULT_NOT_FOUND) {
+        info->has_original_backup = original_backup_exists(context);
+        return 0;
+    }
+    if (R_FAILED(rc)) {
+        snprintf(error, error_size, "read save entry failed: 0x%08x", (unsigned)rc);
+        return rc;
+    }
+
+    info->exists = true;
+    info->has_original_backup = original_backup_exists(context);
+
+    FsTimeStampRaw timestamp = {0};
+    if (R_SUCCEEDED(fsFsGetFileTimeStampRaw(&context->fs, SAVE_PATH, &timestamp)) &&
+        timestamp.is_valid)
+        format_timestamp(timestamp.modified, info->modified, sizeof(info->modified));
+
+    FsFile file = {0};
+    rc = fsFsOpenFile(&context->fs, SAVE_PATH, FsOpenMode_Read, &file);
+    if (R_FAILED(rc)) {
+        snprintf(error, error_size, "open save for reading failed: 0x%08x", (unsigned)rc);
+        return rc;
+    }
+
+    s64 file_size = 0;
+    rc = fsFileGetSize(&file, &file_size);
+    if (R_FAILED(rc) || file_size < 0) {
+        snprintf(error, error_size, "read save size failed: 0x%08x", (unsigned)rc);
+        fsFileClose(&file);
+        return R_FAILED(rc) ? rc : 1;
+    }
+
+    info->size = (u64)file_size;
+
+    // The trigger lives in the save's currentTurnDate record, but the record
+    // can sit anywhere in the file. Read it in 64 KiB chunks with a small
+    // overlap and look for the XSSP marker. A normal Civ save has no marker.
+    u8 buffer[CHUNK + 64];
+    size_t carry = 0;
+    s64 offset = 0;
+    bool autoloader = false;
+    while (offset < file_size) {
+        u32 want = (u32)((file_size - offset) > CHUNK ? CHUNK : (file_size - offset));
+        u64 got = 0;
+        rc = fsFileRead(&file, offset, buffer + carry, want, 0, &got);
+        if (R_FAILED(rc)) {
+            snprintf(error, error_size, "read save at %lld failed: 0x%08x",
+                     (long long)offset, (unsigned)rc);
+            fsFileClose(&file);
+            return rc;
+        }
+        if (got == 0)
+            break;
+
+        const size_t total = carry + (size_t)got;
+        if (contains_bytes(buffer, total, "XSSP:"))
+            autoloader = true;
+
+        carry = total < 32 ? total : 32;
+        memmove(buffer, buffer + total - carry, carry);
+        offset += (s64)got;
+    }
+
+    fsFileClose(&file);
+
+    info->autoloader = autoloader;
+    info->manual = autoloader && info->size < MANUAL_SAVE_LIMIT;
+    return 0;
+}
+
+static Result copy_file(SaveContext *context, const char *from, const char *to,
+                        progress_fn progress, void *progress_ctx,
+                        char *error, size_t error_size) {
+    FsFile source = {0}, target = {0};
+    Result rc = fsFsOpenFile(&context->fs, from, FsOpenMode_Read, &source);
+    if (R_FAILED(rc)) {
+        snprintf(error, error_size, "open backup source failed: 0x%08x", (unsigned)rc);
+        return rc;
+    }
+
+    s64 size = 0;
+    rc = fsFileGetSize(&source, &size);
+    if (R_FAILED(rc) || size < 0) {
+        snprintf(error, error_size, "backup source size failed: 0x%08x", (unsigned)rc);
+        fsFileClose(&source);
+        return R_FAILED(rc) ? rc : 1;
+    }
+
+    fsFsDeleteFile(&context->fs, to);
+    rc = fsFsCreateFile(&context->fs, to, size, 0);
+    if (R_FAILED(rc)) {
+        snprintf(error, error_size, "create backup failed: 0x%08x", (unsigned)rc);
+        fsFileClose(&source);
+        return rc;
+    }
+
+    rc = fsFsOpenFile(&context->fs, to, FsOpenMode_Write, &target);
+    if (R_FAILED(rc)) {
+        snprintf(error, error_size, "open backup output failed: 0x%08x", (unsigned)rc);
+        fsFileClose(&source);
+        return rc;
+    }
+
+    u8 buffer[CHUNK];
+    s64 offset = 0;
+    if (progress)
+        progress(progress_ctx, 0, (u32)size);
+
+    while (offset < size) {
+        u32 want = (u32)((size - offset) > CHUNK ? CHUNK : (size - offset));
+        u64 got = 0;
+        rc = fsFileRead(&source, offset, buffer, want, 0, &got);
+        if (R_FAILED(rc) || got == 0) {
+            snprintf(error, error_size, "read backup at %lld failed: 0x%08x",
+                     (long long)offset, (unsigned)rc);
+            if (R_SUCCEEDED(rc))
+                rc = 1;
+            break;
+        }
+        rc = fsFileWrite(&target, offset, buffer, got, FsWriteOption_None);
+        if (R_FAILED(rc)) {
+            snprintf(error, error_size, "write backup at %lld failed: 0x%08x",
+                     (long long)offset, (unsigned)rc);
+            break;
+        }
+        offset += (s64)got;
+        if (progress)
+            progress(progress_ctx, (u32)offset, (u32)size);
+    }
+
+    Result flush_rc = fsFileFlush(&target);
+    fsFileClose(&target);
+    fsFileClose(&source);
+    if (R_SUCCEEDED(rc) && R_FAILED(flush_rc))
+        rc = flush_rc;
+    if (R_SUCCEEDED(rc)) {
+        rc = fsFsCommit(&context->fs);
+        if (R_FAILED(rc))
+            snprintf(error, error_size, "commit backup failed: 0x%08x", (unsigned)rc);
+    }
+    return rc;
+}
+
+static Result backup_original(SaveContext *context, const SaveInfo *info,
+                              progress_fn progress, void *progress_ctx,
+                              char *error, size_t error_size) {
+    if (!info->exists || info->autoloader || info->has_original_backup)
+        return 0;
+
+    return copy_file(context, SAVE_PATH, ORIGINAL_BAK_PATH,
+                     progress, progress_ctx, error, error_size);
+}
+
+// Writes one embedded image. The old save is moved to .bak and kept there; the
+// temp file is renamed over the save only after every chunk is on disk.
+static Result write_image(SaveContext *context, const u8 *image, u32 image_size,
+                          progress_fn progress, void *progress_ctx,
+                          char *error, size_t error_size) {
+    fsFsDeleteFile(&context->fs, TMP_PATH);
+
+    Result rc = fsFsCreateFile(&context->fs, TMP_PATH, image_size, 0);
     if (R_FAILED(rc)) {
         snprintf(error, error_size, "create save failed: 0x%08x", (unsigned)rc);
-        fsFsClose(&saveFs);
-        accountExit();
-        fsExit();
         return rc;
     }
 
     FsFile file = {0};
-    rc = fsFsOpenFile(&saveFs, TMP_PATH, FsOpenMode_Write, &file);
+    rc = fsFsOpenFile(&context->fs, TMP_PATH, FsOpenMode_Write, &file);
     if (R_FAILED(rc)) {
         snprintf(error, error_size, "open save for writing failed: 0x%08x", (unsigned)rc);
-        fsFsClose(&saveFs);
-        accountExit();
-        fsExit();
         return rc;
     }
 
     if (progress)
-        progress(ctx, 0, total);
+        progress(progress_ctx, 0, image_size);
 
     u32 offset = 0;
-    while (offset < total) {
-        u32 part = total - offset;
+    while (offset < image_size) {
+        u32 part = image_size - offset;
         if (part > CHUNK)
             part = CHUNK;
 
-        rc = fsFileWrite(&file, offset, autoloader_save_bin + offset, part,
-                         FsWriteOption_None);
+        rc = fsFileWrite(&file, offset, image + offset, part, FsWriteOption_None);
         if (R_FAILED(rc)) {
             snprintf(error, error_size, "write at %u failed: 0x%08x",
                      (unsigned)offset, (unsigned)rc);
@@ -212,7 +467,7 @@ static Result write_save(progress_fn progress, void *ctx,
 
         offset += part;
         if (progress)
-            progress(ctx, offset, total);
+            progress(progress_ctx, offset, image_size);
     }
 
     Result flush_rc = fsFileFlush(&file);
@@ -220,33 +475,124 @@ static Result write_save(progress_fn progress, void *ctx,
     if (R_SUCCEEDED(rc) && R_FAILED(flush_rc))
         rc = flush_rc;
 
-    if (R_SUCCEEDED(rc)) {
-        // Keep the old save as .bak until the new one is in place. A crash or
-        // a failed rename restores it instead of leaving the game with no
-        // loadable save.
-        fsFsDeleteFile(&saveFs, BAK_PATH);
-        const bool had_old = R_SUCCEEDED(fsFsRenameFile(&saveFs, SAVE_PATH, BAK_PATH));
-        rc = fsFsRenameFile(&saveFs, TMP_PATH, SAVE_PATH);
-        if (R_FAILED(rc)) {
-            if (had_old)
-                fsFsRenameFile(&saveFs, BAK_PATH, SAVE_PATH);
-            snprintf(error, error_size, "replace save failed: 0x%08x", (unsigned)rc);
-        } else {
-            fsFsDeleteFile(&saveFs, BAK_PATH);
-            rc = fsFsCommit(&saveFs);
-            if (R_FAILED(rc))
-                snprintf(error, error_size, "commit save failed: 0x%08x", (unsigned)rc);
-        }
-    } else if (error_size) {
-        // The loop already wrote the exact error.
+    if (R_FAILED(rc)) {
         if (!error[0])
             snprintf(error, error_size, "save write failed: 0x%08x", (unsigned)rc);
+        return rc;
     }
 
-    fsFsClose(&saveFs);
-    accountExit();
-    fsExit();
-    return rc;
+    fsFsDeleteFile(&context->fs, BAK_PATH);
+    const bool had_old = R_SUCCEEDED(fsFsRenameFile(&context->fs, SAVE_PATH, BAK_PATH));
+
+    rc = fsFsRenameFile(&context->fs, TMP_PATH, SAVE_PATH);
+    if (R_FAILED(rc)) {
+        if (had_old)
+            fsFsRenameFile(&context->fs, BAK_PATH, SAVE_PATH);
+        snprintf(error, error_size, "replace save failed: 0x%08x", (unsigned)rc);
+        return rc;
+    }
+
+    rc = fsFsCommit(&context->fs);
+    if (R_FAILED(rc)) {
+        // The rename is in the journal; do the best-effort restore and keep the
+        // old save reachable under its original name.
+        fsFsDeleteFile(&context->fs, SAVE_PATH);
+        if (had_old)
+            fsFsRenameFile(&context->fs, BAK_PATH, SAVE_PATH);
+        snprintf(error, error_size, "commit save failed: 0x%08x", (unsigned)rc);
+        return rc;
+    }
+
+    // Keep .bak for a manual rollback. The first original save, when there was
+    // one, is already preserved as .original.bak.
+    return 0;
+}
+
+static void set_checking(UiState *state) {
+    set_state(state, UI_CHECKING, "Checking save",
+              "Opening Civ VII's save data...", "", 0);
+    state->save_exists = false;
+    state->save_is_autoloader = false;
+    state->save_is_manual = false;
+    state->has_original_backup = false;
+}
+
+static void set_ready(UiState *state, const SaveInfo *info) {
+    char size[32];
+    format_size(info->size, size, sizeof(size));
+    state->save_exists = info->exists;
+    state->save_is_autoloader = info->autoloader;
+    state->save_is_manual = info->manual;
+    state->has_original_backup = info->has_original_backup;
+    state->progress = 0;
+
+    if (!info->exists) {
+        set_state(state, UI_READY, "No save found",
+                  "XSTRIG.Civ7Save is not present in /saves/Single.",
+                  "A creates the autoloader save.\n"
+                  "X writes the manual-payload save (development/debug only).", 0);
+        return;
+    }
+
+    char detail[384];
+    snprintf(detail, sizeof(detail), "XSTRIG.Civ7Save · %s · %s",
+             size, info->modified);
+
+    if (info->autoloader) {
+        const char *note;
+        if (info->manual) {
+            note = "This save waits for a payload on TCP 9026.\n"
+                   "A rewrites the normal autoloader save.";
+        } else {
+            note = "A rewrites the autoloader save.\n"
+                   "X writes the manual-payload save (development/debug only).";
+        }
+        set_state(state, UI_READY,
+                  info->manual ? "Autoloader save (manual payload)" : "Autoloader save",
+                  detail, note, 0);
+    } else {
+        const char *note;
+        if (info->has_original_backup) {
+            note = "Original backup: XSTRIG.Civ7Save.original.bak.\n"
+                   "X writes the manual-payload save (development/debug only).";
+        } else {
+            note = "The original save will be backed up automatically.\n"
+                   "X writes the manual-payload save (development/debug only).";
+        }
+        set_state(state, UI_READY, "Regular Civ VII save", detail, note, 0);
+    }
+}
+
+static void set_done(UiState *state, const SaveInfo *info, WriteMode mode) {
+    state->save_exists = info->exists;
+    state->save_is_autoloader = info->autoloader;
+    state->save_is_manual = info->manual;
+    state->has_original_backup = info->has_original_backup;
+
+    if (mode == MODE_MANUAL) {
+        set_state(state, UI_DONE, "Manual payload save written",
+                  "Load Game, then send tcp-payload.js to the console IP:9026.",
+                  "Development/debug only.\n"
+                  "A writes the normal autoloader save; X writes manual again.", 1000);
+    } else {
+        set_state(state, UI_DONE, "Autoloader save written",
+                  "Launch Civ VII and choose Load Game.",
+                  "A writes it again; X writes the manual-payload save (dev/debug only).",
+                  1000);
+    }
+}
+
+static void set_error(UiState *state, const char *title, const char *detail) {
+    set_state(state, UI_ERROR, title, detail,
+              "A retries the last action; X writes the manual-payload save.\n"
+              "Development/debug only.", 0);
+}
+
+static void set_no_title(UiState *state, const char *detail) {
+    set_state(state, UI_NO_TITLE, "Civ VII save not accessible", detail,
+              "Launched normally, fs does not hand over the game's save data.", 0);
+    state->save_exists = false;
+    state->save_is_autoloader = false;
 }
 
 typedef struct {
@@ -258,39 +604,130 @@ typedef struct {
 static void ui_progress(void *opaque, u32 written, u32 total) {
     UiProgress *progress = (UiProgress *)opaque;
     UiState *state = progress->state;
-
-    state->screen = UI_WORKING;
-    snprintf(state->title, sizeof(state->title), "Writing save");
+    state->screen = UI_BUSY;
+    state->progress = total ? (u32)(((u64)written * 1000) / total) : 0;
     snprintf(state->detail, sizeof(state->detail), "%u / %u KiB",
              (unsigned)(written / 1024), (unsigned)(total / 1024));
-    state->progress = total ? (u32)(((u64)written * 1000) / total) : 0;
     present(progress->display, progress->ui, state);
 }
 
-static void run_install(Display *display, Ui *ui, UiState *state) {
-    set_state(state, UI_WORKING, "Preparing save access",
-              "Opening Civ VII's save data...", 0);
+static bool open_and_inspect(SaveContext *context, bool *have_session, SaveInfo *info,
+                             UiState *state, Display *display, Ui *ui) {
+    set_checking(state);
     present(display, ui, state);
 
     char error[256] = {0};
     bool denied = false;
-    UiProgress progress = {display, ui, state};
-    Result rc = write_save(ui_progress, &progress, error, sizeof(error), &denied);
-
-    if (R_SUCCEEDED(rc)) {
-        set_state(state, UI_DONE, "Save written",
-                  "Launch Civ VII and choose Load Game.", 1000);
-    } else if (denied) {
-        set_state(state, UI_NO_TITLE, "Civ VII save not accessible",
-                  "Launch this NRO as a title override:\n"
-                  "hold R on the Civ VII tile in hbmenu,\n"
-                  "then choose this file.", 0);
-    } else {
-        char detail[384];
-        snprintf(detail, sizeof(detail), "%s\nPress A to retry, or + to exit.", error);
-        set_state(state, UI_ERROR, "Save update failed", detail, 0);
+    Result rc = save_context_open(context, error, sizeof(error), &denied);
+    if (R_FAILED(rc)) {
+        *have_session = false;
+        if (denied) {
+            set_no_title(state, "Launch this NRO as a title override:\n"
+                                "hold R on the Civ VII tile in hbmenu,\n"
+                                "then choose this file.");
+        } else {
+            set_error(state, "Save access failed", error);
+        }
+        present(display, ui, state);
+        return false;
     }
 
+    *have_session = true;
+    rc = inspect_save(context, info, error, sizeof(error));
+    if (R_FAILED(rc)) {
+        save_context_close(context);
+        *have_session = false;
+        set_error(state, "Save check failed", error);
+        present(display, ui, state);
+        return false;
+    }
+
+    // A regular save is copied before the user can press A. The original stays
+    // untouched on disk; the copy is committed before the ready screen.
+    if (info->exists && !info->autoloader && !info->has_original_backup) {
+        set_state(state, UI_BUSY, "Backing up original save",
+                  "XSTRIG.Civ7Save.original.bak",
+                  "The original save is preserved before anything is overwritten.", 0);
+        present(display, ui, state);
+
+        UiProgress progress = {display, ui, state};
+        rc = backup_original(context, info, ui_progress, &progress,
+                             error, sizeof(error));
+        if (R_FAILED(rc)) {
+            set_error(state, "Original save backup failed", error);
+            present(display, ui, state);
+            return false;
+        }
+        info->has_original_backup = true;
+    }
+
+    set_ready(state, info);
+    present(display, ui, state);
+    return true;
+}
+
+static void run_action(SaveContext *context, bool *have_session, SaveInfo *info,
+                       UiState *state, Display *display, Ui *ui, WriteMode mode) {
+    if (!*have_session) {
+        if (!open_and_inspect(context, have_session, info, state, display, ui))
+            return;
+    }
+
+    char error[256] = {0};
+    UiProgress progress = {display, ui, state};
+
+    if (info->exists && !info->autoloader && !info->has_original_backup) {
+        set_state(state, UI_BUSY, "Backing up original save",
+                  "XSTRIG.Civ7Save.original.bak",
+                  "The original save is kept before anything is overwritten.", 0);
+        present(display, ui, state);
+
+        Result rc = backup_original(context, info, ui_progress, &progress,
+                                    error, sizeof(error));
+        if (R_FAILED(rc)) {
+            set_error(state, "Original save backup failed", error);
+            present(display, ui, state);
+            return;
+        }
+        info->has_original_backup = true;
+    }
+
+    const u8 *image = mode == MODE_MANUAL ? manual_save_bin : autoloader_save_bin;
+    const u32 image_size = mode == MODE_MANUAL
+        ? (u32)manual_save_bin_size : (u32)autoloader_save_bin_size;
+
+    if (mode == MODE_MANUAL) {
+        set_state(state, UI_BUSY, "Writing manual payload save",
+                  "0 / 0 KiB",
+                  "Development/debug only. Load Game, then send tcp-payload.js\n"
+                  "to the console IP:9026.", 0);
+    } else {
+        set_state(state, UI_BUSY, "Writing autoloader save",
+                  "0 / 0 KiB",
+                  "Do not close Civ VII while the save is being replaced.", 0);
+    }
+    present(display, ui, state);
+
+    Result rc = write_image(context, image, image_size,
+                            ui_progress, &progress, error, sizeof(error));
+    if (R_FAILED(rc)) {
+        set_error(state, "Save write failed", error);
+        present(display, ui, state);
+        return;
+    }
+
+    SaveInfo updated = *info;
+    char inspect_error[256] = {0};
+    if (R_FAILED(inspect_save(context, &updated, inspect_error, sizeof(inspect_error)))) {
+        updated = *info;
+        updated.exists = true;
+        updated.autoloader = true;
+        updated.manual = mode == MODE_MANUAL;
+        updated.size = image_size;
+        snprintf(updated.modified, sizeof(updated.modified), "modified date unknown");
+    }
+    *info = updated;
+    set_done(state, info, mode);
     present(display, ui, state);
 }
 
@@ -302,34 +739,63 @@ static int console_fallback(void) {
     padInitializeDefault(&pad);
 
     printf("Civ-Autoloader-S2\n\n");
-    printf("The graphical UI could not start; using the console.\n\n");
-
-    char error[256] = {0};
-    bool denied = false;
-    Result rc = write_save(NULL, NULL, error, sizeof(error), &denied);
-
-    if (R_SUCCEEDED(rc)) {
-        printf("Save written. Launch Civ VII and choose Load Game.\n");
-    } else if (denied) {
-        printf("%s\n\n", error);
-        printf("Launch this NRO as a title override of Civ VII:\n");
-        printf("hold R on the Civ VII tile in hbmenu, then pick this file.\n");
-    } else {
-        printf("%s\n", error);
-    }
-
-    printf("\nPress + to exit.\n");
+    printf("The graphical UI could not start.\n");
+    printf("A: write autoloader save   X: manual-payload save (dev)   +: exit\n\n");
     consoleUpdate(NULL);
 
     while (appletMainLoop()) {
         padUpdate(&pad);
-        if (padGetButtonsDown(&pad) & HidNpadButton_Plus)
+        const u64 down = padGetButtonsDown(&pad);
+        if (down & HidNpadButton_Plus)
             break;
+        if (!(down & (HidNpadButton_A | HidNpadButton_X)))
+            continue;
+
+        const WriteMode mode = (down & HidNpadButton_X) ? MODE_MANUAL : MODE_AUTOLOADER;
+        SaveContext context = {0};
+        SaveInfo info = {0};
+        char error[256] = {0};
+        bool denied = false;
+
+        Result rc = save_context_open(&context, error, sizeof(error), &denied);
+        if (R_FAILED(rc)) {
+            printf("\n%s\n", error);
+            if (denied)
+                printf("Launch this NRO as a title override of Civ VII.\n");
+            consoleUpdate(NULL);
+            continue;
+        }
+
+        rc = inspect_save(&context, &info, error, sizeof(error));
+        if (R_SUCCEEDED(rc) && info.exists && !info.autoloader) {
+            printf("\nBacking up the original save...\n");
+            consoleUpdate(NULL);
+            rc = backup_original(&context, &info, NULL, NULL, error, sizeof(error));
+        }
+        if (R_SUCCEEDED(rc)) {
+            const u8 *image = mode == MODE_MANUAL ? manual_save_bin : autoloader_save_bin;
+            const u32 image_size = mode == MODE_MANUAL
+                ? (u32)manual_save_bin_size : (u32)autoloader_save_bin_size;
+            printf("\nWriting %s...\n", mode == MODE_MANUAL ? "manual payload save" : "autoloader save");
+            consoleUpdate(NULL);
+            rc = write_image(&context, image, image_size, NULL, NULL, error, sizeof(error));
+        }
+
+        if (R_SUCCEEDED(rc)) {
+            printf("\nSave written.\n");
+            printf(mode == MODE_MANUAL
+                ? "Load Game, then send tcp-payload.js to the console IP:9026.\n"
+                : "Launch Civ VII and choose Load Game.\n");
+        } else {
+            printf("\nFailed: %s\n", error);
+        }
+        save_context_close(&context);
+        printf("\nA/X: another write   +: exit\n");
         consoleUpdate(NULL);
     }
 
     consoleExit(NULL);
-    return R_SUCCEEDED(rc) ? 0 : 1;
+    return 0;
 }
 
 int main(void) {
@@ -344,31 +810,55 @@ int main(void) {
         return console_fallback();
     }
 
+    const bool time_ready = R_SUCCEEDED(timeInitialize());
+
     UiState state = {0};
-    set_state(&state, UI_WORKING, "Starting", "Preparing the installer...", 0);
-    present(&display, &ui, &state);
+    SaveContext context = {0};
+    SaveInfo info = {0};
+    bool have_session = false;
 
     PadState pad;
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&pad);
 
-    run_install(&display, &ui, &state);
+    open_and_inspect(&context, &have_session, &info, &state, &display, &ui);
 
+    WriteMode last_mode = MODE_AUTOLOADER;
     while (appletMainLoop()) {
         padUpdate(&pad);
         const u64 down = padGetButtonsDown(&pad);
 
         if (down & HidNpadButton_Plus)
             break;
-        if (state.screen == UI_DONE && (down & HidNpadButton_A))
-            break;
-        if (state.screen == UI_ERROR && (down & HidNpadButton_A)) {
-            run_install(&display, &ui, &state);
+
+        if (state.screen == UI_NO_TITLE) {
+            svcSleepThread(16 * 1000 * 1000);
             continue;
+        }
+
+        if (down & HidNpadButton_A) {
+            if (!have_session) {
+                open_and_inspect(&context, &have_session, &info, &state, &display, &ui);
+            } else {
+                const WriteMode mode = state.screen == UI_ERROR ? last_mode : MODE_AUTOLOADER;
+                last_mode = mode;
+                run_action(&context, &have_session, &info, &state, &display, &ui, mode);
+            }
+        } else if (down & HidNpadButton_X) {
+            last_mode = MODE_MANUAL;
+            if (!have_session)
+                open_and_inspect(&context, &have_session, &info, &state, &display, &ui);
+            if (have_session)
+                run_action(&context, &have_session, &info, &state, &display, &ui, MODE_MANUAL);
         }
 
         svcSleepThread(16 * 1000 * 1000);
     }
+
+    if (have_session)
+        save_context_close(&context);
+    if (time_ready)
+        timeExit();
 
     ui_close(&ui);
     framebufferClose(&display.fb);

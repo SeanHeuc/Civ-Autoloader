@@ -148,9 +148,17 @@ exploit or a PC. Copy `Civ-Autoloader-S2.nro` to the Switch 2 SD card:
 ```
 
 From hbmenu, hold **R** on the Civ VII tile and choose this NRO. The window
-shows the logo and the write progress; when it says **Save written**, close it
-and start Civ VII normally. Choose **Load Game**. The NRO keeps the old save as
-`XSTRIG.Civ7Save.bak` until the new one is in place.
+detects whether the current save is an autoloader save and shows its last
+modified date. A regular Civ VII save is copied to
+`XSTRIG.Civ7Save.original.bak` automatically before the menu appears.
+
+- **A** writes the normal autoloader save
+- **X** writes the manual-payload save (development/debugging only)
+- **+** exits
+
+Nothing is overwritten until A or X is pressed. After a successful A write,
+close the NRO, start Civ VII normally, and choose **Load Game**. The previous
+save is kept as `XSTRIG.Civ7Save.bak`.
 
 This is the recommended update path for 1.6.0 beta and later. The ESP32 and
 Switch 1 entries below are for the first install and for recovery.

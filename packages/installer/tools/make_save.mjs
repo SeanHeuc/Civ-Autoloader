@@ -9,6 +9,9 @@
 //   node packages/installer/tools/make_save.mjs \
 //     --cfs third_party/CivSwitchFS \
 //     --out packages/installer/switch2/data/autoloader-save.bin
+//
+//   --stage <file>   override the bootstrap (the S2 manual-payload save uses
+//                    packages/installer/switch2/stage/manual-bootstrap.js)
 import fs from "node:fs";
 import path from "node:path";
 
@@ -32,7 +35,8 @@ if (!codec || typeof codec.replace !== "function") {
 }
 
 const template = fs.readFileSync(path.join(cfs, "dist/persist/save-template.bin"));
-const stage = fs.readFileSync(path.join(cfs, "dist/persist/persist-bootstrap.js"), "utf8");
+const stagePath = path.resolve(arg("stage", path.join(cfs, "dist/persist/persist-bootstrap.js")));
+const stage = fs.readFileSync(stagePath, "utf8");
 const save = codec.replace(template, stage, false, true);
 
 fs.mkdirSync(path.dirname(out), { recursive: true });

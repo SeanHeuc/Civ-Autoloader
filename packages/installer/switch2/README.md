@@ -2,12 +2,12 @@
 
 Switch 2 homebrew that writes the Civ VII autoloader save into the game's save
 data while kaiHEN is running. Use it to **update** an existing autoloader
-install; the first install still needs the chat/ESP32 or NX1 path because the
+install; the first install still needs the chat/ESP32 or S1 path because the
 save FS is only reachable after the exploit has run once.
 
-The window shows the civ-autoloader logo, the wordmark, and a progress card. It
-uses the Switch's shared fonts (`pl:u`) and a linear RGBA framebuffer, the same
-UI stack as `ns2-lang-tool`.
+The window shows the Civ-Autoloader logo, the `Civ-Autoloader` wordmark, and a
+status card. It uses the Switch's shared fonts (`pl:u`) and a linear RGBA
+framebuffer, the same UI stack as `ns2-lang-tool`.
 
 ## Launch
 
@@ -17,25 +17,60 @@ The process then holds Civ VII's program ID, which is what `fs` checks before
 it hands over the save data. Launched normally (hbmenu's own ID), the window
 shows the title-override hint and writes nothing.
 
-## What it does
+## The opening screen
 
-1. Opens Civ VII's user save data (`application_id 0100C3601518C000`, current
-   user).
-2. Writes the embedded `data/autoloader-save.bin` to
-   `/saves/Single/XSTRIG.Civ7Save.tmp` in 64 KiB pieces.
+On launch the NRO reads the current `XSTRIG.Civ7Save`:
+
+- shows its size and last modified date
+- checks for the `XSSP:` autoloader marker
+- if it is a **regular Civ VII save**, automatically copies it to
+  `XSTRIG.Civ7Save.original.bak` before the ready screen appears
+- if it is already an autoloader save, no original backup is made
+
+The ready screen then offers:
+
+| Button | Action |
+|---|---|
+| **A** | Write the normal autoloader save |
+| **X** | Write the manual-payload save (development/debug only) |
+| **+** | Exit |
+
+The write is not started until A or X is pressed.
+
+## What A does
+
+1. Confirms the original backup exists when the previous save was regular.
+2. Writes `data/autoloader-save.bin` to `XSTRIG.Civ7Save.tmp` in 64 KiB pieces.
 3. Flushes the file, moves the old save to `XSTRIG.Civ7Save.bak`, renames the
    temp file to `XSTRIG.Civ7Save`, and commits.
-4. If the rename fails, puts the backup back. If it succeeds, removes the
-   backup.
-5. Exit, launch Civ VII normally, choose **Load Game**.
+4. If the rename or commit fails, restores the old save.
+5. Keeps `XSTRIG.Civ7Save.bak` on success for a manual rollback.
 
-The save image is generated from the same persist template and bootstrap the
-ESP32 streams, through `persist/save-codec.js`:
+Exit, launch Civ VII normally, and choose **Load Game**.
+
+## What X does
+
+X writes `data/manual-save.bin` instead. That save is the
+`--manual-payload` build from CivSwitchFS:
+
+- the payload is **not** embedded in the save
+- after `Load Game`, the panel waits on TCP `:9026`
+- send the payload from the PC with
+  `packages/userland/tools/tcp-payload.py`
+
+This exists for development and debugging only. The normal A save is the
+release path. The UI labels X as **Manual (dev)** and keeps the warning on the
+busy and result screens.
+
+The manual save is detectably different on the next launch: the same `XSSP:`
+marker is present, but the file is about 1.25 MB instead of 1.58 MB, so the
+ready screen says `Autoloader save (manual payload)`.
+
+To send the payload:
 
 ```sh
-node packages/installer/tools/make_save.mjs \
-  --cfs third_party/CivSwitchFS \
-  --out packages/installer/switch2/data/autoloader-save.bin
+python3 packages/userland/tools/tcp-payload.py <console-ip> \
+  packages/installer/switch2/stage/tcp-payload.js --out logs/stage2.log
 ```
 
 ## Build
@@ -49,26 +84,42 @@ make
 
 It builds against **libounce** (`libounce/switch2_rules`, `-lounce_core`), so
 the NRO is native Switch 2 homebrew rather than a Switch 1 compatibility
-binary. Output: `Civ-Autoloader-S2.nro`. Copy it to:
+binary. `make` first runs `tools/make_save.mjs` twice:
+
+```text
+data/autoloader-save.bin   normal save (dist/persist/persist-bootstrap.js)
+data/manual-save.bin       manual-payload save (stage/manual-bootstrap.js)
+```
+
+Output: `Civ-Autoloader-S2.nro`. Copy it to:
 
 ```text
 /switch/Civ-Autoloader-S2.nro
 ```
 
-`make` first runs `tools/make_save.mjs` (the `payload` target), then builds the
-NRO. The NRO embeds `data/autoloader-save.bin` and `source/logo_rgba.h`; both
-are generated and gitignored.
+### Manual stage
+
+`stage/manual-bootstrap.js` is the listener-only bootstrap. Regenerate it when
+the persist payload changes:
+
+```sh
+# Save the embedded dist, build the manual listener, keep its bootstrap,
+# then restore the embedded dist.
+cp -R third_party/CivSwitchFS/dist/persist /tmp/persist-embedded
+(cd third_party/CivSwitchFS && node tools/persist-build.mjs --manual-payload)
+cp third_party/CivSwitchFS/dist/persist/persist-bootstrap.js \
+   packages/installer/switch2/stage/manual-bootstrap.js
+cp third_party/CivSwitchFS/dist/persist/tcp-payload.js \
+   packages/installer/switch2/stage/tcp-payload.js
+cp -R /tmp/persist-embedded/. third_party/CivSwitchFS/dist/persist/
+```
 
 ## UI assets
 
-- `logo.png` — the source logo. `source/logo_rgba.h` is generated from a
+- `logo.png` — the source logo; `source/logo_rgba.h` is generated from a
   256x256 premultiplied BGRA copy.
-- `icon.jpg` — the hbmenu icon: the logo with `civ-autoloader` underneath.
+- `icon.jpg` — hbmenu icon: the logo with `Civ-Autoloader` underneath.
 - `source/font.c`, `source/font.h` — `pl:u` shared-font rasterizer using
   `stb_truetype` (`third_party/stb`, public domain / MIT).
 - `source/ui.c`, `source/ui.h` — 1280x720 logical canvas, gradient background,
   status card, progress bar, key hints.
-
-The logo and wordmark are drawn above the status card. The card shows the
-current phase (`Writing save`), the byte count, and a percentage; failures
-keep the technical error and offer **A** to retry.

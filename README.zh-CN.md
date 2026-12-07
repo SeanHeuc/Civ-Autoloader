@@ -145,9 +145,23 @@ kaiHEN 已经在运行时，不再需要聊天漏洞或 PC 就能替换存档。
 /switch/Civ-Autoloader-S2.nro
 ```
 
-在 hbmenu 里对 Civ VII 按住 **R**，选择这个 NRO。窗口会显示 logo 和写入进度；
-看到 **Save written** 后关闭它，正常启动 Civ VII，选择 **Load Game**。NRO 会
-先把旧存档保留为 `XSTRIG.Civ7Save.bak`，新存档写好后才会替换。
+在 hbmenu 里对 Civ VII 按住 **R**，选择这个 NRO。进入后会先检测当前存档：
+
+- 显示 `XSTRIG.Civ7Save` 的大小和上次修改日期
+- 检查 `XSSP:` autoloader 标记
+- 如果是普通 Civ VII 存档，自动复制到 `XSTRIG.Civ7Save.original.bak`
+- 如果已经是 autoloader 存档，不会重复备份
+
+然后进入菜单：
+
+| 按键 | 作用 |
+|---|---|
+| **A** | 写入正常 autoloader 存档 |
+| **X** | 写入 manual-payload 存档（仅开发和调试） |
+| **+** | 退出 |
+
+**按 A 之前不会覆盖任何文件。** 写入成功后，旧存档保留为
+`XSTRIG.Civ7Save.bak`。关闭 NRO，正常启动 Civ VII，选择 **Load Game**。
 
 1.6.0 beta 及以后推荐用这个方式更新。下面的 ESP32 和 Switch 1 方式用于首次
 安装和恢复。

@@ -24,7 +24,9 @@ typedef struct {
 } Image;
 
 typedef enum {
-    UI_WORKING,
+    UI_CHECKING,
+    UI_READY,
+    UI_BUSY,
     UI_DONE,
     UI_ERROR,
     UI_NO_TITLE,
@@ -34,8 +36,13 @@ typedef struct {
     UiScreen screen;
     char title[96];
     char detail[384];
+    char note[256];
     /// 0..1000. The bar is drawn from it; the percentage is progress / 10.
     uint32_t progress;
+    bool save_exists;
+    bool save_is_autoloader;
+    bool save_is_manual;
+    bool has_original_backup;
 } UiState;
 
 typedef struct {

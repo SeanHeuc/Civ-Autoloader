@@ -68,10 +68,20 @@ cd packages/installer/switch2
 make
 ```
 
-`make` runs `tools/make_save.mjs` first, then builds `Civ-Autoloader-S2.nro`.
-The NRO embeds the save image and the generated `source/logo_rgba.h`; both are
-gitignored. Copy the NRO to `/switch/Civ-Autoloader-S2.nro` and launch it from
-hbmenu as a Civ VII title override (hold **R** on the Civ VII tile).
+`make` runs `tools/make_save.mjs` twice, then builds `Civ-Autoloader-S2.nro`:
+
+```text
+data/autoloader-save.bin   normal save
+data/manual-save.bin       manual-payload save (stage/manual-bootstrap.js)
+```
+
+The NRO embeds both save images and the generated `source/logo_rgba.h`; all
+three are gitignored/build artifacts. Copy the NRO to
+`/switch/Civ-Autoloader-S2.nro` and launch it from hbmenu as a Civ VII title
+override (hold **R** on the Civ VII tile). The opening screen shows the current
+save's date and backs up a regular save to
+`XSTRIG.Civ7Save.original.bak`; **A** writes the normal save, **X** writes the
+manual-payload save for development/debugging.
 
 ## Prebuilt package
 
