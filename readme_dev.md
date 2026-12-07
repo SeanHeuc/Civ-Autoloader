@@ -304,18 +304,29 @@ enumerates the console accounts (`accountListAllUsers`, with `acc:su` and
 last-opened-user fallbacks) and asks which user to open; each user has a
 separate Civ VII save. After selection it reads that user's
 `XSTRIG.Civ7Save`, shows its size and the save FS free/total space, and looks
-for the `XSSP:` autoloader marker. A regular Civ VII save is copied to
-`/Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save` on the SD card automatically.
-The ready screen then offers:
+for the `XSSP:` autoloader marker.
+
+The ready screen offers:
 
 - **A** — write the normal autoloader save
 - **X** — write the manual-payload save (development/debugging only)
+- **Y** — backups: create, browse, restore, delete
 - **+** — exit
 
+For a regular save, A/X first opens a backup prompt: **A** copies the save to
+`/Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save` on the SD card and continues;
+**X** explicitly writes without a backup; **B** cancels. An autoloader save
+skips the prompt, but the Backups screen still offers `Create backup now`.
+
 The normal save is written to `XSTRIG.Civ7Save.tmp`; the old save is moved to
-`XSTRIG.Civ7Save.bak`, the temp is renamed, and the commit follows. A failed
-rename or commit restores the old save. The transient `.bak` is removed on
-success; the original snapshot is the timestamped SD copy.
+a transient `XSTRIG.Civ7Save.bak`, the temp is renamed, and the commit
+follows. A failed rename or commit restores the old save. The transient `.bak`
+is removed on success; backups live only on the SD card.
+
+The Backups screen scans `/Civ-Autoloader-S2` for timestamped directories,
+shows each backup's time and size, and supports restore and recursive delete.
+Restoring validates the `CIV7` header and rewrites the save through the same
+temp/rename/commit path.
 
 The manual save (`data/manual-save.bin`) is built from
 `stage/manual-bootstrap.js`, the `--manual-payload` listener. It waits on TCP

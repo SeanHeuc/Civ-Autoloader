@@ -24,10 +24,16 @@ typedef struct {
 } Image;
 
 #define UI_MAX_USERS 8
+#define UI_MAX_BACKUPS 16
 
 typedef struct {
     char name[64];
 } UiUser;
+
+typedef struct {
+    char when[32];
+    char size[16];
+} UiBackup;
 
 typedef enum {
     UI_SELECT_USER,
@@ -37,6 +43,10 @@ typedef enum {
     UI_DONE,
     UI_ERROR,
     UI_NO_TITLE,
+    UI_BACKUPS,
+    UI_CONFIRM_BACKUP,
+    UI_CONFIRM_RESTORE,
+    UI_CONFIRM_DELETE,
 } UiScreen;
 
 typedef struct {
@@ -54,6 +64,9 @@ typedef struct {
     UiUser users[UI_MAX_USERS];
     int user_count;
     int user_selected;
+    UiBackup backups[UI_MAX_BACKUPS];
+    int backup_count;
+    int backup_selected;
 } UiState;
 
 typedef struct {

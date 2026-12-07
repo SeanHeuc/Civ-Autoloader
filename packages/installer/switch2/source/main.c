@@ -51,6 +51,19 @@ typedef struct {
 } UserAccounts;
 
 typedef struct {
+    char name[32];
+    char path[192];
+    char file[224];
+    char when[32];
+    char size[16];
+} BackupEntry;
+
+typedef struct {
+    BackupEntry entries[UI_MAX_BACKUPS];
+    int count;
+} BackupList;
+
+typedef struct {
     bool exists;
     bool autoloader;
     bool manual;
@@ -528,7 +541,7 @@ static Result copy_between_fs(FsFileSystem *source_fs, const char *from,
 static Result backup_original(SaveContext *context, SaveInfo *info,
                               progress_fn progress, void *progress_ctx,
                               char *error, size_t error_size) {
-    if (!info->exists || info->autoloader || info->has_original_backup)
+    if (!info->exists)
         return 0;
 
     FsFileSystem sd = {0};
@@ -578,6 +591,31 @@ static Result backup_original(SaveContext *context, SaveInfo *info,
 
     fsFsClose(&sd);
     return rc;
+}
+
+static Result replace_temp_save(SaveContext *context, char *error, size_t error_size) {
+    fsFsDeleteFile(&context->fs, BAK_PATH);
+    const bool had_old = R_SUCCEEDED(fsFsRenameFile(&context->fs, SAVE_PATH, BAK_PATH));
+
+    Result rc = fsFsRenameFile(&context->fs, TMP_PATH, SAVE_PATH);
+    if (R_FAILED(rc)) {
+        if (had_old)
+            fsFsRenameFile(&context->fs, BAK_PATH, SAVE_PATH);
+        snprintf(error, error_size, "replace save failed: 0x%08x", (unsigned)rc);
+        return rc;
+    }
+
+    rc = fsFsCommit(&context->fs);
+    if (R_FAILED(rc)) {
+        fsFsDeleteFile(&context->fs, SAVE_PATH);
+        if (had_old)
+            fsFsRenameFile(&context->fs, BAK_PATH, SAVE_PATH);
+        snprintf(error, error_size, "commit save failed: 0x%08x", (unsigned)rc);
+        return rc;
+    }
+
+    fsFsDeleteFile(&context->fs, BAK_PATH);
+    return 0;
 }
 
 // Writes one embedded image. The old save is moved to a transient .bak for
@@ -635,32 +673,183 @@ static Result write_image(SaveContext *context, const u8 *image, u32 image_size,
         return rc;
     }
 
-    fsFsDeleteFile(&context->fs, BAK_PATH);
-    const bool had_old = R_SUCCEEDED(fsFsRenameFile(&context->fs, SAVE_PATH, BAK_PATH));
+    return replace_temp_save(context, error, error_size);
+}
 
-    rc = fsFsRenameFile(&context->fs, TMP_PATH, SAVE_PATH);
+static bool backup_name_valid(const char *name) {
+    const size_t length = strlen(name);
+    if (length < 16 || length > 24)
+        return false;
+    for (int index = 0; index < 16; ++index) {
+        if (index == 8 || index == 13) {
+            if (name[index] != '_')
+                return false;
+        } else if (name[index] < '0' || name[index] > '9') {
+            return false;
+        }
+    }
+    if (length == 16)
+        return true;
+    if (name[16] != '_')
+        return false;
+    for (size_t index = 17; index < length; ++index) {
+        if (name[index] < '0' || name[index] > '9')
+            return false;
+    }
+    return true;
+}
+
+static void backup_name_when(const char *name, char *out, size_t out_size) {
+    if (!backup_name_valid(name)) {
+        snprintf(out, out_size, "%.31s", name);
+        return;
+    }
+    snprintf(out, out_size, "%.4s-%.2s-%.2s %.2s:%.2s:%.2s",
+             name, name + 4, name + 6, name + 9, name + 11, name + 14);
+}
+
+static Result backup_list_load(BackupList *list, char *error, size_t error_size) {
+    memset(list, 0, sizeof(*list));
+
+    FsFileSystem sd = {0};
+    Result rc = fsOpenSdCardFileSystem(&sd);
     if (R_FAILED(rc)) {
-        if (had_old)
-            fsFsRenameFile(&context->fs, BAK_PATH, SAVE_PATH);
-        snprintf(error, error_size, "replace save failed: 0x%08x", (unsigned)rc);
+        snprintf(error, error_size, "open SD card failed: 0x%08x", (unsigned)rc);
         return rc;
     }
 
-    rc = fsFsCommit(&context->fs);
+    FsDir directory = {0};
+    rc = fsFsOpenDirectory(&sd, SD_BACKUP_ROOT, FsDirOpenMode_ReadDirs, &directory);
+    if (rc == (Result)FS_RESULT_NOT_FOUND) {
+        fsFsClose(&sd);
+        return 0;
+    }
     if (R_FAILED(rc)) {
-        // The rename is in the journal; do the best-effort restore and keep the
-        // old save reachable under its original name.
-        fsFsDeleteFile(&context->fs, SAVE_PATH);
-        if (had_old)
-            fsFsRenameFile(&context->fs, BAK_PATH, SAVE_PATH);
-        snprintf(error, error_size, "commit save failed: 0x%08x", (unsigned)rc);
+        snprintf(error, error_size, "open backup directory failed: 0x%08x", (unsigned)rc);
+        fsFsClose(&sd);
         return rc;
     }
 
-    // The save area keeps only the new save. The original was copied to the
-    // SD card before the ready screen; the transient .bak is removed now.
-    fsFsDeleteFile(&context->fs, BAK_PATH);
+    BackupEntry all[64];
+    int all_count = 0;
+    s64 entry_count = 0;
+    fsDirGetEntryCount(&directory, &entry_count);
+
+    for (s64 index = 0; index < entry_count && all_count < 64; ++index) {
+        FsDirectoryEntry dir_entry = {0};
+        s64 total = 0;
+        rc = fsDirRead(&directory, &total, 1, &dir_entry);
+        if (R_FAILED(rc) || total == 0)
+            break;
+        if (dir_entry.type != FsDirEntryType_Dir ||
+            !backup_name_valid(dir_entry.name))
+            continue;
+
+        char name[32] = {0};
+        char path[192] = {0};
+        char file_path[224] = {0};
+        char when[32] = {0};
+        snprintf(name, sizeof(name), "%.31s", dir_entry.name);
+        snprintf(path, sizeof(path), "%s/%s", SD_BACKUP_ROOT, name);
+        snprintf(file_path, sizeof(file_path), "%s/XSTRIG.Civ7Save", path);
+        backup_name_when(name, when, sizeof(when));
+
+        FsDirEntryType type = 0;
+        if (R_FAILED(fsFsGetEntryType(&sd, file_path, &type)) ||
+            type != FsDirEntryType_File)
+            continue;
+
+        FsFile file = {0};
+        if (R_FAILED(fsFsOpenFile(&sd, file_path, FsOpenMode_Read, &file)))
+            continue;
+        s64 size = 0;
+        rc = fsFileGetSize(&file, &size);
+        fsFileClose(&file);
+        if (R_FAILED(rc) || size <= 0)
+            continue;
+
+        BackupEntry *entry = &all[all_count];
+        snprintf(entry->name, sizeof(entry->name), "%s", name);
+        snprintf(entry->path, sizeof(entry->path), "%s", path);
+        snprintf(entry->file, sizeof(entry->file), "%s", file_path);
+        snprintf(entry->when, sizeof(entry->when), "%s", when);
+        format_size((u64)size, entry->size, sizeof(entry->size));
+        ++all_count;
+    }
+
+    fsDirClose(&directory);
+    fsFsClose(&sd);
+
+    for (int left = 0; left < all_count; ++left) {
+        for (int right = left + 1; right < all_count; ++right) {
+            if (strcmp(all[left].name, all[right].name) < 0) {
+                BackupEntry temp = all[left];
+                all[left] = all[right];
+                all[right] = temp;
+            }
+        }
+    }
+
+    const int count = all_count > UI_MAX_BACKUPS ? UI_MAX_BACKUPS : all_count;
+    for (int index = 0; index < count; ++index)
+        list->entries[index] = all[index];
+    list->count = count;
     return 0;
+}
+
+static Result backup_delete(const BackupEntry *entry, char *error, size_t error_size) {
+    FsFileSystem sd = {0};
+    Result rc = fsOpenSdCardFileSystem(&sd);
+    if (R_FAILED(rc)) {
+        snprintf(error, error_size, "open SD card failed: 0x%08x", (unsigned)rc);
+        return rc;
+    }
+
+    rc = fsFsDeleteDirectoryRecursively(&sd, entry->path);
+    if (R_SUCCEEDED(rc))
+        rc = fsFsCommit(&sd);
+    if (R_FAILED(rc))
+        snprintf(error, error_size, "delete backup failed: 0x%08x", (unsigned)rc);
+    fsFsClose(&sd);
+    return rc;
+}
+
+static Result restore_backup(SaveContext *context, const BackupEntry *entry,
+                             progress_fn progress, void *progress_ctx,
+                             char *error, size_t error_size) {
+    FsFileSystem sd = {0};
+    Result rc = fsOpenSdCardFileSystem(&sd);
+    if (R_FAILED(rc)) {
+        snprintf(error, error_size, "open SD card failed: 0x%08x", (unsigned)rc);
+        return rc;
+    }
+
+    FsFile source = {0};
+    rc = fsFsOpenFile(&sd, entry->file, FsOpenMode_Read, &source);
+    if (R_FAILED(rc)) {
+        snprintf(error, error_size, "open backup failed: 0x%08x", (unsigned)rc);
+        fsFsClose(&sd);
+        return rc;
+    }
+    u8 header[4] = {0};
+    u64 got = 0;
+    rc = fsFileRead(&source, 0, header, sizeof(header), 0, &got);
+    fsFileClose(&source);
+    if (R_FAILED(rc) || got != sizeof(header) || memcmp(header, "CIV7", 4) != 0) {
+        snprintf(error, error_size, "backup is not a CIV7 save");
+        fsFsClose(&sd);
+        return 1;
+    }
+
+    fsFsCreateDirectory(&context->fs, SAVE_DIR);
+    fsFsDeleteFile(&context->fs, TMP_PATH);
+    rc = copy_between_fs(&sd, entry->file, &context->fs, TMP_PATH,
+                         progress, progress_ctx, error, error_size);
+    if (R_SUCCEEDED(rc))
+        rc = replace_temp_save(context, error, error_size);
+
+    fsFsClose(&sd);
+    return rc;
 }
 
 static void set_checking(UiState *state) {
@@ -744,7 +933,7 @@ static void set_ready(UiState *state, const SaveInfo *info) {
                      info->backup_path);
         } else {
             snprintf(note, sizeof(note),
-                     "The original save will be backed up to the SD card automatically.\n"
+                     "A or X will ask you to back up the original to SD first.\n"
                      "X writes the manual-payload save (development/debug only).");
         }
         set_state(state, UI_READY, "Regular Civ VII save", detail, note, 0);
@@ -772,8 +961,7 @@ static void set_done(UiState *state, const SaveInfo *info, WriteMode mode) {
 
 static void set_error(UiState *state, const char *title, const char *detail) {
     set_state(state, UI_ERROR, title, detail,
-              "A retries the last action; X writes the manual-payload save.\n"
-              "Development/debug only.", 0);
+              "Press A to return to the save menu. + exits.", 0);
 }
 
 static void set_no_title(UiState *state, const char *detail) {
@@ -831,24 +1019,6 @@ static bool open_and_inspect(SaveContext *context, bool *have_session, SaveInfo 
         return false;
     }
 
-    // A regular save is copied before the user can press A. The original stays
-    // untouched on disk; the copy is committed before the ready screen.
-    if (info->exists && !info->autoloader && !info->has_original_backup) {
-        set_state(state, UI_BUSY, "Backing up original save",
-                  "SD:/Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save",
-                  "The original save is preserved on the SD card before anything is overwritten.", 0);
-        present(display, ui, state);
-
-        UiProgress progress = {display, ui, state};
-        rc = backup_original(context, info, ui_progress, &progress,
-                             error, sizeof(error));
-        if (R_FAILED(rc)) {
-            set_error(state, "Original save backup failed", error);
-            present(display, ui, state);
-            return false;
-        }
-    }
-
     set_ready(state, info);
     present(display, ui, state);
     return true;
@@ -864,21 +1034,6 @@ static void run_action(SaveContext *context, bool *have_session, SaveInfo *info,
 
     char error[256] = {0};
     UiProgress progress = {display, ui, state};
-
-    if (info->exists && !info->autoloader && !info->has_original_backup) {
-        set_state(state, UI_BUSY, "Backing up original save",
-                  "SD:/Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save",
-                  "The original save is kept on the SD card before anything is overwritten.", 0);
-        present(display, ui, state);
-
-        Result rc = backup_original(context, info, ui_progress, &progress,
-                                    error, sizeof(error));
-        if (R_FAILED(rc)) {
-            set_error(state, "Original save backup failed", error);
-            present(display, ui, state);
-            return;
-        }
-    }
 
     const u8 *image = mode == MODE_MANUAL ? manual_save_bin : autoloader_save_bin;
     const u32 image_size = mode == MODE_MANUAL
@@ -916,6 +1071,54 @@ static void run_action(SaveContext *context, bool *have_session, SaveInfo *info,
     *info = updated;
     set_done(state, info, mode);
     present(display, ui, state);
+}
+
+static void start_write_or_prompt(SaveContext *context, bool *have_session,
+                                  SaveInfo *info, UiState *state,
+                                  Display *display, Ui *ui, WriteMode mode,
+                                  const AccountUid *uid, WriteMode *pending_mode) {
+    if (info->exists && !info->autoloader && !info->has_original_backup) {
+        *pending_mode = mode;
+        set_state(state, UI_CONFIRM_BACKUP, "Back up original save?",
+                  "This is a regular Civ VII save. Back it up to the SD card before writing?",
+                  "A backs up to SD:/Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save.\n"
+                  "X writes without a backup.", 0);
+        present(display, ui, state);
+        return;
+    }
+
+    run_action(context, have_session, info, state, display, ui, mode, uid);
+}
+
+static void fill_backup_state(UiState *state, const BackupList *list, int selected) {
+    set_state(state, UI_BACKUPS, "Backups", "", "", 0);
+    state->backup_count = list->count > UI_MAX_BACKUPS ? UI_MAX_BACKUPS : list->count;
+    if (selected < 0)
+        selected = state->backup_count ? 1 : 0;
+    if (selected > state->backup_count)
+        selected = state->backup_count;
+    if (selected < 0)
+        selected = 0;
+    state->backup_selected = selected;
+    for (int index = 0; index < state->backup_count; ++index) {
+        snprintf(state->backups[index].when, sizeof(state->backups[index].when),
+                 "%s", list->entries[index].when);
+        snprintf(state->backups[index].size, sizeof(state->backups[index].size),
+                 "%s", list->entries[index].size);
+    }
+}
+
+static bool show_backups(BackupList *list, UiState *state, Display *display, Ui *ui,
+                         int selected, char *error, size_t error_size) {
+    Result rc = backup_list_load(list, error, error_size);
+    if (R_FAILED(rc)) {
+        set_error(state, "Backup list failed", error);
+        present(display, ui, state);
+        return false;
+    }
+    fill_backup_state(state, list, selected);
+    present(display, ui, state);
+    return true;
 }
 
 static bool ui_select_user(UiState *state, const UserAccounts *users,
@@ -1142,7 +1345,11 @@ int main(void) {
 
     open_and_inspect(&context, &have_session, &info, &state, &display, &ui, &selected_uid);
 
-    WriteMode last_mode = MODE_AUTOLOADER;
+    BackupList backups = {0};
+    WriteMode pending_mode = MODE_AUTOLOADER;
+    int pending_backup = -1;
+    char action_error[256] = {0};
+
     while (appletMainLoop()) {
         padUpdate(&pad);
         const u64 down = padGetButtonsDown(&pad);
@@ -1155,20 +1362,210 @@ int main(void) {
             continue;
         }
 
-        if (down & HidNpadButton_A) {
-            if (!have_session) {
-                open_and_inspect(&context, &have_session, &info, &state, &display, &ui, &selected_uid);
-            } else {
-                const WriteMode mode = state.screen == UI_ERROR ? last_mode : MODE_AUTOLOADER;
-                last_mode = mode;
-                run_action(&context, &have_session, &info, &state, &display, &ui, mode, &selected_uid);
+        switch (state.screen) {
+        case UI_READY:
+        case UI_DONE:
+            if (down & (HidNpadButton_A | HidNpadButton_X | HidNpadButton_Y)) {
+                if (!have_session) {
+                    if (!open_and_inspect(&context, &have_session, &info, &state,
+                                          &display, &ui, &selected_uid))
+                        break;
+                }
             }
-        } else if (down & HidNpadButton_X) {
-            last_mode = MODE_MANUAL;
-            if (!have_session)
-                open_and_inspect(&context, &have_session, &info, &state, &display, &ui, &selected_uid);
-            if (have_session)
-                run_action(&context, &have_session, &info, &state, &display, &ui, MODE_MANUAL, &selected_uid);
+            if (down & HidNpadButton_A) {
+                start_write_or_prompt(&context, &have_session, &info, &state,
+                                      &display, &ui, MODE_AUTOLOADER,
+                                      &selected_uid, &pending_mode);
+            } else if (down & HidNpadButton_X) {
+                start_write_or_prompt(&context, &have_session, &info, &state,
+                                      &display, &ui, MODE_MANUAL,
+                                      &selected_uid, &pending_mode);
+            } else if (down & HidNpadButton_Y) {
+                show_backups(&backups, &state, &display, &ui, -1,
+                             action_error, sizeof(action_error));
+            }
+            break;
+
+        case UI_ERROR:
+            if (down & HidNpadButton_A) {
+                if (have_session) {
+                    save_context_close(&context);
+                    have_session = false;
+                }
+                open_and_inspect(&context, &have_session, &info, &state,
+                                 &display, &ui, &selected_uid);
+            }
+            break;
+
+        case UI_CONFIRM_BACKUP: {
+            if (down & HidNpadButton_A) {
+                set_state(&state, UI_BUSY, "Backing up original save",
+                          "SD:/Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save",
+                          "The original is preserved before the save is written.", 0);
+                present(&display, &ui, &state);
+
+                UiProgress progress = {&display, &ui, &state};
+                Result rc = backup_original(&context, &info, ui_progress, &progress,
+                                            action_error, sizeof(action_error));
+                if (R_FAILED(rc)) {
+                    set_error(&state, "Original save backup failed", action_error);
+                    present(&display, &ui, &state);
+                    break;
+                }
+                run_action(&context, &have_session, &info, &state, &display, &ui,
+                           pending_mode, &selected_uid);
+            } else if (down & HidNpadButton_X) {
+                run_action(&context, &have_session, &info, &state, &display, &ui,
+                           pending_mode, &selected_uid);
+            } else if (down & HidNpadButton_B) {
+                set_ready(&state, &info);
+                present(&display, &ui, &state);
+            }
+            break;
+        }
+
+        case UI_BACKUPS:
+            if (down & (HidNpadButton_Up | HidNpadButton_Down)) {
+                int selected = state.backup_selected;
+                const int total = state.backup_count + 1;
+                if (down & HidNpadButton_Up)
+                    selected = (selected + total - 1) % total;
+                else
+                    selected = (selected + 1) % total;
+                fill_backup_state(&state, &backups, selected);
+                present(&display, &ui, &state);
+            } else if (down & HidNpadButton_A) {
+                if (state.backup_selected == 0) {
+                    if (!info.exists) {
+                        set_error(&state, "No save to back up",
+                                  "There is no XSTRIG.Civ7Save for this user.");
+                        present(&display, &ui, &state);
+                        break;
+                    }
+                    set_state(&state, UI_BUSY, "Creating backup",
+                              "SD:/Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save",
+                              "The current save is copied to the SD card.", 0);
+                    present(&display, &ui, &state);
+
+                    UiProgress progress = {&display, &ui, &state};
+                    Result rc = backup_original(&context, &info, ui_progress, &progress,
+                                                action_error, sizeof(action_error));
+                    if (R_FAILED(rc)) {
+                        set_error(&state, "Backup failed", action_error);
+                        present(&display, &ui, &state);
+                    } else {
+                        show_backups(&backups, &state, &display, &ui, 1,
+                                     action_error, sizeof(action_error));
+                    }
+                } else {
+                    pending_backup = state.backup_selected - 1;
+                    const BackupEntry *backup = &backups.entries[pending_backup];
+                    char detail[256];
+                    snprintf(detail, sizeof(detail), "%s · %s",
+                             backup->when, backup->size);
+                    set_state(&state, UI_CONFIRM_RESTORE, "Restore this backup?",
+                              detail, "This replaces the current Civ VII save.",
+                              0);
+                    present(&display, &ui, &state);
+                }
+            } else if (down & HidNpadButton_X) {
+                if (state.backup_selected > 0) {
+                    pending_backup = state.backup_selected - 1;
+                    const BackupEntry *backup = &backups.entries[pending_backup];
+                    set_state(&state, UI_CONFIRM_DELETE, "Delete this backup?",
+                              backup->when, "The SD backup is removed permanently.",
+                              0);
+                    present(&display, &ui, &state);
+                }
+            } else if (down & HidNpadButton_B) {
+                set_ready(&state, &info);
+                present(&display, &ui, &state);
+            }
+            break;
+
+        case UI_CONFIRM_RESTORE:
+            if (down & HidNpadButton_A) {
+                if (pending_backup < 0 || pending_backup >= backups.count) {
+                    set_error(&state, "Restore failed", "Backup is no longer available.");
+                    present(&display, &ui, &state);
+                    break;
+                }
+                const BackupEntry *backup = &backups.entries[pending_backup];
+                set_state(&state, UI_BUSY, "Restoring backup",
+                          backup->when, "The selected backup replaces the current save.", 0);
+                present(&display, &ui, &state);
+
+                UiProgress progress = {&display, &ui, &state};
+                Result rc = restore_backup(&context, backup, ui_progress, &progress,
+                                           action_error, sizeof(action_error));
+                if (R_FAILED(rc)) {
+                    set_error(&state, "Restore failed", action_error);
+                    present(&display, &ui, &state);
+                    break;
+                }
+
+                SaveInfo updated = {0};
+                char inspect_error[256] = {0};
+                if (R_FAILED(inspect_save(&context, &updated, inspect_error,
+                                          sizeof(inspect_error)))) {
+                    updated = info;
+                    updated.exists = true;
+                }
+                info = updated;
+                info.has_original_backup = false;
+                info.backup_path[0] = 0;
+
+                state.save_exists = info.exists;
+                state.save_is_autoloader = info.autoloader;
+                state.save_is_manual = info.manual;
+                state.has_original_backup = false;
+                set_state(&state, UI_DONE, "Backup restored",
+                          "Launch Civ VII and choose Load Game.",
+                          "The current save was replaced by the selected backup.", 1000);
+                present(&display, &ui, &state);
+            } else if (down & HidNpadButton_B) {
+                fill_backup_state(&state, &backups, state.backup_selected);
+                present(&display, &ui, &state);
+            }
+            break;
+
+        case UI_CONFIRM_DELETE:
+            if (down & HidNpadButton_A) {
+                if (pending_backup < 0 || pending_backup >= backups.count) {
+                    set_error(&state, "Delete failed", "Backup is no longer available.");
+                    present(&display, &ui, &state);
+                    break;
+                }
+                set_state(&state, UI_BUSY, "Deleting backup",
+                          backups.entries[pending_backup].when,
+                          "The SD backup is being removed.", 0);
+                present(&display, &ui, &state);
+
+                const BackupEntry deleted = backups.entries[pending_backup];
+                Result rc = backup_delete(&deleted,
+                                          action_error, sizeof(action_error));
+                if (R_FAILED(rc)) {
+                    set_error(&state, "Delete failed", action_error);
+                    present(&display, &ui, &state);
+                    break;
+                }
+                if (info.backup_path[0] &&
+                    strcmp(info.backup_path, deleted.file) == 0) {
+                    info.backup_path[0] = 0;
+                    info.has_original_backup = false;
+                    state.has_original_backup = false;
+                }
+                show_backups(&backups, &state, &display, &ui,
+                             state.backup_selected, action_error,
+                             sizeof(action_error));
+            } else if (down & HidNpadButton_B) {
+                fill_backup_state(&state, &backups, state.backup_selected);
+                present(&display, &ui, &state);
+            }
+            break;
+
+        default:
+            break;
         }
 
         svcSleepThread(16 * 1000 * 1000);

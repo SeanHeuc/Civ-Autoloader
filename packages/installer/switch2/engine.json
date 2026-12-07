@@ -11,7 +11,7 @@
   ],
   "consolePort": 0,
   "transport": "direct",
-  "description": "A Switch 2 NRO launched as a Civ VII title override opens the game's save FS directly. It inspects the current save, shows its date, backs up a regular save automatically, and waits for A (normal autoloader save) or X (manual-payload development save).",
+  "description": "A Switch 2 NRO launched as a Civ VII title override opens the selected user's save FS. It shows the save type, size and save-space, offers A (normal autoloader save), X (manual-payload development save), and Y (SD backups: create, browse, restore, delete).",
   "requirements": {
     "os": "Switch 2 with kaiHEN running",
     "modules": "none",
@@ -22,7 +22,9 @@
   "provides": {
     "stages": [
       "save",
-      "manual-payload"
+      "manual-payload",
+      "backup",
+      "restore"
     ],
     "confirmation": "Save written"
   },
@@ -32,8 +34,8 @@
     "restores": "not applicable"
   },
   "notes": [
-    "A writes the normal embedded save; X writes the manual-payload save for development and debugging only.",
-    "A regular Civ VII save is copied to /Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save on the SD card before the ready screen; autoloader saves are not backed up again.",
-    "The save area keeps only the new save after a successful write; the transient .bak is removed."
+    "A regular Civ VII save prompts before A/X writes: back up to SD:/Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save, or explicitly write without a backup.",
+    "Y lists the timestamped SD backups; A creates or restores, X deletes. Restore validates the CIV7 header.",
+    "The save area keeps only the current save after a successful write; the transient .bak is removed."
   ]
 }

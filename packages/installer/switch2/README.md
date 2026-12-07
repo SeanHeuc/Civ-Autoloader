@@ -27,30 +27,71 @@ After that it reads the selected user's `XSTRIG.Civ7Save`:
 
 - shows its size and the save FS free/total space
 - checks for the `XSSP:` autoloader marker
-- if it is a **regular Civ VII save**, automatically copies it to the SD card:
-  `/Civ-Autoloader-S2/<timestamp>/XSTRIG.Civ7Save` before the ready screen
-  appears
-- if it is already an autoloader save, no original backup is made
+- shows whether the save is already an autoloader save
 
-The ready screen then offers:
+The ready screen offers:
 
 | Button | Action |
 |---|---|
 | **A** | Write the normal autoloader save |
 | **X** | Write the manual-payload save (development/debug only) |
+| **Y** | Backups: create, browse, restore, delete |
 | **+** | Exit |
 
-The write is not started until A or X is pressed.
+Nothing is written until A or X is pressed.
+
+## Backup prompt
+
+If the current save is a **regular Civ VII save**, pressing A or X opens a
+prompt first:
+
+| Button | Action |
+|---|---|
+| **A** | Back up the original to SD, then write |
+| **X** | Write without a backup (explicit choice) |
+| **B** | Cancel |
+
+The backup goes to:
+
+```text
+SD:/Civ-Autoloader-S2/YYYYMMDD_HHMM_SS/XSTRIG.Civ7Save
+```
+
+The timestamp is the time the backup was made. If the SD backup fails, the
+write is refused; nothing overwrites the save.
+
+If the save is already an autoloader save, the prompt is skipped. A manual
+backup can still be forced from the Backups screen.
+
+## Backups
+
+Y opens the SD backup list:
+
+```text
+Create backup now
+2026-12-07 22:59:33   1.5 MiB
+2026-12-07 21:14:08   1.5 MiB
+```
+
+| Button | Action |
+|---|---|
+| Up / Down | Choose |
+| **A** | Create a backup, or restore the selected backup |
+| **X** | Delete the selected backup |
+| **B** | Back to the save menu |
+
+`Create backup now` snapshots the current save, including an autoloader save.
+Restore replaces the current save with the selected SD backup after a
+confirmation. Delete removes the whole timestamped directory from the SD card.
 
 ## What A does
 
-1. Confirms the original backup exists when the previous save was regular.
-2. Writes `data/autoloader-save.bin` to `XSTRIG.Civ7Save.tmp` in 64 KiB pieces.
-3. Flushes the file, moves the old save to a transient `XSTRIG.Civ7Save.bak`,
+1. Writes `data/autoloader-save.bin` to `XSTRIG.Civ7Save.tmp` in 64 KiB pieces.
+2. Flushes the file, moves the old save to a transient `XSTRIG.Civ7Save.bak`,
    renames the temp file to `XSTRIG.Civ7Save`, and commits.
-4. If the rename or commit fails, restores the old save.
-5. Removes the transient `.bak` on success. The original snapshot is the
-   timestamped copy on the SD card.
+3. If the rename or commit fails, restores the old save.
+4. Removes the transient `.bak` on success. The save area does not keep a
+   backup file; the backup lives on the SD card.
 
 Exit, launch Civ VII normally, and choose **Load Game**.
 

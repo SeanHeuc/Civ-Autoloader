@@ -229,11 +229,15 @@ static uint32_t accent_for(UiScreen screen) {
     switch (screen) {
     case UI_DONE: return COL_GREEN;
     case UI_ERROR:
-    case UI_NO_TITLE: return COL_RED;
+    case UI_NO_TITLE:
+    case UI_CONFIRM_DELETE: return COL_RED;
+    case UI_CONFIRM_RESTORE: return COL_YELLOW;
     case UI_SELECT_USER:
     case UI_CHECKING:
     case UI_READY:
     case UI_BUSY:
+    case UI_BACKUPS:
+    case UI_CONFIRM_BACKUP:
     default: return COL_CYAN;
     }
 }
@@ -263,6 +267,10 @@ static const char *status_label(UiScreen screen) {
     case UI_DONE: return "RESULT";
     case UI_ERROR: return "ERROR";
     case UI_NO_TITLE: return "TITLE OVERRIDE";
+    case UI_BACKUPS: return "BACKUPS";
+    case UI_CONFIRM_BACKUP: return "BACKUP";
+    case UI_CONFIRM_RESTORE: return "RESTORE";
+    case UI_CONFIRM_DELETE: return "DELETE";
     default: return "SAVE DATA";
     }
 }
@@ -306,9 +314,68 @@ static void draw_user_select(Ui *ui, Canvas *canvas, const UiState *state) {
 
 }
 
+static void draw_backups(Ui *ui, Canvas *canvas, const UiState *state) {
+    const int x = 300, y = 440, w = 680, h = 210;
+    card(canvas, x, y, w, h, 20, COL_PANEL, COL_BORDER);
+
+    dot(canvas, x + 26, y + 24, 9, COL_CYAN);
+    font_draw(&ui->font, canvas, x + 46, y + 20, "BACKUPS", 11, COL_MUTED, 0, false);
+
+    char count[32];
+    snprintf(count, sizeof(count), "%d / %d", state->backup_selected + 1,
+             state->backup_count + 1);
+    font_draw(&ui->font, canvas, x + w - 26 - font_width(&ui->font, count, 12),
+              y + 20, count, 12, COL_CYAN, 0, false);
+
+    font_draw(&ui->font, canvas, x + 26, y + 42, "Backups", 25, COL_TEXT, w - 52, true);
+    font_draw(&ui->font, canvas, x + 26, y + 76,
+              "A: create / restore   X: delete   B: back",
+              12, COL_MUTED, w - 52, false);
+
+    const int visible = 4;
+    int first = state->backup_selected - 1;
+    if (first < 0) first = 0;
+    if (first > state->backup_count + 1 - visible) first = state->backup_count + 1 - visible;
+    if (first < 0) first = 0;
+
+    for (int row = 0; row < visible; ++row) {
+        const int index = first + row;
+        const int total = state->backup_count + 1;
+        if (index >= total)
+            break;
+        const int ry = y + 100 + row * 25;
+        const bool selected = index == state->backup_selected;
+        if (selected)
+            pill(canvas, x + 22, ry - 3, w - 44, 23, rgba(30, 52, 80, 255));
+        dot(canvas, x + 32, ry + 5, 7, selected ? COL_CYAN : (index == 0 ? COL_GREEN : COL_DIM));
+
+        if (index == 0) {
+            font_draw(&ui->font, canvas, x + 48, ry,
+                      "Create backup now", 15, selected ? COL_TEXT : COL_SOFT,
+                      w - 90, selected);
+        } else {
+            const UiBackup *backup = &state->backups[index - 1];
+            font_draw(&ui->font, canvas, x + 48, ry, backup->when, 15,
+                      selected ? COL_TEXT : COL_SOFT, w - 180, selected);
+            font_draw(&ui->font, canvas,
+                      x + w - 26 - font_width(&ui->font, backup->size, 11),
+                      ry + 3, backup->size, 11, COL_MUTED, 0, false);
+        }
+    }
+
+    if (state->backup_count == 0) {
+        font_draw(&ui->font, canvas, x + 48, y + 127,
+                  "No backups yet.", 12, COL_DIM, w - 90, false);
+    }
+}
+
 static void draw_status(Ui *ui, Canvas *canvas, const UiState *state) {
     if (state->screen == UI_SELECT_USER) {
         draw_user_select(ui, canvas, state);
+        return;
+    }
+    if (state->screen == UI_BACKUPS) {
+        draw_backups(ui, canvas, state);
         return;
     }
 
@@ -374,8 +441,24 @@ static void draw_footer(Ui *ui, Canvas *canvas, const UiState *state) {
 
     if (state->screen == UI_SELECT_USER) {
         right = hint(canvas, &ui->font, right, 676, "A", "Select", COL_CYAN);
-    } else if (state->screen == UI_READY || state->screen == UI_DONE ||
-               state->screen == UI_ERROR) {
+    } else if (state->screen == UI_BACKUPS) {
+        right = hint(canvas, &ui->font, right, 676, "B", "Back", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "X", "Delete", COL_RED);
+        right = hint(canvas, &ui->font, right, 676, "A", "Select", COL_CYAN);
+    } else if (state->screen == UI_CONFIRM_BACKUP) {
+        right = hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "X", "No backup", COL_YELLOW);
+        right = hint(canvas, &ui->font, right, 676, "A", "Back up & write", COL_GREEN);
+    } else if (state->screen == UI_CONFIRM_RESTORE) {
+        right = hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "A", "Restore", COL_GREEN);
+    } else if (state->screen == UI_CONFIRM_DELETE) {
+        right = hint(canvas, &ui->font, right, 676, "B", "Cancel", COL_MUTED);
+        right = hint(canvas, &ui->font, right, 676, "A", "Delete", COL_RED);
+    } else if (state->screen == UI_ERROR) {
+        right = hint(canvas, &ui->font, right, 676, "A", "Retry", COL_CYAN);
+    } else if (state->screen == UI_READY || state->screen == UI_DONE) {
+        right = hint(canvas, &ui->font, right, 676, "Y", "Backups", COL_PURPLE);
         right = hint(canvas, &ui->font, right, 676, "A", "Write", COL_CYAN);
         right = hint(canvas, &ui->font, right, 676, "X", "Manual (dev)", COL_YELLOW);
     }

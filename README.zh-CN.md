@@ -151,19 +151,21 @@ kaiHEN 已经在运行时，不再需要聊天漏洞或 PC 就能替换存档。
 
 - 显示 `XSTRIG.Civ7Save` 的大小，以及存档分区的可用/总空间
 - 检查 `XSSP:` autoloader 标记
-- 如果是普通 Civ VII 存档，自动复制到 SD 卡：
-  `/Civ-Autoloader-S2/<时间戳>/XSTRIG.Civ7Save`
-- 如果已经是 autoloader 存档，不会重复备份
+- 如果是普通 Civ VII 存档，按 A/X 写入前会**先询问是否备份**
+- 备份位置：`/Civ-Autoloader-S2/<时间戳>/XSTRIG.Civ7Save`
+- 也可以明确选择“不备份，直接写”
+- 如果已经是 autoloader 存档，不会强制备份，但可以在 Y 菜单里手工强制备份
 
-然后进入菜单：
+菜单：
 
 | 按键 | 作用 |
 |---|---|
 | **A** | 写入正常 autoloader 存档 |
 | **X** | 写入 manual-payload 存档（仅开发和调试） |
+| **Y** | 备份：新建、浏览、恢复、删除 |
 | **+** | 退出 |
 
-**按 A 之前不会覆盖任何文件。** 写入成功后，存档区只保留新存档；原始快照在
+**按 A 之前不会覆盖任何文件。** 写入成功后，存档区只保留新存档；备份都在
 SD 卡的 `/Civ-Autoloader-S2/<时间戳>/` 目录里。关闭 NRO，正常启动 Civ VII，
 选择 **Load Game**。
 
