@@ -411,14 +411,36 @@ export function installAutoloaderUI() {
         redraw();
     };
 
+    // The 8.5px estimate in COLS is deliberately conservative, and on the
+    // console's actual face it leaves a visible empty strip on the right of
+    // long lines. Measure the exact font once at mount, with a safe fallback
+    // for the test harness and any WebKit build without a canvas context.
+    // This is a one-time measurement, not a layout read on the log path.
+    function measureColumns() {
+        try {
+            const canvas = document.createElement("canvas");
+            const context = canvas.getContext && canvas.getContext("2d");
+            if (!context) return COLS;
+            context.font = "15px " + UI_FONT;
+            const sample =
+                "The quick brown fox jumps over the lazy dog 0123456789";
+            const average = context.measureText(sample).width / sample.length;
+            if (Number.isFinite(average) && average >= 5 && average <= 12) {
+                return Math.max(60, Math.floor((TEXT_WIDTH - 8) / average));
+            }
+        } catch (ignored) {}
+        return COLS;
+    }
+    const columns = measureColumns();
+
     // Matches upstream: a long line wraps onto following rows rather than
     // scrolling sideways, and old rows fall off the top.
     function push(text, level) {
         const when = stamp();
         let rest = text;
-        while (rest.length > COLS) {
-            state.lines.push({when, text: rest.slice(0, COLS), level});
-            rest = rest.slice(COLS);
+        while (rest.length > columns) {
+            state.lines.push({when, text: rest.slice(0, columns), level});
+            rest = rest.slice(columns);
         }
         state.lines.push({when, text: rest, level});
         while (state.lines.length > MAX_ROWS) state.lines.shift();

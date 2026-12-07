@@ -134,9 +134,14 @@ the NRO is native Switch 2 homebrew rather than a Switch 1 compatibility
 binary. `make` first runs `tools/make_save.mjs` twice:
 
 ```text
-data/autoloader-save.bin   normal save (dist/persist/persist-bootstrap.js)
-data/manual-save.bin       manual-payload save (stage/manual-bootstrap.js)
+data/autoloader-save.bin   normal save (dist/persist/standalone.js)
+data/manual-save.bin       manual-payload save (stage/manual-stage.js)
 ```
+
+`standalone.js` is the stage the ESP32 installer writes into the save;
+`persist-bootstrap.js` is the installer itself and must not be embedded in a
+save. The normal save built here is byte-identical to one installed by the
+ESP32 path for the same `dist` build.
 
 Output: `Civ-Autoloader-S2.nro`. Copy it to:
 
@@ -146,16 +151,17 @@ Output: `Civ-Autoloader-S2.nro`. Copy it to:
 
 ### Manual stage
 
-`stage/manual-bootstrap.js` is the listener-only bootstrap. Regenerate it when
-the persist payload changes:
+`stage/manual-stage.js` is the listener-only **standalone stage**; it is the
+file the save executes, not the installer bootstrap. Regenerate it when the
+persist payload changes:
 
 ```sh
-# Save the embedded dist, build the manual listener, keep its bootstrap,
-# then restore the embedded dist.
+# Save the embedded dist, build the manual listener, keep its standalone
+# stage, then restore the embedded dist.
 cp -R third_party/CivSwitchFS/dist/persist /tmp/persist-embedded
 (cd third_party/CivSwitchFS && node tools/persist-build.mjs --manual-payload)
-cp third_party/CivSwitchFS/dist/persist/persist-bootstrap.js \
-   packages/installer/switch2/stage/manual-bootstrap.js
+cp third_party/CivSwitchFS/dist/persist/standalone.js \
+   packages/installer/switch2/stage/manual-stage.js
 cp third_party/CivSwitchFS/dist/persist/tcp-payload.js \
    packages/installer/switch2/stage/tcp-payload.js
 cp -R /tmp/persist-embedded/. third_party/CivSwitchFS/dist/persist/

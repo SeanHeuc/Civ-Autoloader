@@ -106,7 +106,7 @@ payload:
 		--out $(CURDIR)/data/autoloader-save.bin
 	@node $(CURDIR)/../tools/make_save.mjs \
 		--cfs $(CURDIR)/../../../third_party/CivSwitchFS \
-		--stage $(CURDIR)/stage/manual-bootstrap.js \
+		--stage $(CURDIR)/stage/manual-stage.js \
 		--out $(CURDIR)/data/manual-save.bin
 
 all:

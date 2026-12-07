@@ -691,7 +691,11 @@ static Result replace_temp_save(SaveContext *context, char *error, size_t error_
         return rc;
     }
 
-    fsFsDeleteFile(&context->fs, BAK_PATH);
+    // The save itself is committed. Remove the transient backup and commit
+    // again so its deletion survives a reboot; the save is already valid if
+    // this second commit fails, so do not turn it into a write failure.
+    if (R_SUCCEEDED(fsFsDeleteFile(&context->fs, BAK_PATH)))
+        fsFsCommit(&context->fs);
     return 0;
 }
 
