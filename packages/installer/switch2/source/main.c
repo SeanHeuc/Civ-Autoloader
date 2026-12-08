@@ -254,40 +254,42 @@ static void save_context_close(SaveContext *context) {
     memset(context, 0, sizeof(*context));
 }
 
-static void civ7_save_limits(u64 *save_size, u64 *journal_size, u64 *owner_id) {
-    // Civ VII creates account save data with a 64 MiB container and a 32 MiB
-    // journal. The NACP normally carries these values; the journal fallback
-    // matters because a zero-journal container is not what the game mounts
-    // when it creates the save data itself.
-    *save_size = 64ULL * 1024 * 1024;
-    *journal_size = 32ULL * 1024 * 1024;
+// The NACP is the only source for the container geometry. Do not invent a
+// journal or data size: the save-data size changes the FS heap layout the
+// exploit later runs against, so a guessed container is worse than refusing
+// to create one.
+static bool civ7_save_limits(u64 *save_size, u64 *journal_size, u64 *owner_id) {
+    *save_size = 0;
+    *journal_size = 0;
     *owner_id = CIV7_TITLE_ID;
 
     if (R_FAILED(nsInitialize()))
-        return;
+        return false;
 
     static NsApplicationControlData control;
     u64 actual_size = 0;
     Result rc = nsGetApplicationControlData(NsApplicationControlSource_Storage,
                                             CIV7_TITLE_ID, &control,
                                             sizeof(control), &actual_size);
-    if (R_SUCCEEDED(rc)) {
+    bool valid = R_SUCCEEDED(rc);
+    if (valid) {
         if (control.nacp.user_account_save_data_size)
             *save_size = control.nacp.user_account_save_data_size;
         else if (control.nacp.user_account_save_data_size_max)
             *save_size = control.nacp.user_account_save_data_size_max;
+        else
+            valid = false;
 
         if (control.nacp.user_account_save_data_journal_size)
             *journal_size = control.nacp.user_account_save_data_journal_size;
         else if (control.nacp.user_account_save_data_journal_size_max)
             *journal_size = control.nacp.user_account_save_data_journal_size_max;
-        if (*journal_size == 0)
-            *journal_size = 32ULL * 1024 * 1024;
 
         if (control.nacp.save_data_owner_id)
             *owner_id = control.nacp.save_data_owner_id;
     }
     nsExit();
+    return valid && *save_size > 0;
 }
 
 static Result create_civ7_save_data(const AccountUid *uid, char *error, size_t error_size) {
@@ -299,7 +301,12 @@ static Result create_civ7_save_data(const AccountUid *uid, char *error, size_t e
     attr.save_data_index = 0;
 
     u64 save_size = 0, journal_size = 0, owner_id = 0;
-    civ7_save_limits(&save_size, &journal_size, &owner_id);
+    if (!civ7_save_limits(&save_size, &journal_size, &owner_id)) {
+        snprintf(error, error_size,
+                 "save data is missing and its NACP geometry is unavailable.\n"
+                 "Launch Civ VII once, exit, then run this installer again.");
+        return 1;
+    }
 
     FsSaveDataCreationInfo creation = {0};
     creation.save_data_size = (s64)save_size;
@@ -351,10 +358,11 @@ static Result save_context_open(SaveContext *context, const AccountUid *uid,
         rc = fsOpenSaveDataFileSystem(&context->fs, FsSaveDataSpaceId_User, &attr);
         if (R_FAILED(rc)) {
             if (denied)
-                *denied = R_FAILED(create_rc);
+                *denied = R_FAILED(create_rc) && create_rc != 1;
             snprintf(error, error_size,
-                     "open save failed: 0x%08x\ncreate save failed: 0x%08x",
-                     (unsigned)open_error, (unsigned)create_rc);
+                     "open save failed: 0x%08x\n%s",
+                     (unsigned)open_error,
+                     create_error[0] ? create_error : "create save data failed");
             save_context_close(context);
             return rc;
         }
