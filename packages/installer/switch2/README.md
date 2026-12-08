@@ -86,12 +86,23 @@ confirmation. Delete removes the whole timestamped directory from the SD card.
 
 ## What A does
 
-1. Writes `data/autoloader-save.bin` to `XSTRIG.Civ7Save.tmp` in 64 KiB pieces.
-2. Flushes the file, moves the old save to a transient `XSTRIG.Civ7Save.bak`,
+1. Handles `AppOptions.txt` according to whether the user already has a save:
+   - **No `XSTRIG.Civ7Save`**: writes the bundled `assets/AppOptions.txt`
+     template. It sets `FirstBoot 0`, `ShowIntroSequences 0` and
+     `DisplayLanguage en_US`, so a user who never launched Civ VII skips the
+     first-run setup and gets English.
+   - **Existing `XSTRIG.Civ7Save`**: only forces `ShowIntroSequences 0` in the
+     existing file. Language, volume and video settings are left untouched.
+     If `AppOptions.txt` is absent, it is left for the game to create.
+2. Writes `data/autoloader-save.bin` to `XSTRIG.Civ7Save.tmp` in 64 KiB pieces.
+3. Flushes the file, moves the old save to a transient `XSTRIG.Civ7Save.bak`,
    renames the temp file to `XSTRIG.Civ7Save`, and commits.
-3. If the rename or commit fails, restores the old save.
-4. Removes the transient `.bak` on success. The save area does not keep a
-   backup file; the backup lives on the SD card.
+4. If the rename or commit fails, restores the old save.
+5. Removes the transient `.bak` on success and commits that deletion. The save
+   area does not keep a backup file; the backup lives on the SD card.
+
+Restoring an SD backup applies the same `AppOptions.txt` rule: the full
+template when there is no save, otherwise only the intro switch.
 
 Exit, launch Civ VII normally, and choose **Load Game**.
 
@@ -136,6 +147,7 @@ binary. `make` first runs `tools/make_save.mjs` twice:
 ```text
 data/autoloader-save.bin   normal save (dist/persist/standalone.js)
 data/manual-save.bin       manual-payload save (stage/manual-stage.js)
+assets/AppOptions.txt      bundled first-run settings template
 ```
 
 `standalone.js` is the stage the ESP32 installer writes into the save;
@@ -148,6 +160,20 @@ Output: `Civ-Autoloader-S2.nro`. Copy it to:
 ```text
 /switch/Civ-Autoloader-S2.nro
 ```
+
+### First-run AppOptions
+
+`assets/AppOptions.txt` is the captured Civ VII options template. It must keep
+these active lines (the Makefile checks them):
+
+```text
+FirstBoot 0
+ShowIntroSequences 0
+DisplayLanguage en_US
+```
+
+Do not replace it with a user's current `AppOptions.txt`: that would carry
+their language and video settings into every new user.
 
 ### Manual stage
 

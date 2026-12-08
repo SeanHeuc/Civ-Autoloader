@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "autoloader-save_bin.h"
+#include "AppOptions_txt.h"
 #include "manual-save_bin.h"
 #include "ui.h"
 
@@ -22,6 +23,8 @@
 #define SAVE_PATH "/saves/Single/XSTRIG.Civ7Save"
 #define TMP_PATH "/saves/Single/XSTRIG.Civ7Save.tmp"
 #define BAK_PATH "/saves/Single/XSTRIG.Civ7Save.bak"
+#define APP_OPTIONS_PATH "/saves/AppOptions.txt"
+#define APP_OPTIONS_LIMIT 0x10000
 #define SD_BACKUP_ROOT "/Civ-Autoloader-S2"
 #define CHUNK 0x10000
 #define FS_RESULT_NOT_FOUND 0x202
@@ -709,9 +712,215 @@ static void ensure_save_directories(SaveContext *context) {
     fsFsCreateDirectory(&context->fs, SAVE_DIR);
 }
 
+static bool ascii_equal_ignore_case(u8 value, char expected) {
+    if (value >= 'A' && value <= 'Z')
+        value = (u8)(value + ('a' - 'A'));
+    if (expected >= 'A' && expected <= 'Z')
+        expected = (char)(expected + ('a' - 'A'));
+    return value == (u8)expected;
+}
+
+static bool text_equal_ignore_case(const u8 *text, u32 length, const char *expected) {
+    const u32 expected_length = (u32)strlen(expected);
+    if (length != expected_length)
+        return false;
+    for (u32 index = 0; index < length; ++index) {
+        if (!ascii_equal_ignore_case(text[index], expected[index]))
+            return false;
+    }
+    return true;
+}
+
+static Result write_app_options_template(SaveContext *context,
+                                         char *error, size_t error_size) {
+    const u32 size = (u32)AppOptions_txt_size;
+    if (size == 0 || size > APP_OPTIONS_LIMIT) {
+        snprintf(error, error_size, "invalid embedded AppOptions.txt size");
+        return 1;
+    }
+
+    fsFsDeleteFile(&context->fs, APP_OPTIONS_PATH);
+    Result rc = fsFsCreateFile(&context->fs, APP_OPTIONS_PATH, size, 0);
+    if (R_FAILED(rc)) {
+        snprintf(error, error_size, "create AppOptions.txt failed: 0x%08x",
+                 (unsigned)rc);
+        return rc;
+    }
+
+    FsFile file = {0};
+    rc = fsFsOpenFile(&context->fs, APP_OPTIONS_PATH, FsOpenMode_Write, &file);
+    if (R_FAILED(rc)) {
+        snprintf(error, error_size, "open AppOptions.txt failed: 0x%08x",
+                 (unsigned)rc);
+        return rc;
+    }
+
+    u32 offset = 0;
+    while (offset < size) {
+        u32 part = size - offset;
+        if (part > CHUNK)
+            part = CHUNK;
+        rc = fsFileWrite(&file, offset, AppOptions_txt + offset, part,
+                         FsWriteOption_None);
+        if (R_FAILED(rc)) {
+            snprintf(error, error_size, "write AppOptions.txt at %u failed: 0x%08x",
+                     (unsigned)offset, (unsigned)rc);
+            break;
+        }
+        offset += part;
+    }
+
+    Result flush_rc = fsFileFlush(&file);
+    fsFileClose(&file);
+    if (R_SUCCEEDED(rc) && R_FAILED(flush_rc))
+        rc = flush_rc;
+    if (R_SUCCEEDED(rc))
+        rc = fsFsCommit(&context->fs);
+    if (R_FAILED(rc) && !error[0])
+        snprintf(error, error_size, "commit AppOptions.txt failed: 0x%08x",
+                 (unsigned)rc);
+    return rc;
+}
+
+// Existing saves keep their language, volumes and video settings. Only the
+// intro switch is forced off, matching what the ESP32 installer does.
+static Result patch_app_options_intro(SaveContext *context,
+                                      char *error, size_t error_size) {
+    FsFile file = {0};
+    Result rc = fsFsOpenFile(&context->fs, APP_OPTIONS_PATH, FsOpenMode_Read, &file);
+    if (rc == (Result)FS_RESULT_NOT_FOUND)
+        return 0; // The game has no options yet; it will create defaults.
+    if (R_FAILED(rc)) {
+        snprintf(error, error_size, "open AppOptions.txt failed: 0x%08x",
+                 (unsigned)rc);
+        return rc;
+    }
+
+    s64 file_size = 0;
+    rc = fsFileGetSize(&file, &file_size);
+    if (R_FAILED(rc) || file_size <= 0 || file_size > APP_OPTIONS_LIMIT) {
+        fsFileClose(&file);
+        snprintf(error, error_size, "read AppOptions.txt size failed: 0x%08x",
+                 (unsigned)rc);
+        return R_FAILED(rc) ? rc : 1;
+    }
+
+    static u8 buffer[APP_OPTIONS_LIMIT];
+    u64 got = 0;
+    rc = fsFileRead(&file, 0, buffer, (u32)file_size, 0, &got);
+    fsFileClose(&file);
+    if (R_FAILED(rc) || got != (u64)file_size) {
+        snprintf(error, error_size, "read AppOptions.txt failed: 0x%08x",
+                 (unsigned)rc);
+        return R_FAILED(rc) ? rc : 1;
+    }
+
+    bool in_shell = false;
+    s64 patch_offset = -1;
+    u32 patch_length = 0;
+    u32 line_start = 0;
+    while (line_start < (u32)file_size && patch_offset < 0) {
+        u32 line_end = line_start;
+        while (line_end < (u32)file_size &&
+               buffer[line_end] != '\n' && buffer[line_end] != '\r')
+            ++line_end;
+
+        u32 first = line_start;
+        while (first < line_end && (buffer[first] == ' ' || buffer[first] == '\t'))
+            ++first;
+
+        if (first < line_end && buffer[first] == '[') {
+            u32 name_end = first + 1;
+            while (name_end < line_end && buffer[name_end] != ']')
+                ++name_end;
+            in_shell = name_end < line_end &&
+                text_equal_ignore_case(buffer + first + 1,
+                                       name_end - first - 1, "Shell");
+        } else if (in_shell && first < line_end && buffer[first] != ';') {
+            static const char key[] = "ShowIntroSequences";
+            const u32 key_length = (u32)strlen(key);
+            if (line_end - first >= key_length &&
+                text_equal_ignore_case(buffer + first, key_length, key) &&
+                (first + key_length == line_end ||
+                 buffer[first + key_length] == ' ' ||
+                 buffer[first + key_length] == '\t')) {
+                u32 value = first + key_length;
+                while (value < line_end &&
+                       (buffer[value] == ' ' || buffer[value] == '\t'))
+                    ++value;
+                u32 value_end = value;
+                while (value_end < line_end &&
+                       buffer[value_end] != ' ' && buffer[value_end] != '\t' &&
+                       buffer[value_end] != ';')
+                    ++value_end;
+                if (value_end > value &&
+                    !(value_end - value == 1 && buffer[value] == '0')) {
+                    buffer[value] = '0';
+                    for (u32 index = value + 1; index < value_end; ++index)
+                        buffer[index] = ' ';
+                    patch_offset = (s64)value;
+                    patch_length = value_end - value;
+                }
+            }
+        }
+
+        line_start = line_end;
+        if (line_start < (u32)file_size && buffer[line_start] == '\r')
+            ++line_start;
+        if (line_start < (u32)file_size && buffer[line_start] == '\n')
+            ++line_start;
+    }
+
+    if (patch_offset < 0)
+        return 0;
+
+    rc = fsFsOpenFile(&context->fs, APP_OPTIONS_PATH, FsOpenMode_Write, &file);
+    if (R_FAILED(rc)) {
+        snprintf(error, error_size, "open AppOptions.txt for writing failed: 0x%08x",
+                 (unsigned)rc);
+        return rc;
+    }
+
+    rc = fsFileWrite(&file, patch_offset, buffer + patch_offset, patch_length,
+                     FsWriteOption_None);
+    Result flush_rc = fsFileFlush(&file);
+    fsFileClose(&file);
+    if (R_SUCCEEDED(rc) && R_FAILED(flush_rc))
+        rc = flush_rc;
+    if (R_SUCCEEDED(rc))
+        rc = fsFsCommit(&context->fs);
+    if (R_FAILED(rc))
+        snprintf(error, error_size, "patch AppOptions.txt failed: 0x%08x",
+                 (unsigned)rc);
+    return rc;
+}
+
+// A missing save container means a user who never launched Civ VII. Write the
+// full known-good options template so the first launch skips setup and uses
+// English. An existing save only has its intro flag forced off.
+static Result prepare_app_options(SaveContext *context,
+                                  char *error, size_t error_size) {
+    FsDirEntryType type = 0;
+    Result rc = fsFsGetEntryType(&context->fs, SAVE_PATH, &type);
+    if (rc == (Result)FS_RESULT_NOT_FOUND) {
+        ensure_save_directories(context);
+        return write_app_options_template(context, error, error_size);
+    }
+    if (R_FAILED(rc)) {
+        snprintf(error, error_size, "check save before AppOptions failed: 0x%08x",
+                 (unsigned)rc);
+        return rc;
+    }
+    return patch_app_options_intro(context, error, error_size);
+}
+
 static Result write_image(SaveContext *context, const u8 *image, u32 image_size,
                           progress_fn progress, void *progress_ctx,
                           char *error, size_t error_size) {
+    Result options_rc = prepare_app_options(context, error, error_size);
+    if (R_FAILED(options_rc))
+        return options_rc;
+
     ensure_save_directories(context);
     fsFsDeleteFile(&context->fs, TMP_PATH);
 
@@ -927,6 +1136,12 @@ static Result restore_backup(SaveContext *context, const BackupEntry *entry,
         snprintf(error, error_size, "backup is not a CIV7 save");
         fsFsClose(&sd);
         return 1;
+    }
+
+    rc = prepare_app_options(context, error, error_size);
+    if (R_FAILED(rc)) {
+        fsFsClose(&sd);
+        return rc;
     }
 
     ensure_save_directories(context);

@@ -20,7 +20,7 @@ include $(DEVKITPRO)/libounce/switch2_rules
 TARGET		:=	Civ-Autoloader-S2
 BUILD		:=	build
 SOURCES		:=	source
-DATA		:=	data
+DATA		:=	data assets
 INCLUDES	:=	third_party/stb
 APP_TITLE	:=	Civ-Autoloader-S2
 APP_AUTHOR	:=	civ-autoloader
@@ -101,6 +101,12 @@ $(OUTPUT).nacp: $(TOPDIR)/../../userland/version.json
 # missing.
 payload:
 	@mkdir -p $(CURDIR)/data
+	@grep -q '^ShowIntroSequences 0' $(CURDIR)/assets/AppOptions.txt || \
+		(echo "assets/AppOptions.txt must set ShowIntroSequences 0" >&2; exit 1)
+	@grep -q '^DisplayLanguage en_US' $(CURDIR)/assets/AppOptions.txt || \
+		(echo "assets/AppOptions.txt must set DisplayLanguage en_US" >&2; exit 1)
+	@grep -q '^FirstBoot 0' $(CURDIR)/assets/AppOptions.txt || \
+		(echo "assets/AppOptions.txt must set FirstBoot 0" >&2; exit 1)
 	@node $(CURDIR)/../tools/make_save.mjs \
 		--cfs $(CURDIR)/../../../third_party/CivSwitchFS \
 		--out $(CURDIR)/data/autoloader-save.bin
@@ -129,6 +135,10 @@ $(OUTPUT).elf	:	$(OFILES)
 $(OFILES_SRC)	: $(HFILES_BIN)
 
 %.bin.o	%_bin.h :	%.bin
+	@echo $(notdir $<)
+	@$(bin2o)
+
+%.txt.o	%_txt.h :	%.txt
 	@echo $(notdir $<)
 	@$(bin2o)
 

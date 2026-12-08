@@ -1,0 +1,261 @@
+;Altering this number will cause the app to overwrite this file with defaults
+Version 1
+
+[Debug]
+;Make copies of commonly used databases to disk after they have been updated.
+;CopyDatabasesToDisk 0
+
+;Delay resource loading by several seconds to assist in ensuring the UI is responsive, even with significant IO delays.
+;DelayUIResourceLoading 0
+
+;Enables resolutions greater than the current monitor size (use "setres" in the debug console)
+;EnableArbitraryWindowSizing 0
+
+;Enable assertions.
+;EnableAsserts 1
+
+;Enable Automatic Bug Collection.
+;EnableBugCollection 1
+
+;Show a dialog when Platform_Check[s] fail.
+;EnableCheckDialog 0
+
+;Enable log print to stdout
+;EnableConsoleOutput 0
+
+;Enable Data Error Collection.
+;EnableDataErrorCollection 0
+
+;Enable Database System Logging
+;EnableDatabaseLogging 0
+
+;Enable Debug Panels. 1 : Enable, 0 : Disable, -1 : Default
+;EnableDebugPanels -1
+
+;Enable Development Modules Pathing. 1 : Enable, 0: Disable, -1 : Default
+;EnableDevModules -1
+
+;Enable Dump Collection with Bugs.
+;EnableDumpCollection 1
+
+;Enable Local Build Bug Collection.
+;EnableLocalBuildCollection 1
+
+;Enable Localization System Logging
+;EnableLocalizationLogging 0
+
+;Enable Log Collection with Bugs.
+;EnableLogCollection 0
+
+;Enable MemoryTracker.
+;EnableMemoryTracker 0
+
+;Enable Modding System Logging
+;EnableModdingLogging 1
+
+;Enable writing in multiple logfiles for each category.
+;EnableMultiOutput 1
+
+;Enable log sending to remote logger
+;EnableRemoteOutput 0
+
+;Enable single logfile output.txt
+;EnableSingleOutput 0
+
+;Enable FireTuner. 1 : Enable, 2: Disable, -1 : Default
+;EnableTuner -1
+
+;Enables logging of panels and views that are pushed from the ui code
+;EnableUiStateLogging 0
+
+;End game state.
+;EndGameState 
+
+;Set minimum log severity, 0: Verbose, 1: Debug, 2: Information, 3: Bug, 4: Error, 5: Fatal.
+;LogSeverity 1
+
+;Default profiling channels
+;ProfileChannelMask 0
+
+;Number of turns per profiling capture.
+;ProfileRange 1
+
+;Allows the changing of where rad telemetry connects when enabled
+;ProfilingHost localhost
+
+;The output folder name in the remote logger
+;RemoteLogFolder logs
+
+;Address of the logger.
+;RemoteLogger 127.0.0.1:27015
+
+;Tutorial state.
+;TutorialState 
+
+;UI Remote Debugger, 0 = Disabled, 1 = Enabled
+;UIDebugger 0
+
+;Watch UI-loaded files for changes and automatically reload, 0 = Disabled, 1 = Enabled
+;UIFileWatcher 0
+
+;UI logging level, 0 = Off, 1 = Minimal, 2 = Normal, 3 = Detailed, 4 = Diagnostic
+;UILogLevel 1
+
+;UI Memory Tracking, 0 = Disabled, 1 = Enabled
+;UIMemTracking 0
+
+;UI CPU Profiling, 0 = Disabled, 1 = Enabled
+;UIProfiling 0
+
+[GameCore]
+;Log AI map analysis (mostly choke points) information, 0 = off
+;AIChokePointLogging 0
+
+;Log all AI systems, 0 = off
+;AIMasterLogging 0
+
+;Log in-depth internal AI information, 0 = off
+;AIVerboseLogging 0
+
+;If achievements can be unlocked with/without tuner enabled
+;AchievementsRestrictedByTuner 1
+
+;Log city plot claims to Plot_Claims.csv, 0 = off
+;CityPlotClaimsLogLevel 0
+
+;Limit GameCore event per-frame dispatch time, in ms, 0 = off
+;GameCoreEventThrottleLimit 15
+
+;Master switch for GameCore logging, 0 = off
+;GameCoreMasterLogging 0
+
+;Game Effects logging level, 0 = Off, 1 = Minimal, 2 = Normal, 3 = Detailed, 4 = Diagnostic
+;GameEffectsLogLevel 0
+
+;Enable log framing for multiplayer desync debugging, 0 = off
+;LogFramesEnabled 0
+
+;Log map generation random rolls, 0 = off
+;MapRandLogging 0
+
+;Depth of profiling, -1 = all
+;ProfileDepth -1
+
+;Profile logging enabled, 0 = off, 1 = on
+;ProfileEnabled 0
+
+;If an AI player's processing time exceeds the time in seconds, keep the turn's autosave, 0 = off
+;ProfileSaveIfPlayerTimeExceeds 0.000000
+
+;Enables logging of GameCore value reflection.
+;ReflectionArchiveLogLevel 0
+
+;How long to wait between sending telemetry events
+;TelemetryFlushTimeSeconds 30
+
+[Input]
+;Experimental. If enabled the camera drag will be handled by script instead of game core.
+;EnableScriptCameraDrag 0
+
+;How many pixels the mouse has to be moved after starting a mouse button gesture for the associated input action to send a Drag event
+;InputActionDragDeadzone 40
+
+;Defines how long an input action has to be held for an Hold event to be sent. 2.0 means the event would be sent after 2.0 seconds.
+;InputActionHoldTime 2.000000
+
+;Defines how often Update events will be sent for active input actions. 0.1 is 10 times a second. 0.5 is two times a second.
+;InputActionUpdateTime 0.100000
+
+[Language]
+;The language to use for all audio in-game.
+;AudioLanguage default
+
+;Setting to 1 prevents the localization system from falling back to other languages if a string is missing in the specified language.
+;DisableLanguageFallback 0
+
+;The language to use for all text in-game.
+DisplayLanguage en_US
+
+;Show debug ([WIP]) tags in-game.
+;ShowDebugTags 0
+
+[Performance]
+;Tick every 1000/N ms during game start. 0 means tick continuously.
+;FrontEndTickIntervalInHZ 60
+
+;Tick every 1000/N ms while the app is inactive.  0 means tick continuously.
+;InactiveTickIntervalInHZ 30
+
+;Number of engine job threads (including main thread). Use -1 to let game decide
+;MaxJobThreads -1
+
+;Maximum amount of memory (in MiB) allocated to the gameplay script runtime. 0 = Automatic
+;Script_Game_MaxHeapSize 0
+
+;Minimum amount of memory (in MiB) allocated to the gameplay script runtime.
+;Script_Game_MinHeapSize 0
+
+;Maximum amount of memory (in MiB) allocated to the main UI script runtime. 0 = Automatic
+;Script_UI_MaxHeapSize 0
+
+;Minimum amount of memory (in MiB) allocated to the main UI script runtime.
+;Script_UI_MinHeapSize 0
+
+;Should we throttle the game when its not the foreground app?
+;ThrottleWhileInactive 0
+
+;Frame limiter. Tick app every N ms. 0 means tick continuously.
+;TickIntervalInHZ 0
+
+;Amount of data (in KiB) per read when streaming UI-related files (particularly movies). 0 = Automatic
+;UIRangedRequestBlockSize 0
+
+;Specifies the threading model for UI resource loading. 0 = Default, 1 = Dedicated thread, 2 = Task driven
+;UIResourceThreadingModel 0
+
+[Shell]
+;Determines if the first-time user setup sequence runs.
+FirstBoot 0
+
+;Show locked state for non-preferred civilizations. 0 = off, 1 = on.
+;NonPreferredCivsDisabled 0
+
+;Show all optional introduction sequences. 0 will force off, 1 will force on.
+ShowIntroSequences 0
+
+[Sound]
+;Selects an Audio Listener Mode. 2 is now the default mode. It uses a distance probe at the focus point with offsets.
+;AudioListenerModeSelection 2
+
+;Disable AVX/AVX2 instructions completely in Wwise lib.
+;DisableWwiseAVXInstructions 0
+
+;Allow Wwise to connect to the game. To set this in the tools, see AssetCloud settings.
+;EnableWwiseConnectionInGame 0
+
+;On Switch, use HTCS connections instead of sockets.
+;EnableWwiseHTCSConnection 0
+
+[UI]
+;The max time (ms) that may occur between the first and second click of a double-click.
+;DoubleClickTime 200
+
+;Shows debug information about plots in tooltips.
+;ShowDebugTooltips 0
+
+[Video]
+;Device ID of the GPU device to use (as provided by the OS).
+;DeviceID 0
+
+;0 : windowed, 1 : fullscreen
+;FullScreen 1
+
+;X Coordinate of monitor to display on.
+;MonitorX 0
+
+;Y Coordinate of monitor to display on.
+;MonitorY 0
+
+;0 : never grab, 1 : only in full screen, 2 : always grab
+;MouseGrab 0
+
