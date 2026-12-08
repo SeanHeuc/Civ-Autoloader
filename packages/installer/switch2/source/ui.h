@@ -33,6 +33,9 @@ typedef struct {
 typedef struct {
     char when[32];
     char size[16];
+    char version[64];
+    char mode[16];
+    bool version_known;
 } UiBackup;
 
 typedef enum {

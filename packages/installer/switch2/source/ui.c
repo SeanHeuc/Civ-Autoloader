@@ -361,10 +361,16 @@ static void draw_backups(Ui *ui, Canvas *canvas, const UiState *state) {
         } else {
             const UiBackup *backup = &state->backups[index - 1];
             font_draw(&ui->font, canvas, x + 54, ry, backup->when, 16,
-                      selected ? COL_TEXT : COL_SOFT, w - 190, selected);
+                      selected ? COL_TEXT : COL_SOFT, w - 260, selected);
+            char meta[160];
+            if (backup->version_known)
+                snprintf(meta, sizeof(meta), "%s · %s · %s", backup->version,
+                         backup->mode, backup->size);
+            else
+                snprintf(meta, sizeof(meta), "%s · %s", backup->mode, backup->size);
             font_draw(&ui->font, canvas,
-                      x + w - 28 - font_width(&ui->font, backup->size, 11),
-                      ry + 3, backup->size, 11, COL_MUTED, 0, false);
+                      x + w - 28 - font_width(&ui->font, meta, 11),
+                      ry + 3, meta, 11, COL_MUTED, 0, false);
         }
     }
 

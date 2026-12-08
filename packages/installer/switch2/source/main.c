@@ -59,6 +59,9 @@ typedef struct {
     char file[224];
     char when[32];
     char size[16];
+    char version[64];
+    char mode[16];
+    bool version_known;
 } BackupEntry;
 
 typedef struct {
@@ -78,6 +81,11 @@ typedef struct {
     u64 total_space;
     bool free_valid;
     bool total_valid;
+    bool version_known;
+    char version[64];
+    u32 version_number;
+    bool mode_known;
+    bool mode_manual;
 } SaveInfo;
 
 typedef enum {
@@ -164,6 +172,136 @@ static bool contains_bytes(const u8 *haystack, size_t haystack_size, const char 
             return true;
     }
     return false;
+}
+
+// The stage carries a plain-text marker on its first line. The save stores the
+// stage as hex after "XSSP:0:", so the version and the mode can be read by
+// decoding a few hundred bytes; nothing has to be inflated.
+#define SAVE_MARKER_PREFIX "civ-autoloader-save v="
+#define SAVE_MARKER_MIN_VERSION 16000
+#define SAVE_MARKER_DECODE_LIMIT 1024
+
+typedef struct {
+    bool known;
+    char version[64];
+    u32 number;
+    bool mode_known;
+    bool manual;
+} SaveMarker;
+
+static int hex_digit(u8 value) {
+    if (value >= '0' && value <= '9')
+        return value - '0';
+    if (value >= 'a' && value <= 'f')
+        return value - 'a' + 10;
+    if (value >= 'A' && value <= 'F')
+        return value - 'A' + 10;
+    return -1;
+}
+
+// 0 = no trigger, 1 = trigger without a marker (older build), 2 = marker.
+static int parse_save_marker(const u8 *data, size_t size, SaveMarker *marker) {
+    memset(marker, 0, sizeof(*marker));
+
+    const char *trigger = "XSSP:0:";
+    const size_t trigger_size = strlen(trigger);
+    size_t at = 0;
+    bool found = false;
+    for (size_t index = 0; index + trigger_size <= size; ++index) {
+        if (memcmp(data + index, trigger, trigger_size) == 0) {
+            at = index + trigger_size;
+            found = true;
+            break;
+        }
+    }
+    if (!found)
+        return 0;
+
+    u8 text[SAVE_MARKER_DECODE_LIMIT];
+    size_t text_size = 0;
+    for (size_t index = at; index + 1 < size && text_size < sizeof(text); index += 2) {
+        const int high = hex_digit(data[index]);
+        const int low = hex_digit(data[index + 1]);
+        if (high < 0 || low < 0)
+            break;
+        text[text_size++] = (u8)((high << 4) | low);
+    }
+    if (!text_size)
+        return 1;
+
+    const size_t prefix_size = strlen(SAVE_MARKER_PREFIX);
+    size_t pos = 0;
+    bool have = false;
+    for (size_t index = 0; index + prefix_size <= text_size; ++index) {
+        if (memcmp(text + index, SAVE_MARKER_PREFIX, prefix_size) == 0) {
+            pos = index + prefix_size;
+            have = true;
+            break;
+        }
+    }
+    if (!have)
+        return 1;
+
+    size_t end = pos;
+    while (end + 5 <= text_size && memcmp(text + end, " ver=", 5) != 0)
+        ++end;
+    size_t version_size = end - pos;
+    if (version_size >= sizeof(marker->version))
+        version_size = sizeof(marker->version) - 1;
+    memcpy(marker->version, text + pos, version_size);
+    marker->version[version_size] = 0;
+
+    if (end + 5 <= text_size && memcmp(text + end, " ver=", 5) == 0) {
+        size_t cursor = end + 5;
+        u32 number = 0;
+        bool digits = false;
+        while (cursor < text_size && text[cursor] >= '0' && text[cursor] <= '9') {
+            number = number * 10 + (u32)(text[cursor] - '0');
+            ++cursor;
+            digits = true;
+        }
+        if (digits)
+            marker->number = number;
+        end = cursor;
+    }
+
+    if (end + 6 <= text_size && memcmp(text + end, " mode=", 6) == 0) {
+        const size_t cursor = end + 6;
+        if (cursor + 6 <= text_size && memcmp(text + cursor, "manual", 6) == 0) {
+            marker->mode_known = true;
+            marker->manual = true;
+        } else if (cursor + 6 <= text_size && memcmp(text + cursor, "normal", 6) == 0) {
+            marker->mode_known = true;
+            marker->manual = false;
+        }
+    }
+
+    marker->known = true;
+    return 2;
+}
+
+static int read_save_marker(FsFileSystem *fs, const char *path, SaveMarker *marker) {
+    memset(marker, 0, sizeof(*marker));
+
+    FsFile file = {0};
+    if (R_FAILED(fsFsOpenFile(fs, path, FsOpenMode_Read, &file)))
+        return 0;
+
+    s64 size = 0;
+    if (R_FAILED(fsFileGetSize(&file, &size)) || size <= 0) {
+        fsFileClose(&file);
+        return 0;
+    }
+
+    // The trigger always sits in the first few KiB of a Civ VII save.
+    const u32 want = (u32)((size > CHUNK) ? CHUNK : size);
+    u8 buffer[CHUNK];
+    u64 got = 0;
+    const Result rc = fsFileRead(&file, 0, buffer, want, 0, &got);
+    fsFileClose(&file);
+    if (R_FAILED(rc) || got == 0)
+        return 0;
+    return parse_save_marker(buffer, (size_t)got, marker);
 }
 
 static bool display_size(u32 *width, u32 *height) {
@@ -555,6 +693,21 @@ static Result inspect_save(SaveContext *context, SaveInfo *info,
 
     info->autoloader = autoloader;
     info->manual = autoloader && info->size < MANUAL_SAVE_LIMIT;
+
+    if (autoloader) {
+        SaveMarker marker;
+        const int marker_state = read_save_marker(&context->fs, SAVE_PATH, &marker);
+        if (marker_state == 2) {
+            info->version_known = true;
+            snprintf(info->version, sizeof(info->version), "%s", marker.version);
+            info->version_number = marker.number;
+            if (marker.mode_known) {
+                info->mode_known = true;
+                info->mode_manual = marker.manual;
+                info->manual = marker.manual;
+            }
+        }
+    }
     return 0;
 }
 
@@ -1084,6 +1237,23 @@ static Result backup_list_load(BackupList *list, char *error, size_t error_size)
         snprintf(entry->file, sizeof(entry->file), "%s", file_path);
         snprintf(entry->when, sizeof(entry->when), "%s", when);
         format_size((u64)size, entry->size, sizeof(entry->size));
+
+        SaveMarker marker;
+        const int marker_state = read_save_marker(&sd, file_path, &marker);
+        if (marker_state == 2) {
+            entry->version_known = true;
+            snprintf(entry->version, sizeof(entry->version), "%s", marker.version);
+            snprintf(entry->mode, sizeof(entry->mode), "%s",
+                     marker.mode_known ? (marker.manual ? "manual" : "normal") : "autoloader");
+        } else if (marker_state == 1) {
+            entry->version_known = false;
+            snprintf(entry->version, sizeof(entry->version), "unknown");
+            snprintf(entry->mode, sizeof(entry->mode), "autoloader");
+        } else {
+            entry->version_known = false;
+            entry->version[0] = 0;
+            snprintf(entry->mode, sizeof(entry->mode), "regular");
+        }
         ++all_count;
     }
 
@@ -1229,6 +1399,23 @@ static void set_ready(UiState *state, const SaveInfo *info) {
         snprintf(detail, sizeof(detail), "XSTRIG.Civ7Save · %s", size);
 
     if (info->autoloader) {
+        char line[160];
+        if (info->version_known) {
+            snprintf(line, sizeof(line), "\nVersion %s · %s · %s", info->version,
+                     info->mode_known
+                         ? (info->mode_manual ? "manual payload" : "normal")
+                         : "autoloader",
+                     info->version_number >= SAVE_MARKER_MIN_VERSION
+                         ? ">= 1.6.0 beta" : "< 1.6.0 beta");
+        } else {
+            snprintf(line, sizeof(line), "\nVersion unknown (older build)");
+        }
+        const size_t used = strlen(detail);
+        if (used + 1 < sizeof(detail))
+            snprintf(detail + used, sizeof(detail) - used, "%s", line);
+    }
+
+    if (info->autoloader) {
         const char *note;
         if (info->manual) {
             note = "Manual-payload save: Load Game, then send the payload on TCP 9026.";
@@ -1257,15 +1444,27 @@ static void set_done(UiState *state, const SaveInfo *info, WriteMode mode) {
     state->save_is_manual = info->manual;
     state->has_original_backup = info->has_original_backup;
 
+    char note[256];
+    if (info->version_known) {
+        snprintf(note, sizeof(note), "Version %s · %s\nA returns to the save menu; + exits.",
+                 info->version,
+                 info->mode_known
+                     ? (info->mode_manual ? "manual payload" : "normal")
+                     : "autoloader");
+    } else {
+        snprintf(note, sizeof(note), "A returns to the save menu; + exits.");
+    }
+
     if (mode == MODE_MANUAL) {
+        char manual_note[320];
+        snprintf(manual_note, sizeof(manual_note), "Development/debug only.\n%s", note);
         set_state(state, UI_DONE, "Manual payload save written",
                   "Load Game, then send tcp-payload.js to the console IP:9026.",
-                  "Development/debug only.\nA returns to the save menu; + exits.",
-                  1000);
+                  manual_note, 1000);
     } else {
         set_state(state, UI_DONE, "Autoloader save written",
                   "Launch Civ VII and choose Load Game.",
-                  "A returns to the save menu; + exits.", 1000);
+                  note, 1000);
     }
 }
 
@@ -1512,6 +1711,11 @@ static void fill_backup_state(UiState *state, const BackupList *list, int select
                  "%s", list->entries[index].when);
         snprintf(state->backups[index].size, sizeof(state->backups[index].size),
                  "%s", list->entries[index].size);
+        snprintf(state->backups[index].version, sizeof(state->backups[index].version),
+                 "%s", list->entries[index].version);
+        snprintf(state->backups[index].mode, sizeof(state->backups[index].mode),
+                 "%s", list->entries[index].mode);
+        state->backups[index].version_known = list->entries[index].version_known;
     }
 }
 
@@ -1984,8 +2188,13 @@ int main(void) {
                     pending_backup = state.backup_selected - 1;
                     const BackupEntry *backup = &backups.entries[pending_backup];
                     char detail[256];
-                    snprintf(detail, sizeof(detail), "%s · %s",
-                             backup->when, backup->size);
+                    if (backup->version_known)
+                        snprintf(detail, sizeof(detail), "%s · %s · %s · %s",
+                                 backup->when, backup->version, backup->mode,
+                                 backup->size);
+                    else
+                        snprintf(detail, sizeof(detail), "%s · %s · %s",
+                                 backup->when, backup->mode, backup->size);
                     set_state(&state, UI_CONFIRM_RESTORE, "Restore this backup?",
                               detail, "This replaces the current Civ VII save.",
                               0);
