@@ -1392,28 +1392,32 @@ static void set_ready(UiState *state, const SaveInfo *info) {
         return;
     }
 
-    char detail[384];
-    if (space[0])
-        snprintf(detail, sizeof(detail), "XSTRIG.Civ7Save · %s\n%s", size, space);
-    else
-        snprintf(detail, sizeof(detail), "XSTRIG.Civ7Save · %s", size);
-
+    // The version and the mode ride on the first detail line: a third line
+    // would run into the separator and the note below it.
+    char head[192];
+    snprintf(head, sizeof(head), "XSTRIG.Civ7Save · %s", size);
     if (info->autoloader) {
-        char line[160];
+        char version[160];
         if (info->version_known) {
-            snprintf(line, sizeof(line), "\nVersion %s · %s · %s", info->version,
+            snprintf(version, sizeof(version), " · %s · %s · %s", info->version,
                      info->mode_known
-                         ? (info->mode_manual ? "manual payload" : "normal")
+                         ? (info->mode_manual ? "manual" : "normal")
                          : "autoloader",
                      info->version_number >= SAVE_MARKER_MIN_VERSION
-                         ? ">= 1.6.0 beta" : "< 1.6.0 beta");
+                         ? ">=1.6.0b" : "<1.6.0b");
         } else {
-            snprintf(line, sizeof(line), "\nVersion unknown (older build)");
+            snprintf(version, sizeof(version), " · version unknown");
         }
-        const size_t used = strlen(detail);
-        if (used + 1 < sizeof(detail))
-            snprintf(detail + used, sizeof(detail) - used, "%s", line);
+        const size_t used = strlen(head);
+        if (used + 1 < sizeof(head))
+            snprintf(head + used, sizeof(head) - used, "%s", version);
     }
+
+    char detail[384];
+    if (space[0])
+        snprintf(detail, sizeof(detail), "%s\n%s", head, space);
+    else
+        snprintf(detail, sizeof(detail), "%s", head);
 
     if (info->autoloader) {
         const char *note;
