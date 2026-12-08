@@ -20,12 +20,12 @@
         "src/core/visuals.mjs"
       ],
       "local_branch": "main",
-      "local_commit": "f97458f80aaf21e74fc84144ad1065d73f6a2041"
+      "local_commit": "ad5eb6231dd918a69c49df51f6f528ca3dbb5e6b"
     },
     "kaihen": {
       "url": "https://github.com/SeanHeuc/kaihen",
       "minimum_release": "20261127.1",
-      "recommended_release": "20261201.2",
+      "recommended_release": "20261208.1",
       "recommended_release_url": "https://github.com/SeanHeuc/kaihen/releases/latest",
       "base_commit": "75a072bef5a611182dba22a8612d200f64edc55f",
       "patches": [
@@ -41,8 +41,8 @@
         "hen/source/server.cpp",
         "hen/tests/config_test.cpp"
       ],
-      "local_branch": "main",
-      "local_commit": "85d3d51a52ee820ca37706f521c2f3cfdbf74678"
+      "local_branch": "20261208.1",
+      "local_commit": "3a1ed8170868a475b33eea1cf96e2e95c586356e"
     }
   }
 }
