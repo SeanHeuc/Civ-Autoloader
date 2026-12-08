@@ -77,8 +77,8 @@ data/manual-save.bin       manual-payload save (stage/manual-bootstrap.js)
 
 The NRO embeds both save images and the generated `source/logo_rgba.h`; all
 three are gitignored/build artifacts. Copy the NRO to
-`/switch/Civ-Autoloader-S2.nro` and launch it from hbmenu as a Civ VII title
-override (hold **R** on the Civ VII tile). The opening screen shows the current
+`/switch/Civ-Autoloader-S2.nro` and launch it from hbmenu as a title override
+of any game (hold **R** on a game tile). The opening screen shows the current
 save's date and backs up a regular save to
 `XSTRIG.Civ7Save.original.bak`; **A** writes the normal save, **X** writes the
 manual-payload save for development/debugging.

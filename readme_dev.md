@@ -282,8 +282,8 @@ itself.
 ## Switch 2 NRO (S2)
 
 The S2 entry is the graphical save updater for a console that already runs
-kaiHEN. It does not join an LDN lobby: it is launched as a Civ VII title
-override, opens the game's save FS through kaiHEN's FS patches, and writes the
+kaiHEN. It does not join an LDN lobby: it is launched as a title override of
+any game, opens the game's save FS through kaiHEN's FS patches, and writes the
 embedded save.
 
 ```sh
@@ -299,7 +299,7 @@ Output: `Civ-Autoloader-S2.nro`. Copy it to the **Switch 2** SD card:
 /switch/Civ-Autoloader-S2.nro
 ```
 
-In hbmenu, hold **R** on the Civ VII tile and choose the NRO. On launch it
+In hbmenu, hold **R** on a game tile and choose the NRO. On launch it
 enumerates the console accounts (`accountListAllUsers`, with `acc:su` and
 last-opened-user fallbacks) and asks which user to open; each user has a
 separate Civ VII save. After selection it reads that user's

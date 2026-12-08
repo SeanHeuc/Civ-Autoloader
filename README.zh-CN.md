@@ -51,7 +51,7 @@ kaiHEN 已经在运行时，用这个自制软件就能替换存档。把`Civ-Au
 /switch/Civ-Autoloader-S2.nro
 ```
 
-在 hbmenu 里对 Civ VII 按住 **R**，选择这个 NRO。进入后先选择主机用户（每个用户的 Civ VII 存档是独立的；Up/Down 选择，A 确认），然后检测该用户的当前存档：
+在 hbmenu 里对任意游戏按住 **R**，选择这个 NRO。进入后先选择主机用户（每个用户的 Civ VII 存档是独立的；Up/Down 选择，A 确认），然后检测该用户的当前存档：
 
 - 显示 `XSTRIG.Civ7Save` 的大小，以及存档分区的可用/总空间
 - 检查 `XSSP:` autoloader 标记

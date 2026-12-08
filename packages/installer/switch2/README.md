@@ -11,11 +11,11 @@ framebuffer, the same UI stack as `ns2-lang-tool`.
 
 ## Launch
 
-From hbmenu, start it as a **title override of Civilization VII**: hold **R**
-on the Civ VII tile so hbmenu runs in the game's place, then pick this NRO.
-The process then holds Civ VII's program ID, which is what `fs` checks before
-it hands over the save data. Launched normally (hbmenu's own ID), the window
-shows the title-override hint and writes nothing.
+From hbmenu, start it as a **title override of any game**: hold **R** on a game
+tile so hbmenu runs in the game's place, then pick this NRO. The save is opened
+with Civilization VII's application ID, so the overridden title does not have
+to be Civ VII. Launched normally (hbmenu's own ID), the window shows the
+title-override hint and writes nothing.
 
 ## The opening screen
 

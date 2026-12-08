@@ -2,8 +2,8 @@
 //
 // Writes the Civ VII autoloader save (built by tools/make_save.mjs and embedded
 // as data/autoloader-save.bin) into the game's save data. Launch it from
-// hbmenu as a title override of Civ VII: the process then holds Civ VII's
-// program ID, which is what fs checks before it hands over the save FS.
+// hbmenu as a title override of any game: the save is opened with Civ VII's
+// application ID, so the overridden title does not have to be Civ VII.
 //
 // A writes the normal autoloader save. X writes the manual-payload save: the
 // development build that mounts the panel and listens on TCP :9026 for a
@@ -1478,7 +1478,7 @@ static void set_error(UiState *state, const char *title, const char *detail) {
 
 static void set_no_title(UiState *state, const char *detail) {
     set_state(state, UI_NO_TITLE, "Civ VII save not accessible", detail,
-              "If this is not a title override, hold R on Civ VII in hbmenu. "
+              "If this is not a title override, hold R on a game in hbmenu. "
               "Otherwise the FS error above is the cause.", 0);
     state->save_exists = false;
     state->save_is_autoloader = false;
@@ -1516,7 +1516,7 @@ static bool open_and_inspect(SaveContext *context, bool *have_session, SaveInfo 
             snprintf(detail, sizeof(detail),
                      "Could not open or create save data for this user.\n"
                      "%s\n\n"
-                     "If this is not a title override, hold R on the Civ VII\n"
+                     "If this is not a title override, hold R on a game\n"
                      "tile in hbmenu, then choose this file.",
                      error);
             set_no_title(state, detail);
@@ -1906,7 +1906,7 @@ static int console_fallback(void) {
         if (R_FAILED(rc)) {
             printf("\n%s\n", write_error);
             if (denied)
-                printf("Launch this NRO as a title override of Civ VII.\n");
+                printf("Launch this NRO as a title override of a game.\n");
             consoleUpdate(NULL);
             continue;
         }
