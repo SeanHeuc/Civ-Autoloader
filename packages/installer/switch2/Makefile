@@ -32,6 +32,11 @@ ARCH	:=	$(SWITCH2_CPU) -mtp=soft -fPIE
 CFLAGS	:=	-g -Wall -O2 -ffunction-sections -fdata-sections \
 			$(ARCH) $(DEFINES)
 CFLAGS	+=	$(INCLUDE) -D__SWITCH__ -DAPP_VERSION='"$(APP_VERSION)"'
+# stb_truetype.h's asserts expand __FILE__, which put the build machine's
+# absolute path in the NRO's .rodata. Map the project directory to "." so the
+# shipped binary carries no local path. TOPDIR, not CURDIR: the inner make
+# runs in build/.
+CFLAGS	+=	-ffile-prefix-map=$(TOPDIR)=.
 
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions
 ASFLAGS		:=	-g $(ARCH)
