@@ -89,7 +89,7 @@ After a build, create the user-facing zip:
 
 ```sh
 python3 tools/make_package.py
-# <repo>/dist/civ-autoloader-esp32-<version>.zip
+# <repo>/dist/Civ-Autoloader-esp32-<version>.zip
 ```
 
 The zip contains the five images, `flash_prebuilt.py`, the licenses and a

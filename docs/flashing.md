@@ -2,7 +2,7 @@
 
 ## Prebuilt package (recommended)
 
-Download `civ-autoloader-esp32-<version>.zip` from the release, unzip it, and
+Download `Civ-Autoloader-esp32-<version>.zip` from the release, unzip it, and
 run the flash helper from that folder:
 
 ```sh

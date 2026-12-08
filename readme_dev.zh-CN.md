@@ -109,7 +109,7 @@ Switch 2。
 
 ### 2. 刷写板子
 
-**推荐：预编译包。** 从 release 下载 `civ-autoloader-esp32-<version>.zip`，
+**推荐：预编译包。** 从 release 下载 `Civ-Autoloader-esp32-<version>.zip`，
 解压后在该目录运行刷写脚本：
 
 ```sh

@@ -116,7 +116,7 @@ card, then insert it into the Switch 2. The files are:
 ### 2. Flash the board
 
 **Prebuilt package (recommended).** Download
-`civ-autoloader-esp32-<version>.zip` from the release, unzip it, and run the
+`Civ-Autoloader-esp32-<version>.zip` from the release, unzip it, and run the
 flash helper from that folder:
 
 ```sh

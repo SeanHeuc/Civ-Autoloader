@@ -25,7 +25,6 @@
     "kaihen": {
       "url": "https://github.com/SeanHeuc/kaihen",
       "minimum_release": "20261127.1",
-      "recommended_release": "20261208.1",
       "recommended_release_url": "https://github.com/SeanHeuc/kaihen/releases/latest",
       "base_commit": "75a072bef5a611182dba22a8612d200f64edc55f",
       "patches": [

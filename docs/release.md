@@ -9,8 +9,7 @@ recommended release link**:
 ## kaiHEN compatibility
 
 - **Minimum:** kaiHEN 20261127.1.
-- **Recommended:** our [kaiHEN latest](https://github.com/SeanHeuc/kaihen/releases/latest),
-  currently 20261201.2.
+- **Recommended:** our [kaiHEN latest](https://github.com/SeanHeuc/kaihen/releases/latest).
 ```
 
 This project **does not bundle kaiHEN**. The SD card is prepared from the
@@ -21,12 +20,12 @@ The values live in `versions.json` under `upstream.kaihen`:
 
 ```json
 "minimum_release": "20261127.1",
-"recommended_release": "20261201.2",
 "recommended_release_url": "https://github.com/SeanHeuc/kaihen/releases/latest"
 ```
 
-Update both fields whenever the recommended kaiHEN changes, then use them in
-the release notes. Do not write the release notes without this section.
+Update them whenever the minimum kaiHEN changes, then use them in the release
+notes. Do not write the release notes without this section. The notes link to
+the latest release and do not name a version, so they do not go stale.
 
 ## Draft first
 
@@ -35,7 +34,7 @@ publish. Do not publish directly.
 
 ## Assets
 
-- `dist/civ-autoloader-esp32-<version>.zip`
+- `dist/Civ-Autoloader-esp32-<version>.zip`
 - `packages/installer/switch1/Civ-Autoloader-S1.nro`
 - `packages/installer/switch2/Civ-Autoloader-S2.nro`
 - `dist/SHA256SUMS.txt`

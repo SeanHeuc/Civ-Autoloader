@@ -4,9 +4,7 @@
 
 ![Civ-Autoloader 第二阶段完成](docs/images/stage-two-finished.jpg)
 
-Switch 2 上的 **Civilization VII** 自动加载器。一台主机加入游戏的本地无线
-（LDN）大厅，写入一个存档；下一次 **Load Game** 时，这个存档会自动启动
-kaiHEN。
+Switch 2 上的 **Civilization VII** 自动加载器。一台主机加入游戏的本地无线（LDN）大厅，写入一个存档；下一次 **Load Game** 时，这个存档会自动启动kaiHEN。
 
 ```text
 阶段 1 — 安装（一次性）
@@ -21,13 +19,14 @@ kaiHEN。
     -> 在 Switch 1 或 Switch 2 游戏上按住 R 打开 hbmenu
 ```
 
-## 状态
+## 支持的安装方式
 
 | 入口 | 主机 | 状态 |
 |---|---|---|
-| **ESP32-S3** | 完全离线的板子 | **已测试** — 全自动、离线、Switch 2 23.0.1 |
-| **Switch 1 NRO** | 第二台破解 Switch 1 | **已测试** — 1.5、Switch 2 23.0.1 |
-| **Linux PC** | Linux + Wi-Fi 网卡 | **已测试** — Linux LDN 修复 |
+| **ESP32-S3** | ESP32-S3 N16R8 板 | 全自动、离线、支持 N-Hole |
+| **Civ-Autoloader-S1** | 第二台 S1 主机 | 任何能跑自制软件的 Switch 1 |
+| **Civ-Autoloader-S2** | 当前已启动 kaiHEN 的 S2 | 轻松更新自动加载器 |
+| **Linux PC** | Linux + Wi-Fi 网卡 | Linux LDN 已测试 |
 
 ## 你需要什么
 
@@ -35,12 +34,44 @@ kaiHEN。
 |---|---|
 | 主机 | Switch 2，固件 **23.0.1** |
 | 游戏 | Civilization VII **1.0.0 实体卡带** |
-| 安装主机 | **ESP32-S3（16 MB flash）** 板，**或**一台已破解的 Switch 1 |
+| 安装方式 | 见上一节。 |
 | 密钥 | ESP32 路径需要你自己的 `prod.keys`；NRO 不需要 |
 | SD 卡 | 推荐 microSD Express；支持 exFAT 就用 exFAT，否则 FAT32 |
-| kaiHEN | **20261127.1 以上**；推荐我们的 [latest](https://github.com/SeanHeuc/kaihen/releases/latest)（20261201.2）。需要单独下载；本 release 不再内置 kaiHEN。 |
+| kaiHEN | **20261127.1 以上**；推荐我的 [latest fork](https://github.com/SeanHeuc/kaihen/releases/latest)，也支持[官方 kaiHEN](https://github.com/ouncebrew/kaihen)。需要单独下载；本 release 不再内置 kaiHEN。 |
 
 SD 卡里需要 `hbmenu.nro` 和 `kaihen/` 文件，来自单独的 kaiHEN release，不在本 release 里。
+
+## 快速更新自动加载器 — Civ-Autoloader-S2
+
+![Civ-Autoloader-S2 on a Switch 2: the current save, its version, the save space and the SD footer](docs/images/Civ-Autoloader-S2.jpg)
+
+kaiHEN 已经在运行时，用这个自制软件就能替换存档。把`Civ-Autoloader-S2.nro` 复制到 Switch 2 SD 卡：
+
+```text
+/switch/Civ-Autoloader-S2.nro
+```
+
+在 hbmenu 里对 Civ VII 按住 **R**，选择这个 NRO。进入后先选择主机用户（每个用户的 Civ VII 存档是独立的；Up/Down 选择，A 确认），然后检测该用户的当前存档：
+
+- 显示 `XSTRIG.Civ7Save` 的大小，以及存档分区的可用/总空间
+- 检查 `XSSP:` autoloader 标记
+- 如果是普通 Civ VII 存档，按 A/X 写入前会**先询问是否备份**
+- 备份位置：`/Civ-Autoloader-S2/<时间戳>/XSTRIG.Civ7Save`
+- 也可以明确选择“不备份，直接写”
+- 如果已经是 autoloader 存档，不会强制备份，但可以在 Y 菜单里手工强制备份
+
+菜单：
+
+| 按键 | 作用 |
+|---|---|
+| **A** | 写入正常 autoloader 存档 |
+| **X** | 写入 manual-payload 存档（仅开发和调试） |
+| **Y** | 备份：新建、浏览、恢复、删除 |
+| **+** | 退出 |
+
+**按 A 之前不会覆盖任何文件。** 写入成功后，存档区只保留新存档；备份都在SD 卡的 `/Civ-Autoloader-S2/<时间戳>/` 目录里。关闭 NRO，正常启动 Civ VII，选择 **Load Game**。
+
+1.6.0 beta 及以后推荐用这个方式更新。下面的 ESP32 和 Switch 1 方式用于首次安装和恢复。
 
 ## 快速开始 — ESP32（推荐）
 
@@ -49,25 +80,19 @@ SD 卡里需要 `hbmenu.nro` 和 `kaihen/` 文件，来自单独的 kaiHEN relea
 从本 release 页面下载：
 
 ```text
-civ-autoloader-esp32-<version>.zip   预编译 ESP32 固件 + 刷写脚本
+Civ-Autoloader-esp32-<version>.zip   预编译 ESP32 固件 + 刷写脚本
 Civ-Autoloader-S1.nro                Switch 1 安装器
-Civ-Autoloader-S2.nro               Switch 2 图形化存档更新器（kaiHEN）
+Civ-Autoloader-S2.nro                Switch 2 图形化存档更新器（kaiHEN）
 SHA256SUMS.txt                       可选校验
 ```
 
-另外从 kaiHEN 的
-[latest release](https://github.com/SeanHeuc/kaihen/releases/latest)
-（当前 20261201.2）单独下载 kaiHEN。本 release **不再内置 kaiHEN**。
+另外从 kaiHEN 的[latest release](https://github.com/SeanHeuc/kaihen/releases/latest) 单独下载 kaiHEN。本 release **不再内置 kaiHEN**。
 
-另外需要你自己的 `prod.keys`（从你的 Switch 1 导出）。ESP32 预编译包里
-**不含任何 key**。
+另外需要你自己的 `prod.keys`（从你的 Switch 1 导出）。ESP32 预编译包里**不含任何 key**。
 
 ### 2. 准备 SD 卡
 
-解压 kaiHEN release，把它 `sdcard/` 目录里的**内容**复制到 Switch 2 SD 卡
-根目录。如果包里没有 `kaihen/bootstrap.bin`，把 kaiHEN 压缩包根目录的
-`bootstrap.bin` 复制到那里。我们的 kaiHEN 20261201.2 已经把它放在
-`sdcard/kaihen/bootstrap.bin`。
+解压 kaiHEN release，把它 `sdcard/` 目录里的**内容**复制到 Switch 2 SD 卡根目录。我们最新的 kaiHEN 包已经把 `kaihen/bootstrap.bin` 放在`sdcard/` 里，自动加载器就是从那里读的；如果包里没有这个文件，需要手工把它复制到 `/kaihen/bootstrap.bin`。
 
 SD 卡至少需要：
 
@@ -81,8 +106,7 @@ SD 卡至少需要：
 /kaihen/system.json
 ```
 
-如果使用 Switch 1 NRO，再把 `Civ-Autoloader-S1.nro` 复制到
-`/switch/Civ-Autoloader-S1.nro`。在 `Load Game` **之前**把卡插入 Switch 2。
+如果使用 Switch 1 NRO，再把 `Civ-Autoloader-S1.nro` 复制到`/switch/Civ-Autoloader-S1.nro`。在 `Load Game` **之前**把卡插入 Switch 2。
 
 ### 3. 刷写板子
 
@@ -94,22 +118,18 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
   --port /dev/cu.usbmodemXXXX
 ```
 
-脚本直接使用同目录下的镜像，不会联网下载。它会做 **full chip erase**，写入
-固件，把你的 key 写进独立的 `keys` 分区，最后重启板子。
+脚本直接使用同目录下的镜像，不会联网下载。它会做 **full chip erase**，写入固件，把你的 key 写进独立的 `keys` 分区，最后重启板子。
 
 - `--check` 只校验，不刷写。
-- Windows 用 `py -3 flash_prebuilt.py ...`，串口类似 `COM5`；不传 `--port` 时
-  esptool 会自动探测。
+- Windows 用 `py -3 flash_prebuilt.py ...`，串口类似 `COM5`；不传 `--port` 时esptool 会自动探测。
 
 刷写脚本使用 USB-JTAG 复位序列，正常情况下不需要按 BOOT 或 RESET。如果 esptool 仍然连不上：按住 **BOOT**，点一下 **RESET**，松开 **BOOT**，再跑一次。
 
 ### 4. 安装存档
 
-1. Switch 2 上启动 Civ VII，进入
-   `MULTIPLAYER -> WIRELESS -> CREATE GAME -> HOST LOBBY`，保持 lobby 打开。
+1. Switch 2 上启动 Civ VII，进入`MULTIPLAYER -> WIRELESS -> CREATE GAME -> HOST LOBBY`，保持 lobby 打开。
 2. 给板子上电（USB 供电即可），它会出现在 **N-Hole** 热点。
-3. 按一下 **BOOT**（约 50 ms 的短按，不是长按）。板子离开热点，扫描、加入
-   lobby、发送 payload，并通过 UDP 9027 传输存档。
+3. 按一下 **BOOT**（约 50 ms 的短按，不是长按）。板子离开热点，扫描、加入lobby、发送 payload，并通过 UDP 9027 传输存档。
 4. 等 console 显示：
 
    ```text
@@ -133,49 +153,11 @@ kaiHEN booted.
 Autoloader finished. You can close Civ7 now.
 ```
 
-进度条到 100% 变绿，标题显示 `finished`。关闭 Civ VII，然后在打开 Switch 1
-或 Switch 2 游戏时按住 **R**，即可进入 hbmenu。
+进度条到 100% 变绿，标题显示 `finished`。关闭 Civ VII，然后在打开 Switch 1或 Switch 2 游戏时按住 **R**，即可进入 hbmenu。
 
-## 更新存档 — Switch 2 NRO（S2）
+## 快速开始 — Civ-Autoloader-S1
 
-kaiHEN 已经在运行时，不再需要聊天漏洞或 PC 就能替换存档。把
-`Civ-Autoloader-S2.nro` 复制到 Switch 2 SD 卡：
-
-```text
-/switch/Civ-Autoloader-S2.nro
-```
-
-在 hbmenu 里对 Civ VII 按住 **R**，选择这个 NRO。进入后先选择主机用户
-（每个用户的 Civ VII 存档是独立的；Up/Down 选择，A 确认），然后检测该用户的
-当前存档：
-
-- 显示 `XSTRIG.Civ7Save` 的大小，以及存档分区的可用/总空间
-- 检查 `XSSP:` autoloader 标记
-- 如果是普通 Civ VII 存档，按 A/X 写入前会**先询问是否备份**
-- 备份位置：`/Civ-Autoloader-S2/<时间戳>/XSTRIG.Civ7Save`
-- 也可以明确选择“不备份，直接写”
-- 如果已经是 autoloader 存档，不会强制备份，但可以在 Y 菜单里手工强制备份
-
-菜单：
-
-| 按键 | 作用 |
-|---|---|
-| **A** | 写入正常 autoloader 存档 |
-| **X** | 写入 manual-payload 存档（仅开发和调试） |
-| **Y** | 备份：新建、浏览、恢复、删除 |
-| **+** | 退出 |
-
-**按 A 之前不会覆盖任何文件。** 写入成功后，存档区只保留新存档；备份都在
-SD 卡的 `/Civ-Autoloader-S2/<时间戳>/` 目录里。关闭 NRO，正常启动 Civ VII，
-选择 **Load Game**。
-
-1.6.0 beta 及以后推荐用这个方式更新。下面的 ESP32 和 Switch 1 方式用于首次
-安装和恢复。
-
-## 快速开始 — Switch 1 NRO
-
-已破解的 Switch 1 把安装器当作 homebrew 运行，所以不需要 PC，也不需要
-`prod.keys`。两台机器要靠近（仅本地无线）。
+已破解的 Switch 1 把安装器当作 homebrew 运行，所以不需要 PC，也不需要`prod.keys`。两台机器要靠近（仅本地无线）。
 
 1. 从 release 下载 `Civ-Autoloader-S1.nro`。
 2. 复制到 Switch 1 的 SD 卡：
@@ -184,8 +166,7 @@ SD 卡的 `/Civ-Autoloader-S2/<时间戳>/` 目录里。关闭 NRO，正常启�
    /switch/Civ-Autoloader-S1.nro
    ```
 
-3. 确认 **Switch 2** 的 SD 卡里有 kaiHEN 的文件（来自 kaiHEN release，不是
-   本 release）；第二阶段用的是这张卡。
+3. 确认 **Switch 2** 的 SD 卡里有 kaiHEN 的文件（来自 kaiHEN release，不是本 release）；第二阶段用的是这张卡。
 4. 从 Album 启动（applet 模式）。界面显示：
 
    ```text
@@ -198,28 +179,18 @@ SD 卡的 `/Civ-Autoloader-S2/<时间戳>/` 目录里。关闭 NRO，正常启�
 | **R** | autoloader 存档 | CivSwitchFS -> 准备 kaiHEN -> 启动 hbmenu |
 
 5. 在 Switch 2 上保持 Civ VII 无线 lobby 打开。
-6. 按 **R**。只看到一个 LDN 房间时会自动加入并安装；看到多个房间
-   时用 Up/Down 选择，按 **A**。请确认是 Civ VII 的房间。
+6. 按 **R**。只看到一个 LDN 房间时会自动加入并安装；看到多个房间时用 Up/Down 选择，按 **A**。请确认是 Civ VII 的房间。
 7. 等 `Install finished`，完全关闭 Civ VII，重新打开并 `Load Game`。
 
-如果 `ldn_mitm` 常驻，NRO 会显示提示并拒绝运行；它也会拒绝 application
-mode（按住 R 覆盖启动），除非被覆盖的标题就是 Civ VII。
+如果 `ldn_mitm` 常驻，NRO 会显示提示并拒绝运行；它也会拒绝 application mode（按住 R 覆盖启动），除非被覆盖的标题就是 Civ VII。
 
 ## 游戏 mod
 
-kaiHEN 20261128.1 以上内置 LayeredFS；推荐使用的 20261201.2 也包含。把游戏 mod 放在 SD 卡的
-`/kaihen/contents/<folder ID>/` 下，目录结构和 Atmosphère 一样：
-`romfs/`、`exefs/`、`exefs.nsp`，以及 `kaihen/exefs_patches/` 或
-`kaihen/nro_patches/` 下的 IPS patch。Switch 2 游戏用 `04` 程序 ID，最后三位
-改成 `000`；没有 Switch 2 Edition 的 Switch 1 游戏用它的 `01` title ID。
-完整目录和限制见 kaiHEN 的 `layeredfs/README.md`。
+kaiHEN 20261128.1 以上内置 LayeredFS；推荐使用的版本也包含。把游戏 mod 放在 SD 卡的`/kaihen/contents/<folder ID>/` 下，目录结构和 Atmosphère 一样：`romfs/`、`exefs/`、`exefs.nsp`，以及 `kaihen/exefs_patches/` 或`kaihen/nro_patches/` 下的 IPS patch。Switch 2 游戏用 `04` 程序 ID，最后三位改成 `000`；没有 Switch 2 Edition 的 Switch 1 游戏用它的 `01` title ID。完整目录和限制见 kaiHEN 的 `layeredfs/README.md`。
 
 ## N-Hole
 
-N-Hole 是 ESP32 的空闲状态：一个开放 Wi-Fi 热点 `192.168.4.1`，带
-Nintendo 相关域名的 DNS sinkhole 和 HTTP responder。Civ VII 会看到“网络正常”
-并保持离线可用；Switch 2 不会连上互联网。PC 也可以加入这个假 LAN，访问
-console 的服务。按一下 **BOOT** 离开 N-Hole，执行一次安装。
+N-Hole 是 ESP32 的空闲状态：一个开放 Wi-Fi 热点 `192.168.4.1`，带Nintendo 相关域名的 DNS sinkhole 和 HTTP responder。Civ VII 会看到“网络正常”并保持离线可用；Switch 2 不会连上互联网。PC 也可以加入这个假 LAN，访问console 的服务。按一下 **BOOT** 离开 N-Hole，执行一次安装。
 
 ## 故障排查
 
@@ -233,8 +204,7 @@ console 的服务。按一下 **BOOT** 离开 N-Hole，执行一次安装。
 
 ## 开发者指南
 
-从源码构建、完整架构、Linux 入口、手动 payload 模式、日志和所有内部细节都在
-[`readme_dev.zh-CN.md`](readme_dev.zh-CN.md)。常用参考：
+从源码构建、完整架构、Linux 入口、手动 payload 模式、日志和所有内部细节都在[`readme_dev.zh-CN.md`](readme_dev.zh-CN.md)。常用参考：
 
 - [`docs/build.md`](docs/build.md) — 一步步构建
 - [`docs/flashing.md`](docs/flashing.md) — 刷写与首次运行
@@ -243,5 +213,4 @@ console 的服务。按一下 **BOOT** 离开 N-Hole，执行一次安装。
 
 ## 许可证
 
-ESP32 的 LDN 传输部分是 GPL-3.0-only/AGPL-3.0；JavaScript payload 是 MIT。
-见 [`LICENSE`](LICENSE) 和 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+ESP32 的 LDN 传输部分是 GPL-3.0-only/AGPL-3.0；JavaScript payload 是 MIT。见 [`LICENSE`](LICENSE) 和 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。

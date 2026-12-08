@@ -21,5 +21,5 @@ clean:
 # two user-facing zips.
 release: build package sd-package
 	cd packages/installer/esp32 && shasum -a 256 blobs/*.bin build/esp32-ldn-civ7.bin > SHA256SUMS
-	@echo "ESP32 package: dist/civ-autoloader-esp32-*.zip"
+	@echo "ESP32 package: dist/Civ-Autoloader-esp32-*.zip"
 	@echo "SD package:    dist/civ-autoloader-sd-*.zip"

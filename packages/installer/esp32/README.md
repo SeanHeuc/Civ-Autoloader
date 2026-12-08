@@ -60,7 +60,7 @@ lets a prebuilt package be shared without console keys.
 
 ## Prebuilt package (recommended)
 
-Release builds ship as `civ-autoloader-esp32-<version>.zip`. The user only
+Release builds ship as `Civ-Autoloader-esp32-<version>.zip`. The user only
 needs Python, `esptool` and their own `prod.keys`. Unzip the package and run
 the helper from that folder:
 
@@ -79,7 +79,7 @@ To create the zip from a local build:
 
 ```sh
 python3 tools/make_package.py
-# <repo>/dist/civ-autoloader-esp32-<version>.zip
+# <repo>/dist/Civ-Autoloader-esp32-<version>.zip
 ```
 
 ## One-click build + flash
@@ -292,7 +292,7 @@ packages/installer/esp32/
     make_cfs_blob.py       optional current-session CFS blob
     make_install_blobs.py  standard save fallback
     flash_prebuilt.py      user-facing: prebuilt zip + prod.keys -> board
-    make_package.py        build dist/civ-autoloader-esp32-<version>.zip
+    make_package.py        build dist/Civ-Autoloader-esp32-<version>.zip
     udp_loader.js          the UDP channel spliced into core.js
   blobs/                   generated
 ```
