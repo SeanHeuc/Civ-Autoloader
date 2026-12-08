@@ -40,6 +40,11 @@ The ready screen offers:
 
 Nothing is written until A or X is pressed.
 
+The result screen is not a write screen: **A returns to the save menu**, so
+pressing A to acknowledge a manual X write cannot silently replace it with the
+normal autoloader image. Choose A or X again from the save menu if another
+write is wanted.
+
 ## Backup prompt
 
 If the current save is a **regular Civ VII save**, pressing A or X opens a

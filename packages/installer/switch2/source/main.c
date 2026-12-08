@@ -1252,13 +1252,12 @@ static void set_done(UiState *state, const SaveInfo *info, WriteMode mode) {
     if (mode == MODE_MANUAL) {
         set_state(state, UI_DONE, "Manual payload save written",
                   "Load Game, then send tcp-payload.js to the console IP:9026.",
-                  "Development/debug only.\n"
-                  "A writes the normal autoloader save; X writes manual again.", 1000);
+                  "Development/debug only.\nA returns to the save menu; + exits.",
+                  1000);
     } else {
         set_state(state, UI_DONE, "Autoloader save written",
                   "Launch Civ VII and choose Load Game.",
-                  "A writes it again; X writes the manual-payload save (dev/debug only).",
-                  1000);
+                  "A returns to the save menu; + exits.", 1000);
     }
 }
 
@@ -1820,7 +1819,6 @@ int main(void) {
 
         switch (state.screen) {
         case UI_READY:
-        case UI_DONE:
             if (down & (HidNpadButton_A | HidNpadButton_X | HidNpadButton_Y)) {
                 if (!have_session) {
                     if (!open_and_inspect(&context, &have_session, &info, &state,
@@ -1836,6 +1834,45 @@ int main(void) {
                 start_write_or_prompt(&context, &have_session, &info, &state,
                                       &display, &ui, MODE_MANUAL,
                                       &selected_uid, &pending_mode);
+            } else if (down & HidNpadButton_Y) {
+                if (show_backups(&backups, &state, &display, &ui, -1,
+                                 action_error, sizeof(action_error))) {
+                    refresh_footer_storage(&state, &backups);
+                    present(&display, &ui, &state);
+                }
+            } else if (down & HidNpadButton_B) {
+                refresh_footer_storage(&state, &backups);
+                const int current = user_index_for_uid(&users, &selected_uid);
+                if (ui_select_user(&state, &users, &display, &ui, &pad, current)) {
+                    if (have_session) {
+                        save_context_close(&context);
+                        have_session = false;
+                    }
+                    selected_uid = users.entries[state.user_selected].uid;
+                    snprintf(state.user_name, sizeof(state.user_name), "%s",
+                             users.entries[state.user_selected].name);
+                    open_and_inspect(&context, &have_session, &info, &state,
+                                     &display, &ui, &selected_uid);
+                } else {
+                    set_ready(&state, &info);
+                    present(&display, &ui, &state);
+                }
+            }
+            break;
+
+        case UI_DONE:
+            // The result screen is not a write screen. In particular, A must
+            // not silently overwrite a manual payload save with the normal
+            // autoloader image: the old shared handler did exactly that when
+            // the user pressed A to acknowledge the result.
+            if (down & HidNpadButton_A) {
+                if (!have_session) {
+                    if (!open_and_inspect(&context, &have_session, &info, &state,
+                                          &display, &ui, &selected_uid))
+                        break;
+                }
+                set_ready(&state, &info);
+                present(&display, &ui, &state);
             } else if (down & HidNpadButton_Y) {
                 if (show_backups(&backups, &state, &display, &ui, -1,
                                  action_error, sizeof(action_error))) {
