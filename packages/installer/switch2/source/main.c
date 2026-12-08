@@ -178,7 +178,6 @@ static bool contains_bytes(const u8 *haystack, size_t haystack_size, const char 
 // stage as hex after "XSSP:0:", so the version and the mode can be read by
 // decoding a few hundred bytes; nothing has to be inflated.
 #define SAVE_MARKER_PREFIX "civ-autoloader-save v="
-#define SAVE_MARKER_MIN_VERSION 16000
 #define SAVE_MARKER_DECODE_LIMIT 1024
 
 typedef struct {
@@ -1243,8 +1242,12 @@ static Result backup_list_load(BackupList *list, char *error, size_t error_size)
         if (marker_state == 2) {
             entry->version_known = true;
             snprintf(entry->version, sizeof(entry->version), "%s", marker.version);
-            snprintf(entry->mode, sizeof(entry->mode), "%s",
-                     marker.mode_known ? (marker.manual ? "manual" : "normal") : "autoloader");
+            // Only the manual payload is worth naming; the normal save is the
+            // default and needs no word.
+            if (marker.mode_known && marker.manual)
+                snprintf(entry->mode, sizeof(entry->mode), "manual mode");
+            else
+                entry->mode[0] = 0;
         } else if (marker_state == 1) {
             entry->version_known = false;
             snprintf(entry->version, sizeof(entry->version), "unknown");
@@ -1399,12 +1402,10 @@ static void set_ready(UiState *state, const SaveInfo *info) {
     if (info->autoloader) {
         char version[160];
         if (info->version_known) {
-            snprintf(version, sizeof(version), " · %s · %s · %s", info->version,
-                     info->mode_known
-                         ? (info->mode_manual ? "manual" : "normal")
-                         : "autoloader",
-                     info->version_number >= SAVE_MARKER_MIN_VERSION
-                         ? ">=1.6.0b" : "<1.6.0b");
+            // The normal save is the default and needs no word; only the
+            // manual payload is named.
+            snprintf(version, sizeof(version), " · %s%s", info->version,
+                     info->mode_known && info->mode_manual ? " · manual mode" : "");
         } else {
             snprintf(version, sizeof(version), " · version unknown");
         }
@@ -1450,11 +1451,9 @@ static void set_done(UiState *state, const SaveInfo *info, WriteMode mode) {
 
     char note[256];
     if (info->version_known) {
-        snprintf(note, sizeof(note), "Version %s · %s\nA returns to the save menu; + exits.",
+        snprintf(note, sizeof(note), "Version %s%s\nA returns to the save menu; + exits.",
                  info->version,
-                 info->mode_known
-                     ? (info->mode_manual ? "manual payload" : "normal")
-                     : "autoloader");
+                 info->mode_known && info->mode_manual ? " · manual mode" : "");
     } else {
         snprintf(note, sizeof(note), "A returns to the save menu; + exits.");
     }
@@ -2192,13 +2191,18 @@ int main(void) {
                     pending_backup = state.backup_selected - 1;
                     const BackupEntry *backup = &backups.entries[pending_backup];
                     char detail[256];
-                    if (backup->version_known)
-                        snprintf(detail, sizeof(detail), "%s · %s · %s · %s",
-                                 backup->when, backup->version, backup->mode,
-                                 backup->size);
-                    else
+                    if (backup->version_known) {
+                        if (backup->mode[0])
+                            snprintf(detail, sizeof(detail), "%s · %s · %s · %s",
+                                     backup->when, backup->version, backup->mode,
+                                     backup->size);
+                        else
+                            snprintf(detail, sizeof(detail), "%s · %s · %s",
+                                     backup->when, backup->version, backup->size);
+                    } else {
                         snprintf(detail, sizeof(detail), "%s · %s · %s",
                                  backup->when, backup->mode, backup->size);
+                    }
                     set_state(&state, UI_CONFIRM_RESTORE, "Restore this backup?",
                               detail, "This replaces the current Civ VII save.",
                               0);
