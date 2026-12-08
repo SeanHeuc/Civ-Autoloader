@@ -41,7 +41,7 @@ NEEDED = [
 IMAGES = [
     ("0x0", "bootloader.bin"),
     ("0x8000", "partition-table.bin"),
-    ("0x10000", "civ-autoloader-esp32.bin"),
+    ("0x10000", "Civ-Autoloader-esp32.bin"),
     ("0x110000", "blob_tpl.bin"),
     ("0x290000", "blob_apply.bin"),
 ]

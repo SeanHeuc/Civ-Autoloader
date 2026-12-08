@@ -34,7 +34,7 @@ APACHE = os.path.join(ROOT, "LICENSE-APACHE-2.0.txt")
 IMAGES = [
     ("build/bootloader/bootloader.bin", "bootloader.bin"),
     ("build/partition_table/partition-table.bin", "partition-table.bin"),
-    ("build/esp32-ldn-civ7.bin", "civ-autoloader-esp32.bin"),
+    ("build/esp32-ldn-civ7.bin", "Civ-Autoloader-esp32.bin"),
     ("blobs/blob_tpl.bin", "blob_tpl.bin"),
     ("blobs/blob_apply.bin", "blob_apply.bin"),
 ]
@@ -62,7 +62,7 @@ def sha256(path: str) -> str:
 
 
 def readme_text(name: str) -> str:
-    return f"""civ-autoloader ESP32 prebuilt firmware
+    return f"""Civ-Autoloader ESP32 prebuilt firmware
 Package: {name}
 
 This package contains the firmware images and a flash helper. It does NOT
@@ -106,7 +106,7 @@ def main() -> int:
     ap.add_argument("--out", default=os.path.join(PROJECT, "dist"))
     args = ap.parse_args()
 
-    name = "civ-autoloader-esp32-" + version()
+    name = "Civ-Autoloader-esp32-" + version()
     staging = tempfile.mkdtemp(prefix="civ-autoloader-package-")
     folder = os.path.join(staging, name)
     os.makedirs(os.path.join(folder, "LICENSES"))
