@@ -92,7 +92,7 @@ SHA256SUMS.txt                       可选校验
 
 ### 2. 准备 SD 卡
 
-解压 kaiHEN release，把它 `sdcard/` 目录里的**内容**复制到 Switch 2 SD 卡根目录。我们最新的 kaiHEN 包已经把 `kaihen/bootstrap.bin` 放在`sdcard/` 里，自动加载器就是从那里读的；如果包里没有这个文件，需要手工把它复制到 `/kaihen/bootstrap.bin`。
+解压 kaiHEN release，把它 `sdcard/` 目录里的**内容**复制到 Switch 2 SD 卡根目录。我们的 kaiHEN fork 把 `bootstrap.bin` 放在 `sdcard/kaihen/bootstrap.bin`，自动加载器就是从那里读的；上游 kaiHEN 把这个文件放在压缩包根目录，需要把它复制到卡上的 `kaihen/bootstrap.bin`。
 
 SD 卡至少需要：
 

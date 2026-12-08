@@ -79,7 +79,7 @@ You also need your own `prod.keys` (dumped from your Switch 1). The ESP32 packag
 
 ### 2. Prepare the SD card
 
-Unzip the kaiHEN release and copy the **contents of its `sdcard/` folder** to the root of the Switch 2 SD card. Our latest kaiHEN package includes `kaihen/bootstrap.bin` under `sdcard/`, which is where the autoloader reads it; a package that does not include it needs the file copied to `/kaihen/bootstrap.bin` by hand.
+Unzip the kaiHEN release and copy the **contents of its `sdcard/` folder** to the root of the Switch 2 SD card. Our kaiHEN fork ships `bootstrap.bin` at `sdcard/kaihen/bootstrap.bin`, which is where the autoloader reads it; the upstream kaiHEN keeps that file at the zip root, so copy it to `kaihen/bootstrap.bin` on the card.
 
 The SD card needs at least:
 
