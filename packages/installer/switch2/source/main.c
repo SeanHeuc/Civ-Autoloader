@@ -255,8 +255,12 @@ static void save_context_close(SaveContext *context) {
 }
 
 static void civ7_save_limits(u64 *save_size, u64 *journal_size, u64 *owner_id) {
+    // Civ VII creates account save data with a 64 MiB container and a 32 MiB
+    // journal. The NACP normally carries these values; the journal fallback
+    // matters because a zero-journal container is not what the game mounts
+    // when it creates the save data itself.
     *save_size = 64ULL * 1024 * 1024;
-    *journal_size = 0;
+    *journal_size = 32ULL * 1024 * 1024;
     *owner_id = CIV7_TITLE_ID;
 
     if (R_FAILED(nsInitialize()))
@@ -277,6 +281,8 @@ static void civ7_save_limits(u64 *save_size, u64 *journal_size, u64 *owner_id) {
             *journal_size = control.nacp.user_account_save_data_journal_size;
         else if (control.nacp.user_account_save_data_journal_size_max)
             *journal_size = control.nacp.user_account_save_data_journal_size_max;
+        if (*journal_size == 0)
+            *journal_size = 32ULL * 1024 * 1024;
 
         if (control.nacp.save_data_owner_id)
             *owner_id = control.nacp.save_data_owner_id;
@@ -1362,15 +1368,30 @@ static void run_action(SaveContext *context, bool *have_session, SaveInfo *info,
         return;
     }
 
-    SaveInfo updated = *info;
+    SaveInfo updated = {0};
     char inspect_error[256] = {0};
-    if (R_FAILED(inspect_save(context, &updated, inspect_error, sizeof(inspect_error)))) {
-        updated = *info;
-        updated.exists = true;
-        updated.autoloader = true;
-        updated.manual = mode == MODE_MANUAL;
-        updated.size = image_size;
+    Result verify_rc = inspect_save(context, &updated, inspect_error,
+                                    sizeof(inspect_error));
+    const bool mode_matches = updated.manual == (mode == MODE_MANUAL);
+    if (R_FAILED(verify_rc) || !updated.exists || !updated.autoloader ||
+        updated.size != image_size || !mode_matches) {
+        char detail[384];
+        if (R_FAILED(verify_rc)) {
+            snprintf(detail, sizeof(detail),
+                     "The save was written but could not be read back.\n%s",
+                     inspect_error);
+        } else {
+            snprintf(detail, sizeof(detail),
+                     "The save on the FS does not match the image just written.\n"
+                     "size=%llu expected=%u autoloader=%d manual=%d",
+                     (unsigned long long)updated.size, (unsigned)image_size,
+                     updated.autoloader ? 1 : 0, updated.manual ? 1 : 0);
+        }
+        set_error(state, "Save verification failed", detail);
+        present(display, ui, state);
+        return;
     }
+
     *info = updated;
     set_done(state, info, mode);
     present(display, ui, state);
