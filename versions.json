@@ -20,7 +20,7 @@
         "src/core/visuals.mjs"
       ],
       "local_branch": "main",
-      "local_commit": "ad5eb6231dd918a69c49df51f6f528ca3dbb5e6b"
+      "local_commit": "0a6aa2c"
     },
     "kaihen": {
       "url": "https://github.com/SeanHeuc/kaihen",
@@ -41,7 +41,7 @@
         "hen/tests/config_test.cpp"
       ],
       "local_branch": "20261208.1",
-      "local_commit": "3a1ed8170868a475b33eea1cf96e2e95c586356e"
+      "local_commit": "4145d5a"
     }
   }
 }
