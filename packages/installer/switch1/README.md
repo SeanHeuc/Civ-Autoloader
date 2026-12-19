@@ -52,7 +52,7 @@ fallback if it is absent.
 
 ```text
 /hbmenu.nro
-/kaihen/bootstrap.bin
+/kaihen/bin/bootstrap.bin   (or /kaihen/bootstrap.bin)
 /kaihen/bin/hen/main
 /kaihen/bin/game/main
 /licenses/...

@@ -237,15 +237,15 @@ then insert the card into the console before starting:
 
 ```text
 /hbmenu.nro
-/kaihen/bootstrap.bin
+/kaihen/bin/bootstrap.bin   (or /kaihen/bootstrap.bin)
 /kaihen/bin/ro/main
 /kaihen/bin/hen/main
 /kaihen/bin/game/main
 /licenses/...
 ```
 
-The save checks `/hbmenu.nro`, `/kaihen/bootstrap.bin`,
-`/kaihen/bin/hen/main`, and `/kaihen/bin/game/main`. If a file is missing, the
+The save checks `/hbmenu.nro`, `/kaihen/bin/bootstrap.bin` (or
+`/kaihen/bootstrap.bin`), `/kaihen/bin/hen/main`, and `/kaihen/bin/game/main`. If a file is missing, the
 console reports it and keeps the FS bridge alive. It does not write to the
 card before kaiHEN starts.
 

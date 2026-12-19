@@ -58,7 +58,7 @@ The card must contain:
 
 ```text
 /hbmenu.nro
-/kaihen/bootstrap.bin
+/kaihen/bin/bootstrap.bin   (or /kaihen/bootstrap.bin)
 /kaihen/bin/game/main
 /kaihen/bin/hen/main
 /kaihen/bin/ro/main

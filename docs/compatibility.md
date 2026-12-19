@@ -13,10 +13,12 @@ recommended combination is our [kaiHEN latest](https://github.com/SeanHeuc/kaihe
 
 kaiHEN is **not bundled** with Civ-Autoloader. Download it separately and copy
 its `sdcard/` contents to the SD card. The autoloader needs
-`/kaihen/bootstrap.bin`, `/kaihen/bin/hen/main`, `/kaihen/bin/ro/main` and
-`/kaihen/bin/game/main`; the kaiHEN release provides them. Our kaiHEN fork
-ships `bootstrap.bin` inside `sdcard/kaihen/`; the upstream kaiHEN keeps it at
-the zip root, so copy it to `kaihen/bootstrap.bin` on the card.
+`/kaihen/bin/bootstrap.bin` (or the fallback `/kaihen/bootstrap.bin`),
+`/kaihen/bin/hen/main`, `/kaihen/bin/ro/main` and `/kaihen/bin/game/main`; the
+kaiHEN release provides them. Newer builds of our kaiHEN fork ship
+`bootstrap.bin` inside `sdcard/kaihen/bin/`; releases up to 20261208.1 and the
+upstream kaiHEN keep it at `kaihen/bootstrap.bin` (copy it there if the
+package places it at the zip root).
 
 ## Other firmware
 
