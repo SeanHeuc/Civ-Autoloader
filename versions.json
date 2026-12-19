@@ -26,7 +26,7 @@
       "url": "https://github.com/SeanHeuc/kaihen",
       "minimum_release": "20261127.1",
       "recommended_release_url": "https://github.com/SeanHeuc/kaihen/releases/latest",
-      "base_commit": "75a072bef5a611182dba22a8612d200f64edc55f",
+      "base_commit": "4ca9fe75f0c78b7e466dde5873c30b976a9fd130",
       "patches": [
         "README.md",
         "common/sd_writer.cpp",
@@ -35,13 +35,17 @@
         "hen/source/config.cpp",
         "hen/source/config.hpp",
         "hen/source/game_arm.cpp",
+        "hen/source/game_trace.hpp",
         "hen/source/log.cpp",
         "hen/source/log.hpp",
         "hen/source/server.cpp",
-        "hen/tests/config_test.cpp"
+        "hen/tests/config_test.cpp",
+        "layeredfs/Makefile",
+        "release/Makefile",
+        "release/notes.sh"
       ],
-      "local_branch": "20261208.1",
-      "local_commit": "4145d5a"
+      "local_branch": "20261219.1",
+      "local_commit": "65f666d"
     }
   }
 }
