@@ -69,6 +69,7 @@ This package contains the firmware images and a flash helper. It does NOT
 contain prod.keys.
 
 Requirements
+  - an ESP32-S3 board with at least 4 MB flash (PSRAM is optional and unused)
   - Python 3.10+
   - esptool:  python3 -m pip install esptool
   - a USB-C data cable and the board's USB-Serial/JTAG port

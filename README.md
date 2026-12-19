@@ -26,7 +26,7 @@ Stage 2 — autoload (once per boot)
 
 | Entry | Host | Status |
 |---|---|---|
-| **ESP32-S3** |  ESP32-S3 N16R8 board | full auto, offline, with N-Hole support |
+| **ESP32-S3** | ESP32-S3 board (4 MB+ flash) | full auto, offline, with N-Hole support |
 | **Civ-Autoloader-S1** | second S1 console | Any Switch 1 runs homebrew |
 | **Civ-Autoloader-S2** | current S2 with kaiHEN booted | Easily updates autoloader |
 | **Linux PC** | Linux + Wi-Fi radio |  Linux LDN tested |

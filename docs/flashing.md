@@ -39,7 +39,7 @@ then stalls in a repair loop. The board resets after flashing.
 
 The keys are written to the `keys` partition, not compiled into the app.
 `tools/build_and_flash.py` generates `blobs/keys.bin` from `--keys` and flashes
-it at `0x510000`. `tools/flash.py --all` does the same; add `--no-erase` only
+it at `0x390000`. `tools/flash.py --all` does the same; add `--no-erase` only
 for an incremental write of an already-erased board.
 
 The `keys` partition is part of the partition table. A plain `flash.py` run

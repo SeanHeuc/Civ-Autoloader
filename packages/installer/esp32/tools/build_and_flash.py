@@ -34,7 +34,8 @@ BLOBS = os.path.join(ROOT, "blobs")
 APP_OFF = 0x10000
 TPL_OFF = 0x110000
 APPLY_OFF = 0x290000
-KEYS_OFF = 0x510000
+KEYS_OFF = 0x390000
+FLASH_SIZE = "4MB"
 
 
 def run(cmd, **kw):
@@ -167,7 +168,7 @@ def main() -> int:
         print("full chip erase (use --no-erase to skip)")
         run(esptool + ["erase-flash"])
     run(esptool + ["write-flash", "--flash-mode", "dio", "--flash-freq", "80m",
-                   "--flash-size", "16MB",
+                   "--flash-size", FLASH_SIZE,
                    "0x0", images[0],
                    "0x8000", images[1],
                    hex(APP_OFF), images[2],

@@ -26,7 +26,7 @@ Switch 2 上的 **Civilization VII** 自动加载器。一台主机加入游戏�
 
 | 入口 | 主机 | 状态 |
 |---|---|---|
-| **ESP32-S3** | ESP32-S3 N16R8 板 | 全自动、离线、支持 N-Hole |
+| **ESP32-S3** | ESP32-S3 板（4 MB 以上 flash） | 全自动、离线、支持 N-Hole |
 | **Civ-Autoloader-S1** | 第二台 S1 主机 | 任何能跑自制软件的 Switch 1 |
 | **Civ-Autoloader-S2** | 当前已启动 kaiHEN 的 S2 | 轻松更新自动加载器 |
 | **Linux PC** | Linux + Wi-Fi 网卡 | Linux LDN 已测试 |

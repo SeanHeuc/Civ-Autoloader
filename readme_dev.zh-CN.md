@@ -70,17 +70,20 @@ LDN 协议；1.3 beta NRO 使用同一条链，1.3 构建正在测试。
 |---|---|
 | 主机 | Switch 2，固件 **23.0.1** |
 | 游戏 | Civilization VII **1.0.0 实体卡带** |
-| 入口主机 | 一块 ESP32-S3（16 MB flash），**或** 一台已破解的 Switch 1，**或** 一台带 Wi-Fi 网卡的 Linux |
+| 入口主机 | 一块 ESP32-S3（4 MB 以上 flash），**或** 一台已破解的 Switch 1，**或** 一台带 Wi-Fi 网卡的 Linux |
 | 密钥 | 你自己的 `prod.keys`（仅 ESP32 和 Linux 需要；NRO 不需要） |
 | SD 卡 | 推荐 **microSD Express**；普通 microSD 也可以用。固件支持的话用 exFAT，否则 FAT32。 |
 
 kaiHEN 需要 SD 卡（`hbmenu.nro`、`kaihen/`）。没有 SD 卡时 FS 阶段仍会完成，
 但 kaiHEN 准备阶段会停下，并在屏幕上提示缺少哪些文件。
 
-ESP32 固件是为 **16 MB flash 的 ESP32-S3** 构建的。PSRAM 是关闭的，所以模块上的
-R8/R2 PSRAM 不会被使用；任何 16 MB flash 的 S3 模块都够用。当前构建不支持
-8 MB 和 4 MB 模块；它们需要用不同的 flash 大小重新构建（4 MB 还需要更小的
-分区表）。**不支持 ESP32-S2**：固件目标是 S3，而且 S2 没有 USB Serial/JTAG
+ESP32 固件使用紧凑分区布局，可以放进 **4 MB flash**，因此同一个固件镜像可运行在
+任何拥有 4 MB 或以上四线 SPI flash 的 ESP32-S3 模块上（例如 ESP32-S3-WROOM-1/1U
+的 N4、N8、N16，以及带 R2/R8 PSRAM 的版本）。PSRAM 关闭且未使用，所以 R2/R8
+模块和没有 PSRAM 的模块表现相同。板子需要引出 GPIO0 的 BOOT 按键和原生
+USB-Serial/JTAG 端口（`usb-reset` 刷写和 console 使用该端口）；只有 UART 桥接芯片的
+板子需要另外的 console 构建。八线 flash 的模块（如 ESP32-S3-WROOM-2）不在此构建
+覆盖范围内。**不支持 ESP32-S2**：固件目标是 S3，而且 S2 没有 USB Serial/JTAG
 console，只有单核。
 
 ## 快速开始 — ESP32

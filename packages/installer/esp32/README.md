@@ -47,7 +47,7 @@ the local-wireless link.
 
 | Item | Value |
 |---|---|
-| Board | ESP32-S3, **16 MB flash** (4 MB works if you shrink the storage partition) |
+| Board | ESP32-S3 with **4 MB or more flash** (compact layout; PSRAM optional and unused) |
 | Toolchain | ESP-IDF **v6.1** |
 | Host tools | Node.js (for `terser`), Python 3.10+ |
 | Console | Switch 2, Civ VII **1.0.0 physical cartridge** (Switch 1 edition) |
@@ -72,7 +72,7 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys \
 
 The script uses the images next to it; it does not download anything. It
 validates the package and keys, erases the chip, writes all images plus a
-CRC-checked `keys.bin` at `0x510000`, and resets the board. Use `--check` to
+CRC-checked `keys.bin` at `0x390000`, and resets the board. Use `--check` to
 validate without flashing and `--no-erase` only for an already-erased board.
 
 To create the zip from a local build:
@@ -275,7 +275,7 @@ scan LDN advertisements (channels 1/6/11)
 ```text
 packages/installer/esp32/
   CMakeLists.txt
-  partitions.csv           app 1 MB + 4 MB storage + 256-byte keys
+  partitions.csv           app 1 MB + 2.5 MB storage + 256-byte keys (fits 4 MB)
   sdkconfig.defaults
   main/
     main.c                 scan/associate/auth/IP, drives civ7 + installer; BOOT/run loop

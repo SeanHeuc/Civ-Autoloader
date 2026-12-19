@@ -74,7 +74,7 @@ time. The Switch 1 NRO uses the same save and the same protocol over LDN; the
 |---|---|
 | Console | Switch 2, firmware **23.0.1** |
 | Game | Civilization VII **1.0.0 physical cartridge** |
-| Host | an ESP32-S3 (16 MB flash), **or** a Switch 1 with homebrew, **or** Linux with a Wi-Fi radio |
+| Host | an ESP32-S3 (4 MB or more flash), **or** a Switch 1 with homebrew, **or** Linux with a Wi-Fi radio |
 | Keys | your own `prod.keys` (ESP32 and Linux only; the NRO does not need them) |
 | SD card | **microSD Express** recommended; microSD also works. Use exFAT if the firmware supports it, otherwise FAT32. |
 
@@ -82,12 +82,15 @@ The SD card is required for kaiHEN (`hbmenu.nro`, `kaihen/`). Without it the
 FS stage still completes, but kaiHEN preparation stops with an on-screen
 message that names the missing files.
 
-The ESP32 firmware is built for the **ESP32-S3 with 16 MB flash**. PSRAM is
-disabled, so the R8/R2 PSRAM on the module is unused; any 16 MB flash S3
-module is sufficient. 8 MB and 4 MB modules are not supported by the current
-build; they would need a rebuild with a different flash size (and, for 4 MB, a
-smaller partition table). **ESP32-S2 is not supported**: the firmware targets
-the S3, and the S2 has no USB Serial/JTAG console and only one core.
+The ESP32 firmware uses a compact partition layout that fits **4 MB flash**, so
+the same image runs on any ESP32-S3 module with 4 MB or more quad SPI flash
+(for example ESP32-S3-WROOM-1/1U N4, N8, N16, and their R2/R8 PSRAM variants).
+PSRAM is disabled and unused, so R2/R8 modules behave like PSRAM-less modules.
+The board needs the BOOT button on GPIO0 and the native USB-Serial/JTAG port
+(the console/port the `usb-reset` flasher uses); boards with only a UART bridge
+need a different console build. Octal-flash modules such as ESP32-S3-WROOM-2
+are not covered by this build. **ESP32-S2 is not supported**: the firmware
+targets the S3, and the S2 has no USB Serial/JTAG console and only one core.
 
 ## Quick start — ESP32
 

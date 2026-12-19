@@ -38,7 +38,7 @@ static const char *TAG = "install";
 #define TPL_REGION (APPLY_OFF - TPL_OFF)
 #define APPLY_REGION (CFS_OFF - APPLY_OFF)
 #define CFS_REGION (LOADERJS_OFF - CFS_OFF)
-#define STORAGE_SIZE 0x400000
+#define STORAGE_SIZE 0x280000
 #define LOADER_REGION (STORAGE_SIZE - LOADERJS_OFF)
 
 static const esp_partition_t *s_part;

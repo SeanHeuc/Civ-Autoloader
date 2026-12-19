@@ -45,7 +45,7 @@ IMAGES = [
     ("0x110000", "blob_tpl.bin"),
     ("0x290000", "blob_apply.bin"),
 ]
-KEYS_OFFSET = "0x510000"
+KEYS_OFFSET = "0x390000"
 
 
 def load_keys(path: str) -> dict[str, bytes]:
@@ -243,7 +243,7 @@ def main() -> int:
         "--flash-freq",
         "80m",
         "--flash-size",
-        "16MB",
+        "4MB",
     ]
     for address, path in images:
         write += [address, path]

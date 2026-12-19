@@ -46,7 +46,7 @@ TARGETS_ALL = [
     ("0x0", "build/bootloader/bootloader.bin"),
     ("0x8000", "build/partition_table/partition-table.bin"),
     ("0x110000", "blobs/blob_tpl.bin"),
-    ("0x510000", "blobs/keys.bin"),
+    ("0x390000", "blobs/keys.bin"),
 ]
 
 
@@ -115,7 +115,7 @@ def flash(address: str, path: str, attempts: int = 4) -> bool:
         "--chip", "esp32s3", "-p", PORT,
         "-b", "115200", "--before", "default-reset", "--after", "hard-reset",
         "--connect-attempts", "3", "write-flash",
-        "--flash-mode", "dio", "--flash-freq", "80m", "--flash-size", "16MB",
+        "--flash-mode", "dio", "--flash-freq", "80m", "--flash-size", "4MB",
         address, full,
     ]
     for attempt in range(1, attempts + 1):

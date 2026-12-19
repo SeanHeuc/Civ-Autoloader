@@ -34,11 +34,12 @@ ROOT = os.path.dirname(HERE)
 PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(ROOT)))
 CFS = os.path.join(PROJECT, "third_party", "CivSwitchFS")
 BLOBS = os.path.join(ROOT, "blobs")
-# The firmware writes the blobs at fixed offsets:
-#   TPL_OFF 0x000000, APPLY_OFF 0x180000, CFS_OFF 0x1D0000, LOADERJS_OFF 0x240000.
-# The encoded blob (including its u32 length) must fit its own region.
-# APPLY grew to 0x50000 when the 1.6.0 bootstrap crossed 0x40000; CFS and
-# LOADERJS moved up by 0x10000 to make room and keep every region disjoint.
+# The firmware writes the blobs at fixed offsets inside the 0x280000 `storage`
+# partition: TPL_OFF 0x000000, APPLY_OFF 0x180000, CFS_OFF 0x1D0000,
+# LOADERJS_OFF 0x240000. The encoded blob (including its u32 length) must fit
+# its own region. APPLY grew to 0x50000 when the 1.6.0 bootstrap crossed
+# 0x40000; CFS and LOADERJS moved up by 0x10000 to make room and keep every
+# region disjoint. The compact layout fits 4 MB flash modules.
 MAX_TEMPLATE_ENCODED = 0x180000 - 4
 MAX_BOOTSTRAP_ENCODED = 0x50000 - 4
 
