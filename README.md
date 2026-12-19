@@ -19,6 +19,9 @@ Stage 2 — autoload (once per boot)
     -> hold R on a Switch 1 or Switch 2 game to open hbmenu
 ```
 
+> [!WARNING]
+> CivSwitchFS exploits a shared filesystem service and carries a small brick risk. Read [`BRICK_RISKS.md`](BRICK_RISKS.md) before running it, especially the hard-reboot instructions for `STATE IS UNSAFE` and `STATE IS UNKNOWN`.
+
 ## Supported Installer
 
 | Entry | Host | Status |
@@ -197,6 +200,7 @@ Building from source, the full architecture, the Linux entry, manual payload mod
 - [`docs/flashing.md`](docs/flashing.md) — flashing and first run
 - [`docs/compatibility.md`](docs/compatibility.md) — supported firmware
 - [`docs/architecture.md`](docs/architecture.md) — two-stage flow
+- [`BRICK_RISKS.md`](BRICK_RISKS.md) — exploit risks and hard-reboot rules
 
 ## Standing on the shoulders of giants
 

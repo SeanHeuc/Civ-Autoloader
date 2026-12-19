@@ -19,6 +19,9 @@ Switch 2 上的 **Civilization VII** 自动加载器。一台主机加入游戏�
     -> 在 Switch 1 或 Switch 2 游戏上按住 R 打开 hbmenu
 ```
 
+> [!WARNING]
+> CivSwitchFS 利用的是共享文件系统服务，存在小概率变砖风险。运行前请阅读 [`BRICK_RISKS.md`](BRICK_RISKS.md)，尤其是 `STATE IS UNSAFE` 和 `STATE IS UNKNOWN` 时的硬重启说明。
+
 ## 支持的安装方式
 
 | 入口 | 主机 | 状态 |
@@ -210,6 +213,7 @@ N-Hole 是 ESP32 的空闲状态：一个开放 Wi-Fi 热点 `192.168.4.1`，带
 - [`docs/flashing.md`](docs/flashing.md) — 刷写与首次运行
 - [`docs/compatibility.md`](docs/compatibility.md) — 支持的固件
 - [`docs/architecture.md`](docs/architecture.md) — 两阶段流程
+- [`BRICK_RISKS.md`](BRICK_RISKS.md) — 漏洞风险与硬重启规则
 
 ## 许可证
 
