@@ -17,6 +17,12 @@ most of them fail without any error at build time.
   debug. Upstream emits bare strings, and this pipeline treats an unmarked line
   as developer detail, so without the tagging every stage line would reach the
   socket and none would reach the screen.
+- `autoloader-fs.mjs` converts a dedicated clone of the save filesystem for
+  donor capture and keeps it open. Never call `ConvertToDomain` on the shared
+  `savedHandle`: a converted session rejects plain path commands, so the final
+  `/hole` delete/commit returns `0x25A0B` and forces the `/hole` fallback.
+  Upstream and the reference chains likewise keep a separate converted donor
+  session and use a fresh save clone for cleanup.
 
 ## Functions upstream deletes but the overlay uses
 
