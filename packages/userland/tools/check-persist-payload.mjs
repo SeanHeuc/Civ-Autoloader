@@ -34,17 +34,37 @@ function check(name, condition, detail) {
     console.log(`  FAIL  ${name}${detail ? " -- " + detail : ""}`);
 }
 
-// The stage is base64(deflate(script)) inside an eval; decode it the same way
-// the console does rather than searching the compressed bytes.
+// The stage is base64(deflate(script)) (older builds) or Z85(deflate(script))
+// (current builds) inside an eval; decode it the same way the console does
+// rather than searching the compressed bytes.
 const stagePath = path.join(CFS, "dist", "persist", "standalone.js");
 const stage = readFileSync(stagePath, "utf8");
-const literal = stage.match(/B64\(("(?:[^"\\]|\\.)*")\)/);
+const z85Literal = stage.match(/Z85\(("(?:[^"\\]|\\.)*")\)/);
+const b64Literal = stage.match(/B64\(("(?:[^"\\]|\\.)*")\)/);
+const literal = z85Literal || b64Literal;
 if (!literal) {
     console.log("E: no payload literal in standalone.js -- run the persist build");
     process.exit(1);
 }
-const script = inflateRawSync(Buffer.from(JSON.parse(literal[1]), "base64"))
-    .toString("ascii");
+let compressed;
+if (z85Literal) {
+    const Z85_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!/*?_,>()[]{}@%$#";
+    const map = {};
+    for (let i = 0; i < 85; i++) map[Z85_ALPHABET[i]] = i;
+    const encoded = JSON.parse(z85Literal[1]);
+    const bytes = [];
+    for (let i = 0; i < encoded.length; i += 5) {
+        let value = (((map[encoded[i]] * 85 + map[encoded[i + 1]]) * 85 +
+            map[encoded[i + 2]]) * 85 + map[encoded[i + 3]]) * 85 +
+            map[encoded[i + 4]];
+        bytes.push(value >>> 24 & 255, value >>> 16 & 255,
+            value >>> 8 & 255, value & 255);
+    }
+    compressed = Buffer.from(bytes);
+} else {
+    compressed = Buffer.from(JSON.parse(b64Literal[1]), "base64");
+}
+const script = inflateRawSync(compressed).toString("ascii");
 
 console.log(`payload: ${script.length} bytes\n`);
 

@@ -54,8 +54,13 @@ if (!api) {
     console.error("the payload does not build a __CIVSWITCH_CORE_API__ object");
     process.exit(2);
 }
-const provided = new Set(
-    [...api[1].matchAll(/"([A-Za-z_$][\w$]*)"\s*:/g)].map(m => m[1]));
+// The payload may be minified, where {name: name} becomes {name}; accept both
+// the quoted-key and shorthand forms.
+const provided = new Set();
+for (const part of api[1].split(",")) {
+    const key = part.split(":")[0].trim().replace(/^["']|["']$/g, "");
+    if (/^[A-Za-z_$][\w$]*$/.test(key)) provided.add(key);
+}
 
 console.log(`payload: ${path.relative(PROJECT, payloadPath)}`);
 console.log(`core API entries: ${provided.size}\n`);

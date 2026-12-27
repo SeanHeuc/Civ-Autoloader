@@ -79,6 +79,36 @@ outside this repository.
 
 ## Upstream sync log
 
+### 2026-12-27 — CivSwitchFS `b933977` (Ultima Fury)
+
+Merged `upstream/main` `b933977` into `1.7.0` (`0e0e823`). Brings the resident
+VM, worker pool, deterministic fixed `0x670` shot, new wave geometry, Z85 stage
+encoding and save-trigger update, and the new host tests. Conflict files:
+`persist/core.js`, `src/core.js`, `src/core/logger.mjs`,
+`tools/persist-build.mjs`, `tools/test-log-split.mjs`.
+
+Kept our side where it owns the overlay:
+
+- `src/core/steps/promotion.mjs`: restored the `onElevated` hook and the
+  unverified/compare memory helpers the overlay uses; upstream removed them.
+- `src/core.js`: kept the autoloader panel hook, cleanup verdict and verbose
+  success lines; dropped the obsolete shot-plan block.
+- `src/core/logger.mjs`: kept producer-level level tagging and frame milestones.
+- `persist/core.js`: kept panel injection; upstream's lazyLog fallback stays
+  removed, so its new `test-persist-log` test was dropped.
+- `tools/persist-build.mjs`: combined the panel prelude, hashes, save marker and
+  manual payload with upstream's Z85 encoding, decode verification, payload
+  minification and relay options; `MAX_STAGE_BYTES` is 256000 for the overlay's
+  larger payload (ESP32 apply blob: 314288 of 327676 bytes).
+- `tools/test-log-split.mjs` kept our logMilestone tests; `test-anchor.mjs`
+  accounts for the tagged info line.
+- Parent `check-core-api.mjs` accepts shorthand properties after payload
+  minification; `check-persist-payload.mjs` decodes Z85 stages.
+
+Verified: 46 host tests, `check-core-api`, `check-persist-payload`,
+`test-log-pipeline`, persist builds (embedded stage 213021 B, bootstrap
+235711 B, payload 469111 B), ESP32 blob limits and the S2 save build.
+
 ### 2026-11-27 — CivSwitchFS `ui`
 
 Merged `upstream/main` `1685978` (8 commits: style pass, guard extraction,
