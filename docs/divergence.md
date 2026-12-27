@@ -81,7 +81,7 @@ outside this repository.
 
 ### 2026-12-27 — CivSwitchFS `b933977` (Ultima Fury)
 
-Merged `upstream/main` `b933977` into `1.7.0` (`0e0e823`). Brings the resident
+Merged `upstream/main` `b933977` into `1.7.1` (`0e0e823`). Brings the resident
 VM, worker pool, deterministic fixed `0x670` shot, new wave geometry, Z85 stage
 encoding and save-trigger update, and the new host tests. Conflict files:
 `persist/core.js`, `src/core.js`, `src/core/logger.mjs`,
