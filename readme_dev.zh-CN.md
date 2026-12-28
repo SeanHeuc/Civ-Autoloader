@@ -183,7 +183,7 @@ kaiHEN booted.
 Autoloader finished. You can close Civ7 now.
 ```
 
-进度条最终停在绿色 100%，标题显示 `finished`，随后进入 hbmenu。
+进度条最终停在绿色 100%，标题显示 `finished`。游戏会自行干净退出；之后按住 R 打开游戏即可进入 hbmenu。
 
 ## N-Hole：ESP32 的假网络
 
@@ -494,9 +494,9 @@ guard 延迟、成功计数和 CRC32）。安装时这段记录是全零。
 
 | | 嵌入（默认） | 手动（`--manual-payload`） |
 |---|---|---|
-| 存档里的阶段 | ~166 KB（payload 嵌入） | ~24 KB（只有 listener） |
-| 存档 bootstrap | ~189 KB | ~47 KB |
-| 线上 payload | 无（已经在存档里） | ~359 KB 源码，~117 KB deflate 后 |
+| 存档里的阶段 | 嵌入 payload | 只有 listener |
+| 存档 bootstrap | 用来写入存档 | 用来写入存档 |
+| 线上 payload | 无（已经在存档里） | 由 `tcp-payload.py` 发送（默认 deflate） |
 | TCP `:9026` | 不打开 | listener 等待 payload |
 | 日志 | 仅屏幕 | 屏幕 + TCP socket |
 | 用途 | release / 全自动 | 开发、调试 payload |
@@ -588,7 +588,7 @@ switch1-ldn    Switch 1 homebrew over local wireless  switch1-homebrew       902
 | 项目 | 我们用了什么 | 许可证 |
 |---|---|---|
 | [CivSwitch](https://github.com/Gezine/CivSwitch) | userland exploit、Remote JS Loader、持久化存档安装器、chat 压缩 | MIT |
-| [CivSwitchFS](https://github.com/ItsNerisma/CivSwitchFS) | FS 提权、持久化存档编解码器/安装器、`onElevated` hook | MIT |
+| [CivSwitchFS](https://github.com/ItsNerisma/CivSwitchFS) | FS 提权、持久化存档编解码器/安装器、`fsKaihen` follow-up hook | MIT |
 | [kaiHEN](https://github.com/ouncebrew/kaihen) | HEN、RO、bootstrap、插件运行时、hbmenu/hbloader 打包 | GPL-2.0-only；`libkaihen` ISC |
 
 ### LDN 传输

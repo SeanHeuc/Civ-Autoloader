@@ -11,7 +11,7 @@ An ESP32-S3 that joins the console's **Civ VII wireless lobby** and injects the
 CivSwitch payload over **local wireless** — no PC, no USB HID typing, no Wi-Fi
 or LAN access, and **no system-language or controller-layout changes**.
 
-With the payload it also carries the full persistent installer (the 1 MB save
+With the payload it also carries the full persistent installer (the save
 template), so one run does everything: exploit → installer → back to the normal
 TCP loader on `:9026`.
 
@@ -245,9 +245,11 @@ then insert the card into the console before starting:
 ```
 
 The save checks `/hbmenu.nro`, `/kaihen/bin/bootstrap.bin` (or
-`/kaihen/bootstrap.bin`), `/kaihen/bin/hen/main`, and `/kaihen/bin/game/main`. If a file is missing, the
-console reports it and keeps the FS bridge alive. It does not write to the
-card before kaiHEN starts.
+`/kaihen/bootstrap.bin`), `/kaihen/bin/ro/main`, `/kaihen/bin/hen/main`, and
+`/kaihen/bin/game/main`. If a file is missing, the console reports it and
+stops before booting kaiHEN; in dev mode the bridge stays available for
+diagnosis. Before booting kaiHEN it writes the RO donor pair `/main` and
+`/main.npdm` to the card root.
 
 ## How it works
 

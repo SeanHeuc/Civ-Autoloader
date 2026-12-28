@@ -196,7 +196,8 @@ kaiHEN booted.
 Autoloader finished. You can close Civ7 now.
 ```
 
-The bar ends green at 100% and the header says `finished`. Close Civ7 and press R while open a game, and hbmenu comes up.
+The bar ends green at 100% and the header says `finished`. The game closes
+cleanly by itself; hold R while opening a game, and hbmenu comes up.
 
 ## N-Hole: the ESP32's fake network
 
@@ -593,9 +594,9 @@ zeroed.
 
 | | Embedded (default) | Manual (`--manual-payload`) |
 |---|---|---|
-| Stage in the save | ~166 KB (payload embedded) | ~24 KB (listener only) |
-| Save bootstrap | ~189 KB | ~47 KB |
-| Payload on the wire | none (already in the save) | ~359 KB source, ~117 KB deflated |
+| Stage in the save | payload embedded | listener only |
+| Save bootstrap | installs the save | installs the save |
+| Payload on the wire | none (already in the save) | sent by `tcp-payload.py` (deflated by default) |
 | TCP `:9026` | not opened | listener waits for a payload |
 | Logs | screen only | screen + TCP socket |
 | Use | release / full auto | development, debugging a payload |

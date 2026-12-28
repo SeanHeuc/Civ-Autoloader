@@ -74,8 +74,8 @@ Y opens the SD backup list:
 
 ```text
 Create backup now
-2026-12-07 22:59:33   1.5 MiB
-2026-12-07 21:14:08   1.5 MiB
+2026-12-07 22:59:33   <size shown>
+2026-12-07 21:14:08   <size shown>
 ```
 
 | Button | Action |
@@ -126,8 +126,10 @@ release path. The UI labels X as **Manual (dev)** and keeps the warning on the
 busy and result screens.
 
 The manual save is detectably different on the next launch: the same `XSSP:`
-marker is present, but the file is about 1.25 MB instead of 1.58 MB, so the
-ready screen says `Autoloader save (manual payload)`.
+marker is present, and its marker line carries `mode=manual` instead of
+`mode=normal`, so the ready screen says `Autoloader save (manual payload)`.
+The installer reads that mode flag from the marker line, not from the file
+size.
 
 To send the payload:
 

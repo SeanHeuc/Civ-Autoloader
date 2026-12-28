@@ -37,6 +37,8 @@ const OVERLAY = [
     "src/core/autoloader-fs.mjs",
     "src/core/autoloader-kaihen.mjs",
     "src/core/autoloader.mjs",
+    "src/core/autoloader-endpoint.mjs",
+    "src/core/autoloader-settle.mjs",
     "src/core/timing-slot.mjs"
 ];
 

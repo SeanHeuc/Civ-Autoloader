@@ -7,22 +7,31 @@ most of them fail without any error at build time.
 
 ## The autoloader overlay
 
-- `src/core/autoloader.mjs`, `autoloader-fs.mjs`, `autoloader-kaihen.mjs` and
-  `timing-slot.mjs` are ours.
-- `src/core.js` passes `onElevated: runAutoloaderStage` to `runPromotionStep`.
-  Upstream's `core.js` has no such hook. A merge dropped it once and the payload
-  finished after the FS stage without ever starting kaiHEN — the screen said
-  "You just Civ Sevened your machine" and then nothing.
+- `src/core/autoloader.mjs`, `autoloader-fs.mjs`, `autoloader-kaihen.mjs`,
+  `autoloader-endpoint.mjs`, `autoloader-settle.mjs` and `autoloader-ro-data.mjs`
+  are ours.
+- `src/core/steps/promotion.mjs` publishes the verified retained session in
+  `globalThis.fsKaihen` after the PID writes and the User storage proof; it no
+  longer takes an `onElevated` callback. `src/core.js` runs
+  `runAutoloaderFollowup` after the attempt loop and `cleanupRegimeDrain()`,
+  only when the attempt proved a clean retained session. The follow-up re-arms
+  the endpoint from that snapshot. A merge that drops the snapshot or the
+  follow-up call leaves the FS stage finishing without ever starting kaiHEN.
 - `src/core/logger.mjs` tags at the producer: `log()` is info, `verboseLog()` is
   debug. Upstream emits bare strings, and this pipeline treats an unmarked line
   as developer detail, so without the tagging every stage line would reach the
   socket and none would reach the screen.
-- `autoloader-fs.mjs` converts a dedicated clone of the save filesystem for
-  donor capture and keeps it open. Never call `ConvertToDomain` on the shared
-  `savedHandle`: a converted session rejects plain path commands, so the final
-  `/hole` delete/commit returns `0x25A0B` and forces the `/hole` fallback.
-  Upstream and the reference chains likewise keep a separate converted donor
-  session and use a fresh save clone for cleanup.
+- The RO donor pair (`/main`, `/main.npdm`) lives at the SD card root, not in
+  the game save. `autoloader-fs.mjs` reads `/kaihen/bin/ro/main` from the SD
+  card, writes and verifies the pair there, then issues one bare save commit to
+  flush write-through entries before converting the SD session to the donor
+  domain. Core cleanup wipes legacy `/main` and `/main.npdm` leftovers from the
+  save partition. A failure before HEN startup retires the retained endpoint
+  through `autoloader-endpoint.mjs` (invalidate, neutralise, save commit) and
+  closes the chain's handles; an unprovable retire prints `STATE IS UNSAFE`.
+  On success the endpoint stays live for HEN and the game closes cleanly through
+  `nn::oe::ExitApplication` unless `__AUTOLOADER_NO_CLOSE` or `__KH_NO_CLOSE`
+  is set.
 
 ## Functions upstream deletes but the overlay uses
 
@@ -33,8 +42,11 @@ function it calls can vanish with no build error: the destructuring yields
 | function | module | used by |
 |---|---|---|
 | `ipcSimpleCmd` | `src/core/ipc/filesystem.js` | `exportSmHandle` (GetEventHandle) |
+| `ipcDeleteFileChecked` | `src/core/ipc/filesystem.js` | cleanup's legacy donor wipe |
+| `openMount` | `src/core/ipc/mount.js` | pre-retire save commit and endpoint retire |
 | `sendDomainCmdB` | `src/core/ipc/domain.js` | RO loader commands |
 | `launchRawWorker` | `src/core/threads.js` | SD probe, RO donor staging, kaiHEN launch |
+| `read_bytes` | `src/core/memory.js` | bounded FS-memory reads |
 
 `packages/userland/tools/check-core-api.mjs` reads the built payload's
 `__CIVSWITCH_CORE_API__` and verifies every name the overlay destructures is
@@ -47,7 +59,7 @@ provided. Run it after every merge.
 | `FIELD_MINIMUM_CACHE_HELD` | `0x2810` | `0x2690` | At `0x2690` the alias copy is complete here: `readback=aliased`, snapshot captured, 13 candidates, address verified, user storage verified, kaiHEN booted. At `0x2810` every wave was rejected and the step never ran. |
 | `workerRoles` | 11 roles (no fillers) | 13 roles | With 11 the cache holds `0x690` — below even the `0x2600` floor — so every control wave is rejected with `reject=pre-release` and the campaign never reaches the positive waves. The two filler roles are worth exactly `0x2000`. |
 | worker priority | `base + index` | `base` | Staggering makes the trigger (role 12) the lowest priority of the set. One wave was observed where it never signalled its gates: the guards waited, `svcWaitSynchronization` timed out after five seconds, and the run ended "worker state unsafe" with cleanup skipped (hard reboot). Equal priorities round-robin, so no role can be starved. |
-| `VERBOSE_LOGGING` | `false` | `true`, not a flag | The per-wave timing tables are what diagnoses a failed window. They are debug-level: the panel hides them in a normal run and shows them in the --debug-ui build. It is not a build flag because the collection allocates strings on the same heap the race is calibrated against: on/off is a different heap, not a different log level. Every verified run had it on. |
+| `VERBOSE_LOGGING` | `false` | `false`; forced on for manual-payload and relay builds | Release builds keep verbose logging off, matching Ultima Fury's calibration; manual-payload and relay builds turn it on for diagnostics. Controller Y still toggles it at runtime. |
 
 ## UI and logging
 
@@ -79,6 +91,78 @@ outside this repository.
 
 ## Upstream sync log
 
+### 2026-12-28 — fork hardening port
+
+Ported the reliability and safety changes from the fork branch's
+`ultima-fury-kaihen` work without replacing our kaiHEN chain:
+
+- pin timing: W9 starts 100 µs after W6 in the pin mini-wave and the full-wave
+  delay is restored after each pin wave; the W0 commit span is logged.
+- follow-up architecture: promotion publishes `fsKaihen`, the endpoint re-arms
+  from the snapshot, and the kaiHEN stage runs after cleanup only when the
+  retained session is proven clean. No `onElevated` callback.
+- SD-root RO donor with a bare pre-retire save commit; cleanup wipes legacy
+  save-root donor leftovers. `/kaihen/bin/ro/main` is required (the old
+  embedded proof fallback is gone).
+- Loader-root discovery reads one bounded table page with live-owner and
+  re-read stability checks and falls back to a bounded capture scan; no
+  full-table sweep.
+- Launch gate settle polling, a quiet drain window before gate restore,
+  compare-and-write swap with rollback and owning-reference verification,
+  launch proof retained on failure, and original restore errors preserved.
+- Notifier, FS SM, SDK cancel/event stub, pthread code, mapped NRO segment and
+  NRO unmap verification; bootstrap operation trace and join/record validation;
+  one launch and one HEN attempt per boot.
+- Failure before HEN startup retires the endpoint and closes chain handles;
+  success closes Civ7 cleanly through `nn::oe::ExitApplication`.
+- Parent: S2 manual detection uses only the marker `mode=` flag; the ESP32 and
+  S2 build limits match the larger combined payload; docs no longer quote
+  concrete generated sizes.
+
+### 2026-12-28 — firmware config and SD layout check
+
+- Firmware-specific constants moved from `autoloader-ro-data.mjs` into
+  `src/core/firmware-config.json`, keyed by firmware (`23.0.1`). The runtime
+  reads only the selected firmware entry; nothing is cached on the SD card.
+- SD validation now checks only the four boot files (bootstrap at either
+  `/kaihen/bin/bootstrap.bin` or `/kaihen/bootstrap.bin`, `ro/main`, `hen/main`,
+  `game/main`) and uses a header signature check (`NSO0` for the three NSO
+  files; readable non-zero header for the raw bootstrap). Missing or invalid
+  optional files are not reported; `hbmenu.nro`, libs, `system.json`,
+  `attach/subsdk`, `hen-options.txt` and OunceShell are optional.
+- `bootKaihen` now verifies both the original and replacement PIDs with
+  `pm:dmnt GetProgramId` before terminating/starting the RO process.
+
+### 2026-12-28 — full LoaderGate port and BigInt program-id check
+
+- `launchLoop` now uses the full fork-style `LoaderGate`: park on the
+  notifier event, mask the request header, inject one-shot waiter selections,
+  cancel all seven FS API workers (exported and thread-id verified), and wait
+  for each step to settle before reading FS memory or draining post-swap
+  requests. This replaces the fixed event-pulse timing that could freeze after
+  mount 2, before the donor exchange.
+- `pmProgramId` parses the 64-bit program id with `readU64Big`; the old
+  `Number` path rounded `0x0400000000000037` to `0x0400000000000040` and failed
+  the RO title check.
+
+### 2026-12-28 — reliability retuning after hardware logs
+
+Hardware logs (`stage2-1.7.1-manual-1..10.log`) showed copy-wave gates accept about
+two thirds of waves, so a three-wave step budget aborted several otherwise usable
+attempts. Fields tuned for retry rate:
+
+- `MAX_COPY_WAVES_PER_STEP` 3 -> 6; keeps the same timing gates and only retries a
+  rejected copy step.
+- `CACHE_READ_SIZE` 512 KiB -> 2 MiB (the 1.6.x/1.7.0 window), because blind
+  discovery sweeps with no changed links still occurred after the upstream narrowing.
+- `BASE_ATTEMPTS` 3 -> 5 and `HIT_REPLAY_ATTEMPTS` 2 -> 3 (maximum 8 attempts, matching
+  the previous 6+2 budget).
+- Stock-rescue extras are only armed when the attempt's absorber did **not** carve the
+  class-51 slab. On this console the absorber carves every run; keeping it open on a
+  rescue attempt shifts the candidate to a later chunk where the fixed `0x670` aim cannot
+  land, so rescue attempts were guaranteed misses. A clean miss with a carved absorber
+  now retries the normal placement instead.
+
 ### 2026-12-27 — CivSwitchFS `b933977` (Ultima Fury)
 
 Merged `upstream/main` `b933977` into `1.7.1` (`0e0e823`). Brings the resident
@@ -89,8 +173,9 @@ encoding and save-trigger update, and the new host tests. Conflict files:
 
 Kept our side where it owns the overlay:
 
-- `src/core/steps/promotion.mjs`: restored the `onElevated` hook and the
-  unverified/compare memory helpers the overlay uses; upstream removed them.
+- `src/core/steps/promotion.mjs`: replaced the `onElevated` hook and unverified
+  helpers with the `fsKaihen` snapshot; the overlay re-arms the retained
+  endpoint from that snapshot.
 - `src/core.js`: kept the autoloader panel hook, cleanup verdict and verbose
   success lines; dropped the obsolete shot-plan block.
 - `src/core/logger.mjs`: kept producer-level level tagging and frame milestones.
@@ -98,16 +183,19 @@ Kept our side where it owns the overlay:
   removed, so its new `test-persist-log` test was dropped.
 - `tools/persist-build.mjs`: combined the panel prelude, hashes, save marker and
   manual payload with upstream's Z85 encoding, decode verification, payload
-  minification and relay options; `MAX_STAGE_BYTES` is 256000 for the overlay's
-  larger payload (ESP32 apply blob: 314288 of 327676 bytes).
+  minification and relay options; the stage limit was raised for the overlay's
+  larger payload, and the ESP32 region limits are checked on every build.
 - `tools/test-log-split.mjs` kept our logMilestone tests; `test-anchor.mjs`
   accounts for the tagged info line.
 - Parent `check-core-api.mjs` accepts shorthand properties after payload
   minification; `check-persist-payload.mjs` decodes Z85 stages.
+- `packages/installer/switch2/source/main.c`: reads the save marker line (plain
+  text in current saves, legacy hex in older ones) and takes the manual flag
+  from `mode=`; file size is not a mode signal.
 
 Verified: 46 host tests, `check-core-api`, `check-persist-payload`,
-`test-log-pipeline`, persist builds (embedded stage 213021 B, bootstrap
-235711 B, payload 469111 B), ESP32 blob limits and the S2 save build.
+`test-log-pipeline`, persist builds (embedded and manual), ESP32 blob limits and
+the S2 save build.
 
 ### 2026-11-27 — CivSwitchFS `ui`
 

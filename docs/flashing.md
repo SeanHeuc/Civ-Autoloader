@@ -54,16 +54,19 @@ python3 packages/sdcard/stage.py
 cp -R packages/sdcard/contents/* /Volumes/<SD>/
 ```
 
-The card must contain:
+The card must contain the kaiHEN boot files:
 
 ```text
-/hbmenu.nro
 /kaihen/bin/bootstrap.bin   (or /kaihen/bootstrap.bin)
 /kaihen/bin/game/main
 /kaihen/bin/hen/main
 /kaihen/bin/ro/main
-/kaihen/hen-options.txt
 ```
+
+`hbmenu.nro`, `kaihen/lib`, `kaihen/system.json`, `kaihen/bin/attach/subsdk`,
+`hen-options.txt` and OunceShell are optional; HEN startup does not fail
+without them. `ro/main`, `hen/main` and `game/main` are checked for an `NSO0`
+header, and bootstrap is checked for readability.
 
 Use **exFAT** on an updated Switch 2 (microSD Express), or **FAT32** for
 smaller cards.
@@ -90,6 +93,10 @@ When it finishes, the console shows:
 ```text
 AUTOLOADER: kaiHEN installation complete. You can close Civ7 now.
 ```
+
+and then closes Civ VII cleanly through the game SDK (set
+`__AUTOLOADER_NO_CLOSE=true` or `__KH_NO_CLOSE=true` to keep it open). Hold
+**R** while opening a game to reach hbmenu.
 
 The save is offline: it does not wait for a network after the autoloader.
 The same-session CFS stage is intentionally not used because it can freeze

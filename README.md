@@ -84,17 +84,18 @@ You also need your own `prod.keys` (dumped from your Switch 1). The ESP32 packag
 
 Unzip the kaiHEN release and copy the **contents of its `sdcard/` folder** to the root of the Switch 2 SD card. The autoloader reads `/kaihen/bin/bootstrap.bin` first and falls back to `/kaihen/bootstrap.bin`. Newer releases of our kaiHEN fork put it at `sdcard/kaihen/bin/bootstrap.bin`; releases up to 20261208.1, and the upstream kaiHEN zip root, use `kaihen/bootstrap.bin`, which still works (copy it there if the package places it at the zip root).
 
-The SD card needs at least:
+The SD card needs these kaiHEN boot files:
 
 ```text
-/hbmenu.nro
 /kaihen/bin/bootstrap.bin   (or /kaihen/bootstrap.bin)
 /kaihen/bin/hen/main
 /kaihen/bin/ro/main
 /kaihen/bin/game/main
-/kaihen/lib/...
-/kaihen/system.json
 ```
+
+Other files from the kaiHEN release (`/hbmenu.nro`, `/kaihen/lib/...`,
+`/kaihen/system.json`, `/kaihen/bin/attach/subsdk`, `/kaihen/hen-options.txt`,
+OunceShell) are optional for HEN startup.
 
 If you use the Switch 1 NRO host, also copy `Civ-Autoloader-S1.nro` to `/switch/Civ-Autoloader-S1.nro`.
 

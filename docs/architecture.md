@@ -34,20 +34,22 @@ The autoloader overlay lives in its `src/core/`:
 
 ```text
 autoloader.mjs        orchestrator
-autoloader-fs.mjs     FS stage
+autoloader-fs.mjs     FS stage and follow-up input
 autoloader-kaihen.mjs kaiHEN stage
+autoloader-endpoint.mjs retained endpoint re-arm / retire
+autoloader-settle.mjs gate session settle helper
 ```
 
-The FS stage exposes `fspSrv`, `pm`, `ro`, and the promotion context. It does
-not import kaiHEN.
+The FS stage exposes `fspSrv`, `pm`, `ro`, and the verified `fsKaihen`
+snapshot. It does not import kaiHEN.
 
 ### kaihen
 
 `autoloader-kaihen.mjs` consumes the FS facade:
 
 ```text
-prepare()  SD layout, cached HEN files, RO donor
-boot()     launch RO, start HEN
+prepare()  SD layout, cached HEN files, SD-root RO donor
+boot()     launch RO, start HEN (one launch per boot)
 ```
 
 `kaihenAuto` is true by default. `devMode` keeps the bridge alive and makes
@@ -55,15 +57,8 @@ boot a manual step.
 
 ### orchestrator
 
-`autoloader.mjs` runs the stages in order:
-
-```text
-runFs(input)
-createKaihen(fs)
-kaihen.prepare()
-if kaihenAuto && !dev: kaihen.boot()
-fs.keepAlive(kaihen.commands())
-```
+`autoloader.mjs` runs after the attempt loop and regime-drain cleanup, only
+when the retained promotion and temporary cleanup were verified:
 
 ### firmware
 
@@ -118,9 +113,8 @@ Three details matter:
 - The payload is **length-prefixed**. Upstream's loader treats the peer's FIN as
   end-of-message, which requires a half-close to leave the other direction
   writable; a length prefix removes that dependency.
-- The body carries a **format byte**. `tcp-payload.py` deflates by default
-  (484 KiB of JS becomes 106 KiB), and the standalone inflates it with the same
-  decoder the save stage uses. Compression is not about transfer time: the
+- The body carries a **format byte**. `tcp-payload.py` deflates by default, and
+  the standalone inflates it with the same decoder the save stage uses. Compression is not about transfer time: the
   receive buffer is allocated before the exploit, and its size is part of the
   heap the race is calibrated against, so growing the payload must not grow the
   buffer. `--raw` sends format 0 for when the decoder itself is suspect.
@@ -137,24 +131,30 @@ Changing `persist/core.js` (the standalone) does.
 
 ## Stage two's kaiHEN handoff
 
-The FS stage does not end the payload. `runPromotionStep` takes an
-`onElevated` callback, and `src/core.js` passes `runAutoloaderStage` from
-`src/core/autoloader.mjs`. Once fsp-srv has been promoted, that overlay runs
-inside the same elevated window:
+The FS stage does not end the payload. Promotion publishes a verified
+`globalThis.fsKaihen` snapshot once PID 1 is written and the User storage proof
+passes. After the attempt loop and cleanup finish, `src/core.js` invokes
+`runAutoloaderStage` from `src/core/autoloader.mjs`:
 
 ```text
 runPromotionStep
-  └─ onElevated: runAutoloaderStage
-       ├─ runFs(input)            FS facade: SD handle, PM, RO, promotion
-       ├─ kaihen.prepare()        SD layout, cached bootstrap/hen/game, RO donor
+  └─ publishes globalThis.fsKaihen (domain session, candidate handle,
+     retained endpoint, domain layout, identity objects)
+
+attempt loop / cleanup (verifies clean retained session)
+  └─ runAutoloaderStage
+       ├─ openFsKaihenInput()     re-arm and validate retained endpoint
+       ├─ runFs(input)            FS facade: SD handle, PM, RO
+       ├─ kaihen.prepare()        SD layout, cached bootstrap/hen/game, SD-root RO donor
        └─ kaihen.boot()           loader domain, bootstrap NRO, HEN worker
 ```
 
 `autoloader-fs.mjs` owns the FS facade and exports it; `autoloader-kaihen.mjs`
-consumes only that facade, so the elevation path stays frozen. The handoff is
-the one place where upstream's `core.js` and this tree differ structurally — see
-`docs/divergence.md`.
+consumes only that facade, so the elevation path stays frozen. On success the
+HEN startup record is validated, the retained endpoint stays live for HEN, and
+the game is closed cleanly through `nn::oe::ExitApplication` (disable with
+`__AUTOLOADER_NO_CLOSE=true` or `__KH_NO_CLOSE=true`). A failure before HEN
+startup retires the endpoint and closes transient handles; an unprovable retire
+prints `STATE IS UNSAFE` and requires a hard reboot.
 
-If the handoff fails, the run stops with an explicit status and the console
-should be restarted before another attempt. A successful boot ends with
-`kaiHEN booted.` and "You can close Civ7 now."
+A successful boot ends with `kaiHEN booted.` and "You can close Civ7 now."

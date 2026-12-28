@@ -45,18 +45,17 @@ up first.
 
 ## SD card layout for the R path
 
-The autoloader save checks the required files; without them the FS stage still
-completes but reports the missing files instead of booting kaiHEN.
-`/kaihen/bin/ro/main` is the preferred RO donor; the chain has an embedded
-fallback if it is absent.
+The autoloader save checks the required files; without them the follow-up
+stage reports the missing files and stops before booting kaiHEN.
+`/kaihen/bin/ro/main` is required as the RO donor image.
 
 ```text
 /hbmenu.nro
 /kaihen/bin/bootstrap.bin   (or /kaihen/bootstrap.bin)
 /kaihen/bin/hen/main
 /kaihen/bin/game/main
+/kaihen/bin/ro/main
 /licenses/...
-/kaihen/bin/ro/main      preferred, not hard-required
 ```
 
 Generate them once with `python3 packages/sdcard/stage.py` and copy the

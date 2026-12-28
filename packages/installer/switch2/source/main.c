@@ -28,7 +28,6 @@
 #define SD_BACKUP_ROOT "/Civ-Autoloader-S2"
 #define CHUNK 0x10000
 #define FS_RESULT_NOT_FOUND 0x202
-#define MANUAL_SAVE_LIMIT 1400000
 #define MAX_USERS 8
 
 typedef struct {
@@ -174,9 +173,9 @@ static bool contains_bytes(const u8 *haystack, size_t haystack_size, const char 
     return false;
 }
 
-// The stage carries a plain-text marker on its first line. The save stores the
-// stage as hex after "XSSP:0:", so the version and the mode can be read by
-// decoding a few hundred bytes; nothing has to be inflated.
+// The stage carries a plain-text marker on its first line. Current saves store the
+// stage as HTML-escaped text after "XSSP:0:" (older builds stored it as hex); both
+// forms let the version and the mode be read without inflating the stage.
 #define SAVE_MARKER_PREFIX "civ-autoloader-save v="
 #define SAVE_MARKER_DECODE_LIMIT 1024
 
@@ -198,36 +197,7 @@ static int hex_digit(u8 value) {
     return -1;
 }
 
-// 0 = no trigger, 1 = trigger without a marker (older build), 2 = marker.
-static int parse_save_marker(const u8 *data, size_t size, SaveMarker *marker) {
-    memset(marker, 0, sizeof(*marker));
-
-    const char *trigger = "XSSP:0:";
-    const size_t trigger_size = strlen(trigger);
-    size_t at = 0;
-    bool found = false;
-    for (size_t index = 0; index + trigger_size <= size; ++index) {
-        if (memcmp(data + index, trigger, trigger_size) == 0) {
-            at = index + trigger_size;
-            found = true;
-            break;
-        }
-    }
-    if (!found)
-        return 0;
-
-    u8 text[SAVE_MARKER_DECODE_LIMIT];
-    size_t text_size = 0;
-    for (size_t index = at; index + 1 < size && text_size < sizeof(text); index += 2) {
-        const int high = hex_digit(data[index]);
-        const int low = hex_digit(data[index + 1]);
-        if (high < 0 || low < 0)
-            break;
-        text[text_size++] = (u8)((high << 4) | low);
-    }
-    if (!text_size)
-        return 1;
-
+static int parse_marker_text(const u8 *text, size_t text_size, SaveMarker *marker) {
     const size_t prefix_size = strlen(SAVE_MARKER_PREFIX);
     size_t pos = 0;
     bool have = false;
@@ -239,7 +209,7 @@ static int parse_save_marker(const u8 *data, size_t size, SaveMarker *marker) {
         }
     }
     if (!have)
-        return 1;
+        return 0;
 
     size_t end = pos;
     while (end + 5 <= text_size && memcmp(text + end, " ver=", 5) != 0)
@@ -276,7 +246,46 @@ static int parse_save_marker(const u8 *data, size_t size, SaveMarker *marker) {
     }
 
     marker->known = true;
-    return 2;
+    return 1;
+}
+
+// 0 = no trigger, 1 = trigger without a marker (older build), 2 = marker.
+static int parse_save_marker(const u8 *data, size_t size, SaveMarker *marker) {
+    memset(marker, 0, sizeof(*marker));
+
+    const char *trigger = "XSSP:0:";
+    const size_t trigger_size = strlen(trigger);
+    bool found = false;
+    for (size_t index = 0; index + trigger_size <= size; ++index) {
+        if (memcmp(data + index, trigger, trigger_size) != 0)
+            continue;
+
+        found = true;
+        const size_t at = index + trigger_size;
+
+        // Current format: the marker is plain text inside the escaped stage.
+        // The first "XSSP:0:" may be the literal inside the onerror script, so
+        // keep scanning occurrences rather than accepting the first match.
+        size_t raw_size = size - at;
+        if (raw_size > SAVE_MARKER_DECODE_LIMIT)
+            raw_size = SAVE_MARKER_DECODE_LIMIT;
+        if (parse_marker_text(data + at, raw_size, marker))
+            return 2;
+
+        // Older format: the stage (and its marker) is hex-encoded.
+        u8 text[SAVE_MARKER_DECODE_LIMIT];
+        size_t text_size = 0;
+        for (size_t pos = at; pos + 1 < size && text_size < sizeof(text); pos += 2) {
+            const int high = hex_digit(data[pos]);
+            const int low = hex_digit(data[pos + 1]);
+            if (high < 0 || low < 0)
+                break;
+            text[text_size++] = (u8)((high << 4) | low);
+        }
+        if (text_size && parse_marker_text(text, text_size, marker))
+            return 2;
+    }
+    return found ? 1 : 0;
 }
 
 static int read_save_marker(FsFileSystem *fs, const char *path, SaveMarker *marker) {
@@ -691,7 +700,6 @@ static Result inspect_save(SaveContext *context, SaveInfo *info,
     fsFileClose(&file);
 
     info->autoloader = autoloader;
-    info->manual = autoloader && info->size < MANUAL_SAVE_LIMIT;
 
     if (autoloader) {
         SaveMarker marker;
@@ -700,6 +708,8 @@ static Result inspect_save(SaveContext *context, SaveInfo *info,
             info->version_known = true;
             snprintf(info->version, sizeof(info->version), "%s", marker.version);
             info->version_number = marker.number;
+            // The manual flag comes only from the marker line; file size is
+            // not a mode signal because it changes with every build.
             if (marker.mode_known) {
                 info->mode_known = true;
                 info->mode_manual = marker.manual;
@@ -1581,7 +1591,8 @@ static void run_action(SaveContext *context, bool *have_session, SaveInfo *info,
     char inspect_error[256] = {0};
     Result verify_rc = inspect_save(context, &updated, inspect_error,
                                     sizeof(inspect_error));
-    const bool mode_matches = updated.manual == (mode == MODE_MANUAL);
+    const bool mode_matches = updated.mode_known &&
+        updated.manual == (mode == MODE_MANUAL);
     if (R_FAILED(verify_rc) || !updated.exists || !updated.autoloader ||
         updated.size != image_size || !mode_matches) {
         char detail[384];
@@ -1592,9 +1603,10 @@ static void run_action(SaveContext *context, bool *have_session, SaveInfo *info,
         } else {
             snprintf(detail, sizeof(detail),
                      "The save on the FS does not match the image just written.\n"
-                     "size=%llu expected=%u autoloader=%d manual=%d",
+                     "size=%llu expected=%u autoloader=%d mode_known=%d manual=%d",
                      (unsigned long long)updated.size, (unsigned)image_size,
-                     updated.autoloader ? 1 : 0, updated.manual ? 1 : 0);
+                     updated.autoloader ? 1 : 0, updated.mode_known ? 1 : 0,
+                     updated.manual ? 1 : 0);
         }
         set_error(state, "Save verification failed", detail);
         present(display, ui, state);
