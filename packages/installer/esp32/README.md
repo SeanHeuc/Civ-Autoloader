@@ -7,7 +7,7 @@
 > below still describe the older same-session CFS/TCP flow and are kept for
 > hardware and serial-log details.
 
-An ESP32-S3 that joins the console's **Civ VII wireless lobby** and injects the
+An ESP32-S3 (or ESP32-C3) that joins the console's **Civ VII wireless lobby** and injects the
 CivSwitch payload over **local wireless** — no PC, no USB HID typing, no Wi-Fi
 or LAN access, and **no system-language or controller-layout changes**.
 
@@ -47,7 +47,7 @@ the local-wireless link.
 
 | Item | Value |
 |---|---|
-| Board | ESP32-S3 with **4 MB or more flash** (compact layout; PSRAM optional and unused) |
+| Board | ESP32-S3 or ESP32-C3 with **4 MB or more flash** (compact layout; PSRAM optional and unused) |
 | Toolchain | ESP-IDF **v6.1** |
 | Host tools | Node.js (for `terser`), Python 3.10+ |
 | Console | Switch 2, Civ VII **1.0.0 physical cartridge** (Switch 1 edition) |
@@ -91,6 +91,7 @@ python3 tools/build_and_flash.py \
     --keys prod.keys \
     --port /dev/cu.usbmodem1234 \
     --flash
+# add --chip esp32c3 to target an ESP32-C3 board
 ```
 
 `--cfs` defaults to `third_party/CivSwitchFS` and `--core` defaults to

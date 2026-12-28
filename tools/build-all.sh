@@ -11,6 +11,7 @@
 #   --no-s2        skip the Switch 2 NRO build
 #   --tests        also run the CivSwitchFS host test suite
 #   --package      build the ESP32 release zip after the firmware build
+#   --chip         target chip for the ESP32 build (default esp32s3; e.g. --chip esp32c3)
 #   -h, --help     show this help
 #
 # Environment:
@@ -32,9 +33,10 @@ build_s1=1
 build_s2=1
 run_tests=0
 build_package=0
+chip=esp32s3
 
 usage() {
-    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 die() {
@@ -54,6 +56,7 @@ while [ $# -gt 0 ]; do
         --no-s2) build_s2=0 ;;
         --tests) run_tests=1 ;;
         --package) build_package=1 ;;
+        --chip) chip="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) die "unknown option: $1 (try --help)" ;;
     esac
@@ -171,13 +174,13 @@ if [ "$build_esp32" = 1 ]; then
     step "ESP32 firmware + blobs"
     keys="$ESP32/prod.keys"
     if [ -f "$keys" ]; then
-        (cd "$ESP32" && python3 tools/build_and_flash.py --keys "$keys" | tail -n 12)
+        (cd "$ESP32" && python3 tools/build_and_flash.py --keys "$keys" --chip "$chip" | tail -n 12)
     else
-        (cd "$ESP32" && python3 tools/build_and_flash.py | tail -n 12)
+        (cd "$ESP32" && python3 tools/build_and_flash.py --chip "$chip" | tail -n 12)
     fi
     if [ "$build_package" = 1 ]; then
         step "ESP32 prebuilt package"
-        (cd "$ESP32" && python3 tools/make_package.py)
+        (cd "$ESP32" && python3 tools/make_package.py --chip "$chip")
     fi
 fi
 

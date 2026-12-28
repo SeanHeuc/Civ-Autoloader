@@ -39,7 +39,7 @@ It is gitignored. Never commit it.
 
 The app does not compile the keys in. `build_and_flash.py` turns them into
 `blobs/keys.bin`, a 76-byte CRC-checked blob (four 16-byte keys plus a header
-and CRC) that is flashed into the 256-byte `keys` partition at `0x510000`.
+and CRC) that is flashed into the 256-byte `keys` partition at `0x390000`.
 This is what lets a prebuilt app image be shared without keys.
 
 ## Firmware
@@ -47,10 +47,16 @@ This is what lets a prebuilt app image be shared without keys.
 ```sh
 source /path/to/esp-idf/export.sh
 cd packages/installer/esp32
-python3 tools/build_and_flash.py --keys prod.keys
+python3 tools/build_and_flash.py --keys prod.keys          # ESP32-S3 default
+python3 tools/build_and_flash.py --keys prod.keys --chip esp32c3  # ESP32-C3
+python3 tools/build_and_flash.py --keys prod.keys --chip esp32c3 --flash
 ```
 
-Build only by default. Outputs:
+`--chip` defaults to `esp32s3`; `esp32c3` overrides the default target with
+`-DIDF_TARGET=esp32c3`, so `sdkconfig.defaults` stays untouched. Both chips
+share one 4 MB partition layout.
+
+Build only by default (without `--flash`). Outputs:
 
 ```text
 blobs/blob_tpl.bin       save template
