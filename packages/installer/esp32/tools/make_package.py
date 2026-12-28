@@ -113,6 +113,8 @@ THIRD_PARTY_NOTICES.md and LICENSES/. The JavaScript payloads remain MIT.
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", default=os.path.join(PROJECT, "dist"))
+    ap.add_argument("--chip", default="esp32s3",
+                    help="target chip (default: esp32s3; e.g. --chip esp32c3)")
     args = ap.parse_args()
 
     name = "Civ-Autoloader-esp32-" + version()

@@ -212,6 +212,8 @@ def main() -> int:
         action="store_true",
         help="validate the package and keys, print the esptool command, do not flash",
     )
+    ap.add_argument("--chip", default="esp32s3",
+                    help="target chip (default: esp32s3; e.g. --chip esp32c3)")
     args = ap.parse_args()
 
     if sys.version_info < MIN_PYTHON:
@@ -266,7 +268,7 @@ def main() -> int:
 
     base = esptool + [
         "--chip",
-        "esp32s3",
+        args.chip,
         "-b",
         str(args.baud),
         "--before",
