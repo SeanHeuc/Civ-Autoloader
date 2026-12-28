@@ -69,6 +69,8 @@ def main() -> int:
     ap.add_argument("--manual-payload", action="store_true",
                     help="install the manual-payload save: Load Game mounts the "
                          "panel and listens on TCP :9026 for tcp-payload.py")
+    ap.add_argument("--chip", default="esp32s3",
+                    help="target chip (default: esp32s3; e.g. --chip esp32c3)")
     args = ap.parse_args()
 
     py = sys.executable
@@ -133,6 +135,10 @@ def main() -> int:
             print("debug build: HOLD_LOBBY on (BOOT leaves the lobby)")
         else:
             build += ["-DCIV7_HOLD_LOBBY=OFF"]
+        # sdkconfig.defaults pins CONFIG_IDF_TARGET="esp32s3"; a non-default
+        # chip overrides it via -DIDF_TARGET (verified working on esp32c3).
+        if args.chip != "esp32s3":
+            build += ["-DIDF_TARGET=" + args.chip]
         build.append("build")
         run(build, cwd=ROOT)
 
@@ -144,7 +150,7 @@ def main() -> int:
         print("E: --port is required with --flash", file=sys.stderr)
         return 1
 
-    esptool = [py, "-m", "esptool", "--chip", "esp32s3", "-p", args.port, "-b", "460800",
+    esptool = [py, "-m", "esptool", "--chip", args.chip, "-p", args.port, "-b", "460800",
                "--before", "default-reset", "--after", "hard-reset"]
     images = [
         os.path.join(BUILD, "bootloader", "bootloader.bin"),

@@ -69,13 +69,14 @@ This package contains the firmware images and a flash helper. It does NOT
 contain prod.keys.
 
 Requirements
-  - an ESP32-S3 board with at least 4 MB flash (PSRAM is optional and unused)
+  - an ESP32-S3 or ESP32-C3 board with at least 4 MB flash (PSRAM is optional and unused)
   - Python 3.10+
   - esptool:  python3 -m pip install esptool
   - a USB-C data cable and the board's USB-Serial/JTAG port
 
 Flash
   python3 flash_prebuilt.py --keys /path/to/prod.keys --port /dev/cu.usbmodemXXXX
+  (add --chip esp32c3 for ESP32-C3 boards)
 
 Run the script from this unzipped folder. It uses the images next to it and
 does not download anything. On Windows the port looks like COM5. Omit --port
@@ -105,6 +106,8 @@ THIRD_PARTY_NOTICES.md and LICENSES/. The JavaScript payloads remain MIT.
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", default=os.path.join(PROJECT, "dist"))
+    ap.add_argument("--chip", default="esp32s3",
+                    help="target chip (default: esp32s3; e.g. --chip esp32c3)")
     args = ap.parse_args()
 
     name = "Civ-Autoloader-esp32-" + version()
