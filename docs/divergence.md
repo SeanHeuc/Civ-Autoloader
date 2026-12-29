@@ -21,14 +21,20 @@ most of them fail without any error at build time.
   debug. Upstream emits bare strings, and this pipeline treats an unmarked line
   as developer detail, so without the tagging every stage line would reach the
   socket and none would reach the screen.
-- The RO donor pair (`/main`, `/main.npdm`) lives at the SD card root, not in
-  the game save. `autoloader-fs.mjs` reads `/kaihen/bin/ro/main` from the SD
-  card, writes and verifies the pair there, then issues one bare save commit to
-  flush write-through entries before converting the SD session to the donor
-  domain. Core cleanup wipes legacy `/main` and `/main.npdm` leftovers from the
-  save partition. A failure before HEN startup retires the retained endpoint
-  through `autoloader-endpoint.mjs` (invalidate, neutralise, save commit) and
-  closes the chain's handles; an unprovable retire prints `STATE IS UNSAFE`.
+- The RO donor is one ExeFS PFS0 package at `/kaihen/cache/ro-donor.nsp` on the
+  SD card (containing `main` from `/kaihen/bin/ro/main` and `main.npdm` read live
+  from the running firmware's RO CodeFS via `fsp-ldr`; there is no preset
+  `roPolicyHex` and no SD-root donor write). When the cached package already
+  matches byte-for-byte it is reused with zero writes and zero commits;
+  otherwise it is written and committed once. `autoloader-fs.mjs` opens the
+  package via `OpenFileSystemWithId` (cmd 10) and converts that filesystem
+  session to the donor domain, then issues one bare save commit to flush
+  write-through entries before retirement. Core cleanup only wipes legacy
+  `/main` and `/main.npdm` leftovers from the save partition; SD-root `/main`
+  and `/main.npdm` are left untouched. A failure before HEN startup retires the
+  retained endpoint through `autoloader-endpoint.mjs` (invalidate, neutralise,
+  save commit) and closes the chain's handles; an unprovable retire prints
+  `STATE IS UNSAFE`.
   On success the endpoint stays live for HEN and the game closes cleanly through
   `nn::oe::ExitApplication` unless `__AUTOLOADER_NO_CLOSE` or `__KH_NO_CLOSE`
   is set.
@@ -101,9 +107,10 @@ Ported the reliability and safety changes from the fork branch's
 - follow-up architecture: promotion publishes `fsKaihen`, the endpoint re-arms
   from the snapshot, and the kaiHEN stage runs after cleanup only when the
   retained session is proven clean. No `onElevated` callback.
-- SD-root RO donor with a bare pre-retire save commit; cleanup wipes legacy
-  save-root donor leftovers. `/kaihen/bin/ro/main` is required (the old
-  embedded proof fallback is gone).
+- RO donor packaged as `/kaihen/cache/ro-donor.nsp` (live RO `main.npdm` +
+  `/kaihen/bin/ro/main`, zero-commit cache hit) with a bare pre-retire save
+  commit; cleanup only wipes legacy save-root donor leftovers (SD-root files
+  are left alone). `/kaihen/bin/ro/main` is required.
 - Loader-root discovery reads one bounded table page with live-owner and
   re-read stability checks and falls back to a bounded capture scan; no
   full-table sweep.

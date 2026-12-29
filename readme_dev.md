@@ -462,7 +462,7 @@ address-level detail. It is a build choice, not an input gesture.
 `packages/userland/version.json` is the single source of truth:
 
 ```json
-{"version": "1.7.6 beta"}
+{"version": "1.7.7 beta"}
 ```
 
 It feeds the chat payload banner, the persist payload banner, the NRO banner,

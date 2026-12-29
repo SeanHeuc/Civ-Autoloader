@@ -25,6 +25,7 @@ import struct
 import sys
 import zlib
 import time
+from datetime import datetime
 
 PORT = 9026
 DEFAULT_PAYLOAD = os.path.join(
@@ -81,6 +82,10 @@ def send_payload(connection: socket.socket, data: bytes,
           f"({'deflate' if compress else 'raw'})", file=sys.stderr, flush=True)
 
 
+def clock_stamp() -> str:
+    return datetime.now().strftime("%H:%M:%S.%f")[:-3]
+
+
 def follow(connection: socket.socket, sink, quiet: bool) -> None:
     buffer = b""
     connection.settimeout(1.0)
@@ -114,12 +119,12 @@ def follow(connection: socket.socket, sink, quiet: bool) -> None:
                     # console sessions reads as one continuous run, and the
                     # restart -- the thing that explains the discontinuity -- is
                     # invisible.
-                    sink.write(f"{time.strftime('%H:%M:%S')} {line}\n")
+                    sink.write(f"{clock_stamp()} {line}\n")
                     sink.flush()
                 if quiet and name not in ("stage", "ok", "err"):
                     continue
                 colour = COLOURS.get(name, "")
-                stamp = time.strftime("%H:%M:%S")
+                stamp = clock_stamp()
                 print(f"{stamp} {colour}{name:5s}{RESET} {text}", flush=True)
     finally:
         connection.close()

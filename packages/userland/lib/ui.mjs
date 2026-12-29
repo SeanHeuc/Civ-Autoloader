@@ -71,7 +71,7 @@ const ROW_H = 22;
 // 15px in the console's own face averages about 8.5px per character for the
 // ASCII these logs are made of, and the number is floored: a line that fits is
 // better than a line that clips.
-const STAMP_W = 70;
+const STAMP_W = 100; // fits HH:MM:SS.mmm at 15px
 const TEXT_WIDTH = PANEL_W - PAD_X * 2 - BORDER * 2 - STAMP_W;
 const COLS = Math.max(60, Math.floor(TEXT_WIDTH / 8.5));
 
@@ -138,7 +138,8 @@ function stamp() {
     const now = new Date(Date.now() + resolveClockOffset() * 60000);
     const pad = value => (value < 10 ? "0" : "") + value;
     return pad(now.getUTCHours()) + ":" + pad(now.getUTCMinutes()) +
-           ":" + pad(now.getUTCSeconds());
+           ":" + pad(now.getUTCSeconds()) + "." +
+           String(now.getUTCMilliseconds()).padStart(3, "0");
 }
 
 function el(document, tag, style, text) {

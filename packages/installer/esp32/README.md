@@ -247,8 +247,9 @@ then insert the card into the console before starting:
 without them. The autoloader checks `bootstrap.bin` (either path), `ro/main`,
 `hen/main` and `game/main`. If one is missing, the console reports it and
 stops before booting kaiHEN; in dev mode the bridge stays available for
-diagnosis. Before booting kaiHEN it writes the RO donor pair `/main` and
-`/main.npdm` to the card root.
+diagnosis. Before booting kaiHEN it caches the RO donor package at
+`/kaihen/cache/ro-donor.nsp` (using `/kaihen/bin/ro/main` and the live RO
+`main.npdm`); it does not write `/main` or `/main.npdm` at the SD root.
 
 ## How it works
 
