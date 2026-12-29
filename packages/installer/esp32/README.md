@@ -49,7 +49,7 @@ the local-wireless link.
 |---|---|
 | Board | ESP32-S3 with **4 MB or more flash** (compact layout; PSRAM optional and unused) |
 | Toolchain | ESP-IDF **v6.1** |
-| Host tools | Node.js (for `terser`), Python 3.10+ |
+| Host tools | Node.js (for `terser`), Python 3.10+ (prebuilt flash helper also needs esptool 5.0+) |
 | Console | Switch 2, Civ VII **1.0.0 physical cartridge** (Switch 1 edition) |
 | Keys | your own `prod.keys`, dumped from your Switch 1|
 | Game state | `MULTIPLAYER → WIRELESS → CREATE GAME → HOST LOBBY` |
@@ -60,16 +60,19 @@ lets a prebuilt package be shared without console keys.
 
 ## Prebuilt package (recommended)
 
-Release builds ship as `Civ-Autoloader-esp32-<version>.zip`. The user only
-needs Python, `esptool` and their own `prod.keys`. Unzip the package and run
-the helper from that folder:
+Release builds ship as `Civ-Autoloader-esp32-<version>.zip`. The user needs
+**Python 3.10+**, **esptool 5.0+** and their own `prod.keys`. Unzip the package
+and run the helper from that folder:
 
 ```sh
-python3 -m pip install esptool
-python3 flash_prebuilt.py --keys /path/to/prod.keys \
-    --port /dev/cu.usbmodem1234
+python3 -m pip install --upgrade "esptool>=5"
+python3 flash_prebuilt.py --keys /path/to/prod.keys
 ```
 
+The serial port is auto-detected; add `--port PORT` only if detection fails or
+several ports are present (`ls /dev/cu.usbmodem*` on macOS, `ls /dev/ttyACM*`
+on Linux, or Device Manager -> Ports on Windows, e.g. `COM5`). On macOS,
+`/usr/bin/python3` may be 3.9; use a newer Python from python.org or Homebrew.
 The script uses the images next to it; it does not download anything. It
 validates the package and keys, erases the chip, writes all images plus a
 CRC-checked `keys.bin` at `0x390000`, and resets the board. Use `--check` to
@@ -353,7 +356,8 @@ and the console payload logs share the same serial stream.
 | `binding failed` / `udp bind failed` | port 9027 already in use in the game |
 | `N-Hole failed to start` | radio did not leave LDN cleanly; press BOOT once to retry |
 | Console shows nothing | the chat XSS did not render; check the lobby chat |
-| Board not detected by esptool | hold BOOT, tap RESET, release BOOT |
+| Board not detected by esptool | hold BOOT, tap RESET, release BOOT; if several ports exist, pass `--port PORT` |
+| `invalid choice: 'usb-reset'` | esptool is older than 5.0; use Python 3.10+ and `python3 -m pip install --upgrade "esptool>=5"` |
 | Board ignores BOOT after boot | BOOT is held at reset -> ROM download mode; tap RESET to boot the firmware |
 | Board did not react to BOOT | press for at least 50 ms; a shorter tap is ignored by design |
 

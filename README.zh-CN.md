@@ -113,18 +113,18 @@ SD 卡至少需要：
 
 ### 3. 刷写板子
 
-解压 ESP32 包，在解压后的目录里运行刷写脚本：
+解压 ESP32 包，在解压后的目录里运行刷写脚本。需要 **Python 3.10+** 和 **esptool 5.0+**（用 `python3 --version` 和 `python3 -m esptool version` 查看版本）。macOS 自带的 `/usr/bin/python3` 可能仍是 3.9；请改用 python.org 或 Homebrew 安装的 Python 3.10+。
 
 ```sh
-python3 -m pip install esptool
-python3 flash_prebuilt.py --keys /path/to/prod.keys \
-  --port /dev/cu.usbmodemXXXX
+python3 -m pip install --upgrade "esptool>=5"
+python3 flash_prebuilt.py --keys /path/to/prod.keys
 ```
 
 脚本直接使用同目录下的镜像，不会联网下载。它会做 **full chip erase**，写入固件，把你的 key 写进独立的 `keys` 分区，最后重启板子。
 
+- `--port` 可以省略，esptool 会自动探测板子。只有自动探测失败或连接了多个串口时，才需要加 `--port PORT`。查看端口：macOS 用 `ls /dev/cu.usbmodem*`，Linux 用 `ls /dev/ttyACM*`，Windows 在设备管理器的“端口 (COM 和 LPT)”里查看（例如 `COM5`）。
 - `--check` 只校验，不刷写。
-- Windows 用 `py -3 flash_prebuilt.py ...`，串口类似 `COM5`；不传 `--port` 时esptool 会自动探测。
+- Windows 用 `py -3 flash_prebuilt.py ...`（安装 esptool 用 `py -3 -m pip install --upgrade "esptool>=5"`）。
 
 刷写脚本使用 USB-JTAG 复位序列，正常情况下不需要按 BOOT 或 RESET。如果 esptool 仍然连不上：按住 **BOOT**，点一下 **RESET**，松开 **BOOT**，再跑一次。
 
@@ -199,7 +199,8 @@ N-Hole 是 ESP32 的空闲状态：一个开放 Wi-Fi 热点 `192.168.4.1`，带
 
 | 现象 | 处理 |
 |---|---|
-| `esptool` 连不上 | 按住 **BOOT**，点 **RESET**，松开 **BOOT**，重试 |
+| `esptool` 连不上 | 按住 **BOOT**，点 **RESET**，松开 **BOOT**，重试；如果有多个串口，传 `--port PORT` |
+| `invalid choice: 'usb-reset'` | esptool 低于 5.0；请使用 Python 3.10+ 并运行 `python3 -m pip install --upgrade "esptool>=5"` |
 | 串口被占用 | 关掉串口 reader；同一时间只能有一个进程用串口 |
 | 看不到 N-Hole | 板子还在下载模式；点一下 **RESET** |
 | 安装一直不开始 | 确认 lobby 已打开，再按一次 **BOOT** |

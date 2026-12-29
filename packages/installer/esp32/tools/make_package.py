@@ -70,16 +70,24 @@ contain prod.keys.
 
 Requirements
   - an ESP32-S3 board with at least 4 MB flash (PSRAM is optional and unused)
-  - Python 3.10+
-  - esptool:  python3 -m pip install esptool
+  - Python 3.10 or newer (python3 --version)
+  - esptool 5.0 or newer (python3 -m esptool version):
+      python3 -m pip install --upgrade "esptool>=5"
   - a USB-C data cable and the board's USB-Serial/JTAG port
 
+  On macOS, /usr/bin/python3 may be Python 3.9. Use a Python 3.10+ install
+  from python.org or Homebrew and install esptool into that interpreter.
+
 Flash
-  python3 flash_prebuilt.py --keys /path/to/prod.keys --port /dev/cu.usbmodemXXXX
+  python3 flash_prebuilt.py --keys /path/to/prod.keys
 
 Run the script from this unzipped folder. It uses the images next to it and
-does not download anything. On Windows the port looks like COM5. Omit --port
-to let esptool auto-detect it.
+does not download anything. The serial port is auto-detected; add --port PORT
+only if detection fails or several ports are present. Find the port with:
+  macOS:   ls /dev/cu.usbmodem*
+  Linux:   ls /dev/ttyACM*
+  Windows: Device Manager -> Ports (COM & LPT), e.g. COM5
+On Windows use:  py -3 flash_prebuilt.py ...
 
 The script erases the whole chip by default, writes the firmware and your keys,
 and resets the board. The keys go into a separate `keys` partition; the app

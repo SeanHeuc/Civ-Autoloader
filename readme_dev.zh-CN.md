@@ -113,18 +113,18 @@ Switch 2。
 ### 2. 刷写板子
 
 **推荐：预编译包。** 从 release 下载 `Civ-Autoloader-esp32-<version>.zip`，
-解压后在该目录运行刷写脚本：
+解压后在该目录运行刷写脚本。需要 **Python 3.10+** 和 **esptool 5.0+**
+（`python3 -m pip install --upgrade "esptool>=5"`）：
 
 ```sh
-python3 -m pip install esptool
-python3 flash_prebuilt.py --keys /path/to/prod.keys \
-  --port /dev/cu.usbmodemXXXX
+python3 flash_prebuilt.py --keys /path/to/prod.keys
 ```
 
 脚本直接使用同目录下的镜像，不会联网下载。压缩包里不含 key。脚本会整片擦除、
 写入预编译固件，并把你的 key 写入独立的 `keys` 分区。这条路径不需要 ESP-IDF，
-也不需要 Node.js。Windows 的串口类似 `COM5`；不传 `--port` 时 esptool 会自动
-探测。可以先加 `--check` 只校验不刷写。
+也不需要 Node.js。串口会自动探测；只有探测失败或连接了多个串口时才需要加
+`--port PORT`（macOS 用 `ls /dev/cu.usbmodem*`，Linux 用 `ls /dev/ttyACM*`，
+Windows 在设备管理器中查看，类似 `COM5`）。可以先加 `--check` 只校验不刷写。
 
 **从源码构建。** 把你的 `prod.keys` 放到
 `packages/installer/esp32/prod.keys`（已被 gitignore），然后：
@@ -283,7 +283,7 @@ Linux 入口可以构建并复用协议代码。贡献者已经在硬件上完�
 
 ### 前置条件
 
-- ESP32 固件需要 ESP-IDF **v6.1**（包含 `idf.py` 和 `esptool`）
+- ESP32 固件需要 ESP-IDF **v6.1**（包含 `idf.py` 和 `esptool` 5.0+）
 - Node.js 20+ 和 npm
 - Python 3.10+
 - Switch 1 NRO 需要 devkitPro + libnx

@@ -4,19 +4,24 @@
 The package contains the firmware images and this script, but no console keys.
 Run it from the unzipped package:
 
-  python3 flash_prebuilt.py --keys /path/to/prod.keys \
-      --port /dev/cu.usbmodemXXXX
+  python3 flash_prebuilt.py --keys /path/to/prod.keys
+
+The serial port is auto-detected. Add --port PORT if auto-detection fails or
+several ports are present (macOS: ls /dev/cu.usbmodem*; Linux: ls /dev/ttyACM*;
+Windows: COM5).
 
 It writes the four LDN keys into a small CRC-checked blob, does a full chip
 erase, and flashes the firmware plus that key blob.
 
-Requirements: Python 3.10+ and esptool (`python3 -m pip install esptool`).
+Requirements: Python 3.10+ and esptool 5.0+
+  python3 -m pip install --upgrade "esptool>=5"
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -25,6 +30,9 @@ import tempfile
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+MIN_PYTHON = (3, 10)
+MIN_ESTOOL = (5, 0)
 
 MAGIC = b"CIVK"
 VERSION = 1
@@ -124,7 +132,7 @@ def verify_checksums(package: str) -> None:
     print("package checksums: OK")
 
 
-def find_esptool() -> list[str] | None:
+def find_esptool() -> tuple[list[str], str] | None:
     candidates = [
         [sys.executable, "-m", "esptool"],
         ["esptool.py"],
@@ -138,14 +146,25 @@ def find_esptool() -> list[str] | None:
         except (OSError, subprocess.TimeoutExpired):
             continue
         if result.returncode == 0:
-            return command
+            output = (result.stdout or "") + (result.stderr or "")
+            lines = [line.strip() for line in output.splitlines() if line.strip()]
+            return command, (lines[0] if lines else "")
     return None
+
+
+def parse_esptool_version(text: str) -> tuple[int, int] | None:
+    match = re.search(r"(\d+)\.(\d+)", text)
+    if not match:
+        return None
+    return int(match.group(1)), int(match.group(2))
 
 
 def connection_hint() -> None:
     print(
         "   If esptool cannot connect, hold BOOT, tap RESET, release BOOT, "
-        "then retry.",
+        "then retry.\n"
+        "   If several serial ports exist, pass --port PORT (macOS: "
+        "ls /dev/cu.usbmodem*; Linux: ls /dev/ttyACM*; Windows: COM5).",
         file=sys.stderr,
     )
 
@@ -175,7 +194,7 @@ def main() -> int:
     ap.add_argument(
         "--port",
         default=os.environ.get("ESPPORT", ""),
-        help="serial port (default: let esptool auto-detect)",
+        help="optional serial port (default: let esptool auto-detect)",
     )
     ap.add_argument("--baud", type=int, default=460800, help="flash baud rate")
     ap.add_argument(
@@ -195,6 +214,17 @@ def main() -> int:
     )
     args = ap.parse_args()
 
+    if sys.version_info < MIN_PYTHON:
+        print(
+            "E: Python 3.10 or newer is required "
+            f"(found {sys.version.split()[0]}).\n"
+            "   esptool 5.x requires Python 3.10+.\n"
+            "   On macOS, /usr/bin/python3 may be 3.9; install Python 3.10+\n"
+            "   (for example from python.org or Homebrew) and run this script with it.",
+            file=sys.stderr,
+        )
+        return 1
+
     package = HERE
     verify_checksums(package)
     images = package_images(package)
@@ -206,12 +236,25 @@ def main() -> int:
         print(f"E: {error}", file=sys.stderr)
         return 1
 
-    esptool = find_esptool()
-    if not esptool:
+    found = find_esptool()
+    if not found:
         print(
             "E: esptool was not found.\n"
-            "   Install it with:  python3 -m pip install esptool\n"
+            "   Install esptool 5.0+ with:\n"
+            '     python3 -m pip install --upgrade "esptool>=5"\n'
             "   Then run this script again.",
+            file=sys.stderr,
+        )
+        return 1
+    esptool, version_text = found
+    version = parse_esptool_version(version_text)
+    if version is None or version < MIN_ESTOOL:
+        print(
+            "E: esptool 5.0 or newer is required "
+            f"(found {version_text or 'unknown version'}).\n"
+            "   This helper uses esptool 5 options (usb-reset, watchdog-reset).\n"
+            f'   Upgrade it with:  "{sys.executable}" -m pip install --upgrade "esptool>=5"\n'
+            "   If pip cannot find a matching version, use Python 3.10+.",
             file=sys.stderr,
         )
         return 1

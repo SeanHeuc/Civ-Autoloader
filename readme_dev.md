@@ -120,20 +120,20 @@ card, then insert it into the Switch 2. The files are:
 
 **Prebuilt package (recommended).** Download
 `Civ-Autoloader-esp32-<version>.zip` from the release, unzip it, and run the
-flash helper from that folder:
+flash helper from that folder. You need **Python 3.10+** and **esptool 5.0+**
+(`python3 -m pip install --upgrade "esptool>=5"`):
 
 ```sh
-python3 -m pip install esptool
-python3 flash_prebuilt.py --keys /path/to/prod.keys \
-  --port /dev/cu.usbmodemXXXX
+python3 flash_prebuilt.py --keys /path/to/prod.keys
 ```
 
 The script uses the images next to it; it does not download anything. The
 package contains no keys. The script erases the chip, writes the prebuilt
 firmware, and writes your keys into a separate `keys` partition. You do not
-need ESP-IDF or Node.js for this path. On Windows the port looks like `COM5`;
-omit `--port` to let esptool auto-detect it. Use `--check` to validate without
-flashing.
+need ESP-IDF or Node.js for this path. The serial port is auto-detected; add
+`--port PORT` only if detection fails or several serial ports are present
+(`ls /dev/cu.usbmodem*` on macOS, `ls /dev/ttyACM*` on Linux, or Device Manager
+on Windows, e.g. `COM5`). Use `--check` to validate without flashing.
 
 **From source.** Put your own `prod.keys` at
 `packages/installer/esp32/prod.keys` (gitignored), then:
@@ -368,7 +368,7 @@ an install on hardware with the LDN fixes merged on 2026-11-29.
 
 ### Prerequisites
 
-- ESP-IDF **v6.1** (with `idf.py` and `esptool`) for the ESP32 firmware
+- ESP-IDF **v6.1** (with `idf.py` and `esptool` 5.0+) for the ESP32 firmware
 - Node.js 20+ and npm
 - Python 3.10+
 - devkitPro + libnx for the Switch 1 NRO

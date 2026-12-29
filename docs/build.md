@@ -2,9 +2,9 @@
 
 ## Prerequisites
 
-- ESP-IDF **v6.1** (with `idf.py` and `esptool`)
+- ESP-IDF **v6.1** (with `idf.py` and `esptool` 5.0+)
 - Node.js 20+ and npm
-- Python 3
+- Python 3.10+
 - devkitPro + libnx (S1 NRO) + libounce (S2 NRO; also needed to rebuild
   kaiHEN)
 
@@ -93,11 +93,15 @@ python3 tools/make_package.py
 ```
 
 The zip contains the five images, `flash_prebuilt.py`, the licenses and a
-`README.txt`. It never contains `prod.keys` or `keys.bin`. Users flash it with:
+`README.txt`. It never contains `prod.keys` or `keys.bin`. Users need Python
+3.10+ and esptool 5.0+ (`python3 -m pip install --upgrade "esptool>=5"`) and
+flash it with:
 
 ```sh
-python3 flash_prebuilt.py --keys /path/to/prod.keys --port /dev/cu.usbmodemXXXX
+python3 flash_prebuilt.py --keys /path/to/prod.keys
 ```
+
+`--port` is optional; esptool auto-detects the board.
 
 The default install is the persistent autoloader save. The save runs CFS on
 the next `Load Game`; the same-session CFS stage is not used because it can

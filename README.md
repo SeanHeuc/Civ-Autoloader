@@ -101,18 +101,18 @@ If you use the Switch 1 NRO host, also copy `Civ-Autoloader-S1.nro` to `/switch/
 
 ### 3. Flash the board
 
-Unzip the ESP32 package and run its flash helper from that folder:
+Unzip the ESP32 package and run its flash helper from that folder. You need **Python 3.10+** and **esptool 5.0+** (`python3 --version` and `python3 -m esptool version` print the installed versions). On macOS, `/usr/bin/python3` may be 3.9; use a newer Python from python.org or Homebrew.
 
 ```sh
-python3 -m pip install esptool
-python3 flash_prebuilt.py --keys /path/to/prod.keys \
-  --port /dev/cu.usbmodemXXXX
+python3 -m pip install --upgrade "esptool>=5"
+python3 flash_prebuilt.py --keys /path/to/prod.keys
 ```
 
 The script uses the images next to it; it does not download anything. It does a **full chip erase**, writes the firmware, writes your keys into the separate `keys` partition, and resets the board.
 
+- `--port` is optional: esptool auto-detects the board. Add `--port PORT` only if detection fails or several serial ports are present. Find the port with `ls /dev/cu.usbmodem*` (macOS), `ls /dev/ttyACM*` (Linux), or Device Manager -> Ports (COM & LPT) (Windows, e.g. `COM5`).
 - `--check` validates everything without touching the board.
-- On Windows use `py -3 flash_prebuilt.py ...`; the port looks like `COM5`, and `--port` can be omitted to auto-detect.
+- On Windows use `py -3 flash_prebuilt.py ...` (and `py -3 -m pip install --upgrade "esptool>=5"`).
 
 The helper uses the USB-JTAG reset sequence, so you should not need to press BOOT or RESET. If esptool still cannot connect, hold **BOOT**, tap **RESET**, release **BOOT**, and run the command again.
 
@@ -187,7 +187,8 @@ N-Hole is the ESP32's idle state: an open Wi-Fi access point at `192.168.4.1` wi
 
 | Symptom | What to do |
 |---|---|
-| `esptool` cannot connect | Hold **BOOT**, tap **RESET**, release **BOOT**, retry |
+| `esptool` cannot connect | Hold **BOOT**, tap **RESET**, release **BOOT**, retry; if several serial ports exist, pass `--port PORT` |
+| `invalid choice: 'usb-reset'` | esptool is older than 5.0; use Python 3.10+ and `python3 -m pip install --upgrade "esptool>=5"` |
 | Serial port is busy | Stop the serial reader; only one process can use the port |
 | N-Hole does not appear | The board is in download mode; tap **RESET** once |
 | Install never starts | Check the lobby is open, then tap **BOOT** once |

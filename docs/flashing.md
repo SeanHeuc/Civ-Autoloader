@@ -2,14 +2,24 @@
 
 ## Prebuilt package (recommended)
 
+Requirements: **Python 3.10+** and **esptool 5.0+**. Check them with
+`python3 --version` and `python3 -m esptool version`. On macOS,
+`/usr/bin/python3` may be 3.9; use a newer Python from python.org or Homebrew
+and install esptool into that interpreter.
+
 Download `Civ-Autoloader-esp32-<version>.zip` from the release, unzip it, and
 run the flash helper from that folder:
 
 ```sh
-python3 -m pip install esptool
-python3 flash_prebuilt.py --keys /path/to/prod.keys \
-  --port /dev/cu.usbmodemXXXX
+python3 -m pip install --upgrade "esptool>=5"
+python3 flash_prebuilt.py --keys /path/to/prod.keys
 ```
+
+The serial port is auto-detected. Add `--port PORT` only if detection fails or
+several serial ports are present. Find the port with `ls /dev/cu.usbmodem*`
+(macOS), `ls /dev/ttyACM*` (Linux), or Device Manager -> Ports (COM & LPT)
+(Windows, e.g. `COM5`). On Windows use `py -3 flash_prebuilt.py ...` (and
+`py -3 -m pip install --upgrade "esptool>=5"`).
 
 The script uses the images next to it; it does not download anything. The
 package contains no keys. The script does a full chip erase by default, writes
