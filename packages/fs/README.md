@@ -28,9 +28,6 @@ build it evals the embedded CFS payload; in the development build
 payload. The same-session CFS stage is not used because it can freeze the
 console.
 
-If the persistent save causes FS canary failures, the standard save is a
-fallback: use `make_install_blobs.py` and the `save` stage.
-
 The deliberate differences from upstream CivSwitchFS — the follow-up
 `fsKaihen` handoff, the restored helper functions, and the fork-only hardening
 — are listed in [`../../docs/divergence.md`](../../docs/divergence.md).

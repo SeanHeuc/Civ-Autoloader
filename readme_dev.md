@@ -60,13 +60,12 @@ progress bar.
 | Entry | Host | Status |
 |---|---|---|
 | **ESP32-S3** | fully offline board | **tested** — full auto, offline, Switch 2 23.0.1 |
-| **Switch 1 NRO** | second console | **testing** — 1.3 beta, Switch 2 23.0.1 |
+| **Switch 1 NRO** | second console | **tested** — Switch 2 23.0.1 |
 | **Linux PC** | Linux + Wi-Fi radio | **tested** — Linux LDN fixes |
 
 The ESP32 path has completed the whole chain — install, `Load Game`,
 CivSwitchFS, kaiHEN, hbmenu — and the panel now shows the console's local
-time. The Switch 1 NRO uses the same save and the same protocol over LDN; the
-1.3 beta NRO uses the same chain; the 1.3 build is under test.
+time. The Switch 1 NRO uses the same save and the same protocol over LDN.
 
 ## What you need
 
@@ -187,7 +186,7 @@ install, so rejoin it after the board returns.
 The screen switches to the autoloader panel and runs:
 
 ```text
-Civ-Autoloader v1.3 beta by sean (build ...)
+Civ-Autoloader <version> by sean (build ...)
 Preparing file-system access...
 ...
 Preparing kaiHEN...
@@ -264,20 +263,20 @@ Output: `Civ-Autoloader-S1.nro`. Copy it to the **Switch 1** SD card:
 Launch it from the Album (applet mode). The app shows:
 
 ```text
-Civ-Autoloader-S1 v1.3 beta
-press ZR: install CivSwitch
+Civ-Autoloader-S1 <version>
 press R: install autoloader (kaiHEN)
 ```
 
 | Button | Save | What `Load Game` does next |
 |---|---|---|
-| **ZR** | standard CivSwitch save | the plain CivSwitch loader comes back on TCP `:9026` (native UI) |
 | **R** | autoloader save | CivSwitchFS -> prepare kaiHEN -> boot hbmenu (the autoloader panel) |
 
-With no lobby joined, pressing either button scans immediately. When exactly
-one LDN room is visible it joins and installs without further input; check that
-it is the Civ VII room. When several rooms are visible, pick one with Up/Down
-and press **A**.
+With a lobby already joined, pressing **R** installs immediately. With no
+lobby joined, **R** scans immediately: when exactly one LDN room is visible it
+joins and installs without further input (check that it is the Civ VII room).
+When several rooms are visible, the action stays armed: pick one with Up/Down
+and press **A**. For a manual scan, press **X**, choose with Up/Down, press
+**A** to join, then **R** to install.
 
 The NRO blocks with instructions if `ldn_mitm` is resident, and refuses
 application mode (hold-R title override) unless the overridden title is Civ VII
@@ -333,7 +332,7 @@ Restoring validates the `CIV7` header and rewrites the save through the same
 temp/rename/commit path.
 
 The manual save (`data/manual-save.bin`) is built from
-`stage/manual-bootstrap.js`, the `--manual-payload` listener. It waits on TCP
+`stage/manual-stage.js`, the `--manual-payload` listener. It waits on TCP
 `:9026` after `Load Game`; send `stage/tcp-payload.js` with
 `packages/userland/tools/tcp-payload.py`. It is deliberately behind **X** and
 labelled development/debugging in the UI.
@@ -425,7 +424,7 @@ port, because a reader and the flasher cannot share `/dev/cu.usbmodem*`.
 ```sh
 cd packages/installer/switch1
 export DEVKITPRO=/path/to/devkitpro
-python3 tools/generate_assets.py      # version.h + chat/classic/persist assets
+python3 tools/generate_assets.py      # version.h + chat/persist assets
 make clean all
 ```
 
@@ -435,7 +434,6 @@ make clean all
 source/version.h                    version from packages/userland/version.json
 source/chat_payload.h               core.js + UDP :9027 receiver
 source/installer_payload.h          CivSwitchFS persist bootstrap (R)
-source/installer_classic_payload.h  standard CivSwitch save (ZR)
 data/save_template.bin              pristine save template
 ```
 
@@ -449,7 +447,8 @@ Normal builds keep the panel at info+ and filter the overlay to its milestones.
 For a diagnostic run, add `--debug-ui`:
 
 ```sh
-python3 tools/build_and_flash.py --keys prod.keys --debug-ui --flash
+python3 tools/build_and_flash.py --keys prod.keys --debug-ui \
+  --port /dev/cu.usbmodemXXXX --flash
 # or, for an existing persist build:
 cd third_party/CivSwitchFS && CIV_DEBUG_UI=1 node tools/persist-build.mjs
 ```
@@ -463,7 +462,7 @@ address-level detail. It is a build choice, not an input gesture.
 `packages/userland/version.json` is the single source of truth:
 
 ```json
-{"version": "1.3 beta"}
+{"version": "1.7.6 beta"}
 ```
 
 It feeds the chat payload banner, the persist payload banner, the NRO banner,
@@ -638,8 +637,6 @@ lobby.
 - **All single-player saves are replaced** by the installer.
 - **The embedded build has no TCP log.** Use the screen or a manual build.
 - **The Linux entry is tested** on hardware with the LDN fixes.
-- **The Switch 1 NRO 1.3 beta build is under test.** It uses the same save and
-  protocol as the ESP32 path.
 - **The heap layout is calibrated.** The 500 KiB payload buffer, the worker
   roles, and the timing table are part of the exploit; changes need a full run.
 - **The NRO needs `ldn_mitm` removed** and applet mode (or a Civ VII title
@@ -659,7 +656,7 @@ packages/
   userland/
     lib/                 log protocol, pipeline, and panel
     civswitch/core.js    vendored game-side userland loader
-    civswitch/installer-creator/  vendored classic save installer
+    civswitch/installer-creator/  vendored save installer helpers
     version.json         the one version string
   sdcard/                SD card staging and pinned prebuilt binaries
   fs/ kaihen/ orchestrator/   notes for the stage pipeline

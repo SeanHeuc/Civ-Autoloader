@@ -39,7 +39,7 @@ It is gitignored. Never commit it.
 
 The app does not compile the keys in. `build_and_flash.py` turns them into
 `blobs/keys.bin`, a 76-byte CRC-checked blob (four 16-byte keys plus a header
-and CRC) that is flashed into the 256-byte `keys` partition at `0x510000`.
+and CRC) that is flashed into the 256-byte `keys` partition at `0x390000`.
 This is what lets a prebuilt app image be shared without keys.
 
 ## Firmware
@@ -72,16 +72,18 @@ make
 
 ```text
 data/autoloader-save.bin   normal save
-data/manual-save.bin       manual-payload save (stage/manual-bootstrap.js)
+data/manual-save.bin       manual-payload save (stage/manual-stage.js)
 ```
 
 The NRO embeds both save images and the generated `source/logo_rgba.h`; all
 three are gitignored/build artifacts. Copy the NRO to
 `/switch/Civ-Autoloader-S2.nro` and launch it from hbmenu as a title override
-of any game (hold **R** on a game tile). The opening screen shows the current
-save's date and backs up a regular save to
-`XSTRIG.Civ7Save.original.bak`; **A** writes the normal save, **X** writes the
-manual-payload save for development/debugging.
+of any game (hold **R** on a game tile). It first asks which user to open, then
+shows the save size/type. **A** writes the normal save, **X** writes the
+manual-payload save (development/debugging), **Y** opens SD backups and **+**
+exits. For a regular save, A/X first offers an SD backup. See
+[`../packages/installer/switch2/README.md`](../packages/installer/switch2/README.md)
+for the full UI and backup flow.
 
 ## Prebuilt package
 
@@ -106,9 +108,6 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys
 The default install is the persistent autoloader save. The save runs CFS on
 the next `Load Game`; the same-session CFS stage is not used because it can
 freeze the console.
-
-If the persistent save causes FS canary failures, the standard save is a
-fallback: use `make_install_blobs.py` and the `save` stage.
 
 ## Manual mode
 

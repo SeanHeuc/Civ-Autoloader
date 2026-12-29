@@ -80,5 +80,4 @@ devkitPro image does not ship.
 
 OunceShell is included as `/switch/ounceshell/ounceshell.nro`; it is a hbmenu
 app, not a background service. The separate `kaihen/plugins/ftpd.nso` is the
-background FTP plugin and stays local-test-only; the release SD zip excludes
-it.
+background FTP plugin and stays local-test-only; it is not part of a release.

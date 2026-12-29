@@ -1,19 +1,14 @@
 # ESP32 LDN installer
 
-> **Current flow (1.2 beta):** the board installs the persistent autoloader
-> save; `Load Game` runs CivSwitchFS -> prepare kaiHEN -> boot hbmenu. The
-> detailed guide is [`readme_dev.md`](../../../readme_dev.md); the root
-> [`README.md`](../../../README.md) is the quick install flow. Some sections
-> below still describe the older same-session CFS/TCP flow and are kept for
-> hardware and serial-log details.
-
 An ESP32-S3 that joins the console's **Civ VII wireless lobby** and injects the
 CivSwitch payload over **local wireless** — no PC, no USB HID typing, no Wi-Fi
 or LAN access, and **no system-language or controller-layout changes**.
 
-With the payload it also carries the full persistent installer (the save
-template), so one run does everything: exploit → installer → back to the normal
-TCP loader on `:9026`.
+With the payload it also carries the persistent autoloader installer (the save
+template plus the CivSwitchFS persist bootstrap), so one LDN pass installs the
+save. On the next `Load Game`, the save runs CivSwitchFS -> prepare kaiHEN ->
+boot hbmenu. The detailed guide is [`readme_dev.md`](../../../readme_dev.md);
+the root [`README.md`](../../../README.md) is the quick install flow.
 
 When an install finishes the board switches its radio back to an access point
 called **N-Hole**, which serves a Nintendo-aware DNS sinkhole and a mini HTTP
@@ -48,7 +43,7 @@ the local-wireless link.
 | Item | Value |
 |---|---|
 | Board | ESP32-S3 with **4 MB or more flash** (compact layout; PSRAM optional and unused) |
-| Toolchain | ESP-IDF **v6.1** |
+| Toolchain | ESP-IDF **v6.1** (with esptool 5.0+) |
 | Host tools | Node.js (for `terser`), Python 3.10+ (prebuilt flash helper also needs esptool 5.0+) |
 | Console | Switch 2, Civ VII **1.0.0 physical cartridge** (Switch 1 edition) |
 | Keys | your own `prod.keys`, dumped from your Switch 1|
@@ -124,8 +119,9 @@ script fixes it.
 Options: `--no-erase` (skip the full chip erase), `--no-build` (regenerate
 assets only), `--core path` (use a different `core.js`), `--port $ESPPORT`.
 
-After flashing, **press RESET** on the board (esptool's reset can leave the chip
-in ROM download mode).
+After flashing with the source-build helpers, **press RESET** on the board if it
+does not reboot (their esptool `hard-reset` can leave the chip in ROM download
+mode). The prebuilt helper uses `watchdog-reset` and reboots automatically.
 
 ## Run it
 
@@ -144,13 +140,12 @@ power on -> N-Hole hotspot
    leaves the hotspot and starts scanning.
 4. The board scans, joins, authenticates and sends the payload automatically.
    It installs the **persistent autoloader save**: the save template plus the
-   CivSwitchFS persist bootstrap. `Load Game` runs that bootstrap; the
-   same-session CFS stage is not used.
+   CivSwitchFS persist bootstrap. `Load Game` runs that bootstrap.
 
 5. The console shows:
 
 ```text
-Civ-Autoloader v1.21 beta by sean (build ...)
+Civ-Autoloader <version> by sean (build ...)
 Running userland exploit...
 ...
 Installer downloaded.
@@ -247,9 +242,10 @@ then insert the card into the console before starting:
 /licenses/...
 ```
 
-The save checks `/hbmenu.nro`, `/kaihen/bin/bootstrap.bin` (or
-`/kaihen/bootstrap.bin`), `/kaihen/bin/ro/main`, `/kaihen/bin/hen/main`, and
-`/kaihen/bin/game/main`. If a file is missing, the console reports it and
+`hbmenu.nro`, `kaihen/lib`, `kaihen/system.json`, `kaihen/bin/attach/subsdk`,
+`hen-options.txt` and OunceShell are optional; HEN startup does not fail
+without them. The autoloader checks `bootstrap.bin` (either path), `ro/main`,
+`hen/main` and `game/main`. If one is missing, the console reports it and
 stops before booting kaiHEN; in dev mode the bridge stays available for
 diagnosis. Before booting kaiHEN it writes the RO donor pair `/main` and
 `/main.npdm` to the card root.
@@ -294,8 +290,8 @@ packages/installer/esp32/
     make_keys_bin.py       prod.keys -> blobs/keys.bin (gitignored)
     make_payload.py        packages/userland/civswitch/core.js -> main/chat_payload.h (gitignored)
     make_persist_blobs.py  persistent save -> blobs/ (default)
-    make_cfs_blob.py       optional current-session CFS blob
-    make_install_blobs.py  standard save fallback
+    make_cfs_blob.py       legacy optional current-session CFS blob
+                           (not used by the default build)
     flash_prebuilt.py      user-facing: prebuilt zip + prod.keys -> board
     make_package.py        build dist/Civ-Autoloader-esp32-<version>.zip
     udp_loader.js          the UDP channel spliced into core.js
@@ -384,16 +380,15 @@ When it finishes, the console shows:
 AUTOLOADER: kaiHEN installation complete. You can close Civ7 now.
 ```
 
-The save is offline: it does not fall through to the TCP loader's
-`network down` wait loop. The same-session CFS stage is intentionally not
-used because it can freeze the console. If the persistent save causes FS
-canary failures, the standard save is a fallback: use
-`make_install_blobs.py` and the `save` stage.
+The save is offline: it does not wait for a network after the autoloader. The
+same-session CFS stage is intentionally not used because it can freeze the
+console.
 
-The SD card must be inserted before Load Game. It must contain `hbmenu.nro`
-and the `kaihen/` files from `packages/sdcard/contents/`. Without the card,
-the FS stage still completes and the console reports the missing kaiHEN
-files; no SD log is written before kaiHEN starts.
+The SD card must be inserted before Load Game. It must contain the kaiHEN boot
+files listed under [SD card preparation](#sd-card-preparation), including
+`bootstrap.bin`, `ro/main`, `hen/main` and `game/main`. Without the card or a
+required file, the FS stage still completes and the console reports the missing
+kaiHEN files; no SD log is written before kaiHEN starts.
 
 `kaihenAuto` is true by default. For manual testing, set `devMode` to `true`
 in `third_party/CivSwitchFS/src/core/autoloader.mjs`, rebuild, and reflash.

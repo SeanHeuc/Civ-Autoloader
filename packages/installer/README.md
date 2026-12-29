@@ -7,9 +7,9 @@ only the delivery host differs.
 | Directory | Host | Status |
 |---|---|---|
 | `esp32/` | ESP32-S3 board, fully offline LDN | tested (Switch 2, 23.0.1) |
-| `switch1/` | Switch 1 homebrew, native LDN | tested (1.6.0 beta) |
-| `switch2/` | Switch 2 homebrew, kaiHEN title override | new in 1.6.0 beta; graphical save updater |
-| `linux/` | Linux PC + Wi-Fi radio | protocol complete, not end-to-end tested |
+| `switch1/` | Switch 1 homebrew, native LDN | tested (Switch 2, 23.0.1) |
+| `switch2/` | Switch 2 homebrew, kaiHEN title override | graphical save updater |
+| `linux/` | Linux PC + Wi-Fi radio | tested on hardware (Linux LDN fixes) |
 
 All entries end with the console showing:
 

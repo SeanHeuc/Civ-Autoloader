@@ -42,8 +42,6 @@ Switch 2 上的 **Civilization VII** 自动加载器。一台主机加入游戏�
 | SD 卡 | 推荐 microSD Express；支持 exFAT 就用 exFAT，否则 FAT32 |
 | kaiHEN | **20261127.1 以上**；推荐我的 [latest fork](https://github.com/SeanHeuc/kaihen/releases/latest)，也支持[官方 kaiHEN](https://github.com/ouncebrew/kaihen)。需要单独下载；本 release 不再内置 kaiHEN。 |
 
-SD 卡里需要 `hbmenu.nro` 和 `kaihen/` 文件，来自单独的 kaiHEN release，不在本 release 里。
-
 ## 快速更新自动加载器 — Civ-Autoloader-S2
 
 ![Civ-Autoloader-S2 on a Switch 2: the current save, its version, the save space and the SD footer](docs/images/Civ-Autoloader-S2.jpg)
@@ -97,17 +95,16 @@ SHA256SUMS.txt                       可选校验
 
 解压 kaiHEN release，把它 `sdcard/` 目录里的**内容**复制到 Switch 2 SD 卡根目录。自动加载器优先读取 `/kaihen/bin/bootstrap.bin`，找不到时回退到 `/kaihen/bootstrap.bin`。我们的 kaiHEN fork 新版本把它放在 `sdcard/kaihen/bin/bootstrap.bin`；20261208.1 及更早版本、以及上游 kaiHEN 压缩包根目录里的文件使用 `kaihen/bootstrap.bin`，仍然可用（如果压缩包把它放在根目录，复制到卡上的 `kaihen/bootstrap.bin` 即可）。
 
-SD 卡至少需要：
+SD 卡需要这些 kaiHEN 启动文件：
 
 ```text
-/hbmenu.nro
 /kaihen/bin/bootstrap.bin   (或 /kaihen/bootstrap.bin)
 /kaihen/bin/hen/main
 /kaihen/bin/ro/main
 /kaihen/bin/game/main
-/kaihen/lib/...
-/kaihen/system.json
 ```
+
+kaiHEN release 里的其他文件（`/hbmenu.nro`、`/kaihen/lib/...`、`/kaihen/system.json`、`/kaihen/bin/attach/subsdk`、`/kaihen/hen-options.txt`、OunceShell）对 HEN 启动是可选的。
 
 如果使用 Switch 1 NRO，再把 `Civ-Autoloader-S1.nro` 复制到`/switch/Civ-Autoloader-S1.nro`。在 `Load Game` **之前**把卡插入 Switch 2。
 
@@ -147,7 +144,7 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys
 屏幕会切到 autoloader 面板并运行：
 
 ```text
-Civ-Autoloader v1.6.0 beta by sean (build ...)
+Civ-Autoloader <version> by sean (build ...)
 Preparing file-system access...
 ...
 Preparing kaiHEN...
@@ -173,7 +170,7 @@ Autoloader finished. You can close Civ7 now.
 4. 从 Album 启动（applet 模式）。界面显示：
 
    ```text
-   Civ-Autoloader-S1 v1.6.0 beta
+   Civ-Autoloader-S1 <version>
    press R: install autoloader (kaiHEN)
    ```
 

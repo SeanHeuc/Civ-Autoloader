@@ -11,8 +11,8 @@ ESP32 LDN transport
 ```
 
 The ESP32 is only a transport. It joins the game's local-wireless lobby,
-delivers the userland payload, and streams the CFS blob. It does not contain
-FS or kaiHEN logic.
+delivers the userland payload, and streams the save template and installer. It
+does not contain FS or kaiHEN logic.
 
 ## Modules
 
@@ -58,7 +58,7 @@ boot a manual step.
 ### orchestrator
 
 `autoloader.mjs` runs after the attempt loop and regime-drain cleanup, only
-when the retained promotion and temporary cleanup were verified:
+when the retained promotion and temporary cleanup were verified.
 
 ### firmware
 

@@ -15,7 +15,7 @@
   "requirements": {
     "os": "Switch 2 with kaiHEN running",
     "modules": "none",
-    "launch": "hbmenu; hold R on the Civ VII tile, then choose this NRO",
+    "launch": "hbmenu; hold R on any game tile, then choose this NRO",
     "keys": "none",
     "blobs": "embedded in the NRO"
   },

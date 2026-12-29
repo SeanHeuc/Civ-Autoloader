@@ -57,12 +57,12 @@ Switch 2 上的 **Civilization VII** 自动加载器。
 | 入口 | 主机 | 状态 |
 |---|---|---|
 | **ESP32-S3** | 完全离线板 | **已测试** — 全自动、离线、Switch 2 23.0.1 |
-| **Switch 1 NRO** | 第二台主机 | **测试中** — 1.3 beta、Switch 2 23.0.1 |
+| **Switch 1 NRO** | 第二台主机 | **已测试** — Switch 2 23.0.1 |
 | **Linux PC** | Linux + Wi-Fi 网卡 | **已测试** — Linux LDN 修复 |
 
 ESP32 路径已经跑完整条链 — 安装、`Load Game`、CivSwitchFS、kaiHEN、
 hbmenu — 面板现在会显示主机的本地时间。Switch 1 NRO 使用同一个存档和同一套
-LDN 协议；1.3 beta NRO 使用同一条链，1.3 构建正在测试。
+LDN 协议。
 
 ## 你需要什么
 
@@ -174,7 +174,7 @@ payload、重建持久化存档 blob、构建固件，并刷写 app + installer 
 屏幕会切换到 autoloader 面板，并运行：
 
 ```text
-Civ-Autoloader v1.3 beta by sean (build ...)
+Civ-Autoloader <version> by sean (build ...)
 Preparing file-system access...
 ...
 Preparing kaiHEN...
@@ -244,19 +244,19 @@ make
 从 Album（applet 模式）启动。应用会显示：
 
 ```text
-Civ-Autoloader-S1 v1.3 beta
-press ZR: install CivSwitch
+Civ-Autoloader-S1 <version>
 press R: install autoloader (kaiHEN)
 ```
 
 | 按键 | 存档 | 下次 `Load Game` 做什么 |
 |---|---|---|
-| **ZR** | 标准 CivSwitch 存档 | 普通的 CivSwitch loader 会回到 TCP `:9026`（原生 UI） |
 | **R** | autoloader 存档 | CivSwitchFS -> 准备 kaiHEN -> 启动 hbmenu（autoloader 面板） |
 
-没有加入 lobby 时，按任一键会立即扫描。只看到一个 LDN 房间时，会自动加入并
-安装，不需要额外输入；请确认它就是 Civ VII 的房间。看到多个房间时，用
-Up/Down 选择，然后按 **A**。
+已经加入 lobby 时，按 **R** 会立即安装。没有加入 lobby 时，按 **R** 会立即
+扫描：只看到一个 LDN 房间时会自动加入并安装，不需要额外输入（请确认它就是
+Civ VII 的房间）。看到多个房间时，动作会保持待命：用 Up/Down 选择，然后按
+**A**。需要手动扫描时，按 **X**，用 Up/Down 选择，按 **A** 加入，再按 **R**
+安装。
 
 如果 `ldn_mitm` 正在运行，NRO 会阻止并给出说明；它也会拒绝 application 模式
 （hold-R title override），除非被覆盖的 title 就是 Civ VII 本身。
@@ -338,7 +338,7 @@ python3 tools/flash.py --all      # 同时刷 bootloader、分区表、模板、
 ```sh
 cd packages/installer/switch1
 export DEVKITPRO=/path/to/devkitpro
-python3 tools/generate_assets.py      # version.h + chat/classic/persist assets
+python3 tools/generate_assets.py      # version.h + chat/persist assets
 make clean all
 ```
 
@@ -348,7 +348,6 @@ make clean all
 source/version.h                    来自 packages/userland/version.json 的版本
 source/chat_payload.h               core.js + UDP :9027 receiver
 source/installer_payload.h          CivSwitchFS persist bootstrap（R）
-source/installer_classic_payload.h  标准 CivSwitch 存档（ZR）
 data/save_template.bin              原始存档模板
 ```
 
@@ -360,7 +359,8 @@ NRO 的 `.nacp` 版本也来自 `packages/userland/version.json`。修改版本�
 正常构建让面板保持 info+，overlay 只显示里程碑。需要诊断时加 `--debug-ui`：
 
 ```sh
-python3 tools/build_and_flash.py --keys prod.keys --debug-ui --flash
+python3 tools/build_and_flash.py --keys prod.keys --debug-ui \
+  --port /dev/cu.usbmodemXXXX --flash
 # 或者，对已有的 persist 构建：
 cd third_party/CivSwitchFS && CIV_DEBUG_UI=1 node tools/persist-build.mjs
 ```
@@ -374,7 +374,7 @@ cd third_party/CivSwitchFS && CIV_DEBUG_UI=1 node tools/persist-build.mjs
 `packages/userland/version.json` 是唯一版本来源：
 
 ```json
-{"version": "1.3 beta"}
+{"version": "1.7.6 beta"}
 ```
 
 它会用于生成 chat payload banner、persist payload banner、NRO banner 和 NRO
@@ -536,7 +536,6 @@ guard 延迟、成功计数和 CRC32）。安装时这段记录是全零。
 - 安装器会**替换所有单机存档**。
 - **嵌入构建没有 TCP 日志。** 用屏幕，或者构建手动模式。
 - **Linux 入口已在硬件上测试**，包含 LDN 修复。
-- **Switch 1 NRO 1.3 beta 正在测试。** 它使用和 ESP32 路径相同的存档与协议。
 - **堆布局是校准过的。** 500 KiB payload buffer、worker 角色和时序表都是
   exploit 的一部分；改动需要完整跑一次硬件测试。
 - **NRO 需要移除 `ldn_mitm`**，并使用 applet 模式（或 Civ VII title override）。
@@ -555,7 +554,7 @@ packages/
   userland/
     lib/                 日志协议、管线和面板
     civswitch/core.js    内置的游戏侧 userland loader
-    civswitch/installer-creator/  内置的经典存档安装器
+    civswitch/installer-creator/  内置的存档安装器辅助代码
     version.json         唯一版本号
   sdcard/                SD 卡暂存和固定预编译二进制
   fs/ kaihen/ orchestrator/   阶段管线笔记
