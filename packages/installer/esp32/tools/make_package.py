@@ -31,12 +31,17 @@ GPL = os.path.join(PROJECT, "packages", "installer", "linux",
 AGPL = os.path.join(ROOT, "LICENSE-AGPL-3.0.txt")
 APACHE = os.path.join(ROOT, "LICENSE-APACHE-2.0.txt")
 
-IMAGES = [
-    ("build/bootloader/bootloader.bin", "bootloader.bin"),
-    ("build/partition_table/partition-table.bin", "partition-table.bin"),
-    ("build/esp32-ldn-civ7.bin", "Civ-Autoloader-esp32.bin"),
-    ("blobs/blob_tpl.bin", "blob_tpl.bin"),
-    ("blobs/blob_apply.bin", "blob_apply.bin"),
+def build_dir_for(chip: str) -> str:
+    return "build" if chip == "esp32s3" else "build-" + chip
+
+
+def image_paths(build_dir: str) -> list[tuple[str, str]]:
+    return [
+        (build_dir + "/bootloader/bootloader.bin", "bootloader.bin"),
+        (build_dir + "/partition_table/partition-table.bin", "partition-table.bin"),
+        (build_dir + "/esp32-ldn-civ7.bin", "Civ-Autoloader-esp32.bin"),
+        ("blobs/blob_tpl.bin", "blob_tpl.bin"),
+        ("blobs/blob_apply.bin", "blob_apply.bin"),
 ]
 EXTRAS = [
     ("tools/flash_prebuilt.py", "flash_prebuilt.py"),
@@ -61,19 +66,23 @@ def sha256(path: str) -> str:
     return digest.hexdigest()
 
 
-def readme_text(name: str) -> str:
-    return f"""Civ-Autoloader ESP32 prebuilt firmware
+def readme_text(name: str, chip: str) -> str:
+    chip_label = "ESP32-S3" if chip == "esp32s3" else "ESP32-C3"
+    return f"""Civ-Autoloader {chip_label} prebuilt firmware
 Package: {name}
 
 This package contains the firmware images and a flash helper. It does NOT
 contain prod.keys.
 
 Requirements
-  - an ESP32-S3 board with at least 4 MB flash (PSRAM is optional and unused)
+  - an {chip_label} board with at least 4 MB flash (PSRAM is optional and unused)
   - Python 3.10 or newer (python3 --version)
   - esptool 5.0 or newer (python3 -m esptool version):
       python3 -m pip install --upgrade "esptool>=5"
   - a USB-C data cable and the board's USB-Serial/JTAG port
+
+  This package contains firmware for {chip_label} only. Do not flash it to a
+  different chip; flash_prebuilt.py checks the chip against this package.
 
   On macOS, /usr/bin/python3 may be Python 3.9. Use a Python 3.10+ install
   from python.org or Homebrew and install esptool into that interpreter.
@@ -113,15 +122,21 @@ THIRD_PARTY_NOTICES.md and LICENSES/. The JavaScript payloads remain MIT.
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", default=os.path.join(PROJECT, "dist"))
+    ap.add_argument("--chip", default="esp32s3", choices=("esp32s3", "esp32c3"),
+                    help="target chip this package's build was compiled for (default: esp32s3)")
     args = ap.parse_args()
 
-    name = "Civ-Autoloader-esp32-" + version()
+    chip = args.chip
+    bdir = build_dir_for(chip)
+    images = image_paths(bdir)
+    prefix = "esp32" if chip == "esp32s3" else chip
+    name = f"Civ-Autoloader-{prefix}-{version()}"
     staging = tempfile.mkdtemp(prefix="civ-autoloader-package-")
     folder = os.path.join(staging, name)
     os.makedirs(os.path.join(folder, "LICENSES"))
 
     missing: list[str] = []
-    for source, target in IMAGES + EXTRAS:
+    for source, target in images + EXTRAS:
         path = os.path.join(ROOT, source)
         if not os.path.exists(path):
             missing.append(path)
@@ -129,10 +144,10 @@ def main() -> int:
         shutil.copy2(path, os.path.join(folder, target))
     if missing:
         shutil.rmtree(staging, ignore_errors=True)
-        print("E: build output is missing:", file=sys.stderr)
+        print(f"E: {chip} build output is missing (looked in {bdir}/):", file=sys.stderr)
         for path in missing:
             print("     " + path, file=sys.stderr)
-        print("   Run build_and_flash.py first.", file=sys.stderr)
+        print(f"   Run build_and_flash.py --chip {chip} first.", file=sys.stderr)
         return 1
 
     shutil.copy2(LICENSE, os.path.join(folder, "LICENSE"))
@@ -141,9 +156,9 @@ def main() -> int:
     shutil.copy2(AGPL, os.path.join(folder, "LICENSES", "AGPL-3.0.txt"))
     shutil.copy2(APACHE, os.path.join(folder, "LICENSES", "Apache-2.0.txt"))
     with open(os.path.join(folder, "README.txt"), "w", encoding="utf-8") as fh:
-        fh.write(readme_text(name))
+        fh.write(readme_text(name, chip))
 
-    checksummed = [target for _, target in IMAGES + EXTRAS]
+    checksummed = [target for _, target in images + EXTRAS]
     checksummed += ["README.txt", "LICENSE", "THIRD_PARTY_NOTICES.md",
                     "LICENSES/GPL-3.0.txt", "LICENSES/AGPL-3.0.txt",
                     "LICENSES/Apache-2.0.txt"]

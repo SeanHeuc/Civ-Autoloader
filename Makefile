@@ -1,7 +1,12 @@
-.PHONY: build sd sd-package clean release package
+.PHONY: build build-c3 sd sd-package clean release package
+
+CHIP ?= esp32s3
 
 build:
-	cd packages/installer/esp32 && python3 tools/build_and_flash.py --keys prod.keys
+	cd packages/installer/esp32 && python3 tools/build_and_flash.py --keys prod.keys --chip $(CHIP)
+
+build-c3:
+	cd packages/installer/esp32 && python3 tools/build_and_flash.py --keys prod.keys --chip esp32c3
 
 sd:
 	python3 packages/sdcard/stage.py
@@ -10,10 +15,10 @@ sd-package: sd
 	python3 packages/sdcard/tools/make_package.py
 
 package: build
-	cd packages/installer/esp32 && python3 tools/make_package.py
+	cd packages/installer/esp32 && python3 tools/make_package.py --chip $(CHIP)
 
 clean:
-	rm -rf packages/installer/esp32/build
+	rm -rf packages/installer/esp32/build packages/installer/esp32/build-esp32c3
 	rm -rf packages/installer/esp32/blobs
 	rm -rf packages/sdcard/contents
 

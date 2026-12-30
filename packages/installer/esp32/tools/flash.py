@@ -10,7 +10,8 @@ with the flasher for the re-enumerated device node and can cut the write short.
 So this checks first and says exactly what to stop. Run it instead of a bare
 esptool command:
 
-    python3 tools/flash.py                 # app + persist bootstrap
+    python3 tools/flash.py                 # app + persist bootstrap (default chip: esp32s3)
+    python3 tools/flash.py --chip esp32c3  # flash from build-esp32c3/ for a C3 board
     python3 tools/flash.py --all           # full erase + bootloader/table/app/blobs/keys
     python3 tools/flash.py --all --no-erase # full set, no chip erase
     python3 tools/flash.py --check         # only check the port, do not flash
@@ -106,13 +107,13 @@ def esptool_command() -> list[str]:
     return ["python3", "-m", "esptool"]
 
 
-def flash(address: str, path: str, attempts: int = 4) -> bool:
+def flash(address: str, path: str, chip: str, attempts: int = 4) -> bool:
     full = os.path.join(ROOT, path)
     if not os.path.exists(full):
         print(f"E: {full} is missing (run the build first)", file=sys.stderr)
         return False
     command = esptool_command() + [
-        "--chip", "esp32s3", "-p", PORT,
+        "--chip", chip, "-p", PORT,
         "-b", "115200", "--before", "default-reset", "--after", "hard-reset",
         "--connect-attempts", "3", "write-flash",
         "--flash-mode", "dio", "--flash-freq", "80m", "--flash-size", "4MB",
@@ -149,6 +150,8 @@ def main() -> int:
                     help="skip the full chip erase that --all normally does")
     ap.add_argument("--check", action="store_true",
                     help="only check whether the port is free")
+    ap.add_argument("--chip", default="esp32s3", choices=("esp32s3", "esp32c3"),
+                    help="chip type (default: esp32s3)")
     args = ap.parse_args()
 
     if not check_port():
@@ -169,9 +172,12 @@ def main() -> int:
             print("W: esptool not found through the IDF export; trying PATH",
                   file=sys.stderr)
 
-    targets = list(TARGETS_BASE)
+    bdir = "build" if args.chip == "esp32s3" else "build-" + args.chip
+    remap = lambda items: [(off, bdir + path[len("build"):] if path.startswith("build/") else path)
+                           for off, path in items]
+    targets = remap(TARGETS_BASE)
     if args.all:
-        targets = TARGETS_ALL + targets
+        targets = remap(TARGETS_ALL) + targets
 
     # Validate every image before erasing anything. An interrupted or partial
     # set is the exact stale-flash case the UDP installer handles badly.
@@ -186,7 +192,7 @@ def main() -> int:
     if args.all and not args.no_erase:
         print("full chip erase (use --no-erase to skip)")
         command = esptool_command() + [
-            "--chip", "esp32s3", "-p", PORT,
+            "--chip", args.chip, "-p", PORT,
             "-b", "115200", "--before", "default-reset",
             "--after", "hard-reset", "erase-flash",
         ]
@@ -198,7 +204,7 @@ def main() -> int:
 
     print(f"flashing {len(targets)} partition(s) to {PORT}")
     for address, path in targets:
-        if not flash(address, path):
+        if not flash(address, path, args.chip):
             return 1
     print("done")
     return 0

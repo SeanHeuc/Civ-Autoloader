@@ -212,7 +212,18 @@ def main() -> int:
         action="store_true",
         help="validate the package and keys, print the esptool command, do not flash",
     )
+    ap.add_argument("--chip", default=None, choices=("esp32s3", "esp32c3"),
+                    help="target chip (default: auto-detect from package folder name)")
     args = ap.parse_args()
+
+    detected_chip = "esp32c3" if "esp32c3" in os.path.basename(HERE).lower() else "esp32s3"
+    if args.chip is None:
+        args.chip = detected_chip
+    elif args.chip != detected_chip:
+        print(f"E: this package is built for {detected_chip}, but --chip {args.chip} was given.\n"
+              f"   Use the {args.chip} package or omit --chip to use {detected_chip}.",
+              file=sys.stderr)
+        return 1
 
     if sys.version_info < MIN_PYTHON:
         print(
@@ -266,7 +277,7 @@ def main() -> int:
 
     base = esptool + [
         "--chip",
-        "esp32s3",
+        args.chip,
         "-b",
         str(args.baud),
         "--before",

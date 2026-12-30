@@ -47,10 +47,23 @@ This is what lets a prebuilt app image be shared without keys.
 ```sh
 source /path/to/esp-idf/export.sh
 cd packages/installer/esp32
-python3 tools/build_and_flash.py --keys prod.keys
+python3 tools/build_and_flash.py --keys prod.keys          # ESP32-S3 default
+python3 tools/build_and_flash.py --keys prod.keys --chip esp32c3  # ESP32-C3
+python3 tools/build_and_flash.py --keys prod.keys --chip esp32c3 --flash
 ```
 
-Build only by default. Outputs:
+`--chip` defaults to `esp32s3` and builds into `build/` as before. Passing
+`--chip esp32c3` builds into a separate `build-esp32c3/` directory with its own
+`sdkconfig` and `-DIDF_TARGET=esp32c3`, so it never clobbers an S3 build or root
+`sdkconfig`. Both chips share one 4 MB partition layout.
+
+For prebuilt packages, `make_package.py --chip esp32c3` packs from
+`build-esp32c3/` and writes `dist/Civ-Autoloader-esp32c3-<version>.zip` (the S3
+package stays `Civ-Autoloader-esp32-<version>.zip`). `flash_prebuilt.py` detects
+the chip from the package folder name and refuses a mismatched `--chip`.
+`tools/build-all.sh` also accepts `--chip esp32c3`.
+
+Build only by default (without `--flash`). Outputs:
 
 ```text
 blobs/blob_tpl.bin       save template
