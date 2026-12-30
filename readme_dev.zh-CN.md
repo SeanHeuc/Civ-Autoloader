@@ -374,7 +374,7 @@ cd third_party/CivSwitchFS && CIV_DEBUG_UI=1 node tools/persist-build.mjs
 `packages/userland/version.json` 是唯一版本来源：
 
 ```json
-{"version": "1.7.7 beta"}
+{"version": "1.7.8 beta"}
 ```
 
 它会用于生成 chat payload banner、persist payload banner、NRO banner 和 NRO
