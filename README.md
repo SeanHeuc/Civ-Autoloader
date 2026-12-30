@@ -40,7 +40,7 @@ Stage 2 — autoload (once per boot)
 | Installer | refer to the chapter above. |
 | Keys | your own `prod.keys` for the ESP32 path; the NRO does not need it |
 | SD card | microSD Express recommended; general microSD cards also work. Use exFAT if supported, otherwise FAT32. |
-| kaiHEN | **20261127.1 or newer**; my [latest fork](https://github.com/SeanHeuc/kaihen/releases/latest) is recommended, [official kaiHEN](https://github.com/ouncebrew/kaihen) is supported. Download it separately; this release does not bundle kaiHEN. |
+| kaiHEN | **20261127.1 or newer**; [official kaiHEN latest](https://github.com/ouncebrew/kaihen/releases/latest) is recommended (older fork builds are also supported). Download it separately; this release does not bundle kaiHEN. |
 
 ## Quick Autoloader Update — Civ-Autoloader-S2
 
@@ -76,7 +76,7 @@ Civ-Autoloader-S2.nro                graphical save updater for Switch 2 (kaiHEN
 SHA256SUMS.txt                       optional checksums
 ```
 
-Download kaiHEN separately from its [latest release](https://github.com/SeanHeuc/kaihen/releases/latest). This release **does not bundle kaiHEN**.
+Download kaiHEN separately from the official [latest release](https://github.com/ouncebrew/kaihen/releases/latest). This release **does not bundle kaiHEN**.
 
 You also need your own `prod.keys` (dumped from your Switch 1). The ESP32 package itself contains **no keys**.
 

@@ -9,7 +9,7 @@ recommended release link**:
 ## kaiHEN compatibility
 
 - **Minimum:** kaiHEN 20261127.1.
-- **Recommended:** our [kaiHEN latest](https://github.com/SeanHeuc/kaihen/releases/latest).
+- **Recommended:** official [kaiHEN latest](https://github.com/ouncebrew/kaihen/releases/latest).
 ```
 
 This project **does not bundle kaiHEN**. The SD card is prepared from the
@@ -20,7 +20,7 @@ The values live in `versions.json` under `upstream.kaihen`:
 
 ```json
 "minimum_release": "20261127.1",
-"recommended_release_url": "https://github.com/SeanHeuc/kaihen/releases/latest"
+"recommended_release_url": "https://github.com/ouncebrew/kaihen/releases/latest"
 ```
 
 Update them whenever the minimum kaiHEN changes, then use them in the release

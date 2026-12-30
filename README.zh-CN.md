@@ -40,7 +40,7 @@ Switch 2 上的 **Civilization VII** 自动加载器。一台主机加入游戏�
 | 安装方式 | 见上一节。 |
 | 密钥 | ESP32 路径需要你自己的 `prod.keys`；NRO 不需要 |
 | SD 卡 | 推荐 microSD Express；支持 exFAT 就用 exFAT，否则 FAT32 |
-| kaiHEN | **20261127.1 以上**；推荐我的 [latest fork](https://github.com/SeanHeuc/kaihen/releases/latest)，也支持[官方 kaiHEN](https://github.com/ouncebrew/kaihen)。需要单独下载；本 release 不再内置 kaiHEN。 |
+| kaiHEN | **20261127.1 以上**；推荐[官方 kaiHEN latest](https://github.com/ouncebrew/kaihen/releases/latest)（旧版 fork 构建也支持）。需要单独下载；本 release 不再内置 kaiHEN。 |
 
 ## 快速更新自动加载器 — Civ-Autoloader-S2
 
@@ -87,7 +87,7 @@ Civ-Autoloader-S2.nro                Switch 2 图形化存档更新器（kaiHEN�
 SHA256SUMS.txt                       可选校验
 ```
 
-另外从 kaiHEN 的[latest release](https://github.com/SeanHeuc/kaihen/releases/latest) 单独下载 kaiHEN。本 release **不再内置 kaiHEN**。
+另外从官方 kaiHEN 的[latest release](https://github.com/ouncebrew/kaihen/releases/latest) 单独下载 kaiHEN。本 release **不再内置 kaiHEN**。
 
 另外需要你自己的 `prod.keys`（从你的 Switch 1 导出）。ESP32 预编译包里**不含任何 key**。
 

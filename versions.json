@@ -1,6 +1,6 @@
 {
   "generated_at": "2026-12-01",
-  "note": "CivSwitch is vendored at packages/userland/civswitch/core.js. CivSwitchFS and kaihen are submodules. kaiHEN is not bundled with Civ-Autoloader; the recommended release is listed under upstream.kaihen.",
+  "note": "CivSwitch is vendored at packages/userland/civswitch/core.js. CivSwitchFS and kaihen are submodules. kaiHEN is not bundled with Civ-Autoloader; the recommended official release is listed under upstream.kaihen. The kaihen submodule currently mirrors official upstream main (no local fork patches).",
   "upstream": {
     "CivSwitch": {
       "url": "https://github.com/SeanHeuc/CivSwitch",
@@ -23,29 +23,13 @@
       "local_commit": "b14513e"
     },
     "kaihen": {
-      "url": "https://github.com/SeanHeuc/kaihen",
+      "url": "https://github.com/ouncebrew/kaihen",
       "minimum_release": "20261127.1",
-      "recommended_release_url": "https://github.com/SeanHeuc/kaihen/releases/latest",
-      "base_commit": "4ca9fe75f0c78b7e466dde5873c30b976a9fd130",
-      "patches": [
-        "README.md",
-        "common/sd_writer.cpp",
-        "common/sd_writer.hpp",
-        "hen/README.md",
-        "hen/source/config.cpp",
-        "hen/source/config.hpp",
-        "hen/source/game_arm.cpp",
-        "hen/source/game_trace.hpp",
-        "hen/source/log.cpp",
-        "hen/source/log.hpp",
-        "hen/source/server.cpp",
-        "hen/tests/config_test.cpp",
-        "layeredfs/Makefile",
-        "release/Makefile",
-        "release/notes.sh"
-      ],
-      "local_branch": "20261219.1",
-      "local_commit": "65f666d"
+      "recommended_release_url": "https://github.com/ouncebrew/kaihen/releases/latest",
+      "base_commit": "06cebd58840ec691919f2cd509a69a965ee418e6",
+      "patches": [],
+      "local_branch": "main",
+      "local_commit": "06cebd58840ec691919f2cd509a69a965ee418e6"
     }
   }
 }
