@@ -32,9 +32,9 @@ Switch 2 上的 **Civilization VII** 自动加载器。
 
 ## 为什么选择 Civ-Autoloader
 
-- **安装存档和运行时都不需要 PC。** ESP32-S3 板子或 Switch 1 NRO 通过本地
-  无线写入存档。之后 `Load Game` 在主机上跑完整个链路：不需要 PC、不需要
-  TCP listener、不需要 90DNS。
+- **安装存档和运行时都不需要 PC。** ESP32 系列板子（S3 已实测，C3/C6/C2/S2/
+  经典 ESP32 已支持）或 Switch 1 NRO 通过本地无线写入存档。之后 `Load Game`
+  在主机上跑完整个链路：不需要 PC、不需要 TCP listener、不需要 90DNS。
 - **Switch 1 和 Switch 2 游戏都支持。** 内置 HEN 带 Switch 1 title 支持：
   在 Switch 1 或 Switch 2 游戏上按住 R，都会打开 hbmenu。原版 HEN 只对
   Switch 2 游戏生效。
@@ -47,7 +47,7 @@ Switch 2 上的 **Civilization VII** 自动加载器。
   手动调延迟。
 - **半 untethered。** 存档和 HEN 会一直保留到主机重启；不需要一直插着 dongle
   或 PC。
-- **三种传输入口。** ESP32-S3（完全离线）、Switch 1 homebrew NRO，以及
+- **三种传输入口。** ESP32 系列（完全离线）、Switch 1 homebrew NRO，以及
   Linux LDN 入口（已在硬件上测试，包含 LDN 修复）。
 - **一键构建与刷写。** `build_and_flash.py` 会组装 payload 和 blob、构建固件，
   并默认整片擦除后刷写。
@@ -57,6 +57,7 @@ Switch 2 上的 **Civilization VII** 自动加载器。
 | 入口 | 主机 | 状态 |
 |---|---|---|
 | **ESP32-S3** | 完全离线板 | **已测试** — 全自动、离线、Switch 2 23.0.1 |
+| **ESP32-C3/C6/C2/S2/ESP32** | 同一固件，`--chip <chip>` | 已支持构建（按芯片区分刷写偏移和控制台） |
 | **Switch 1 NRO** | 第二台主机 | **已测试** — Switch 2 23.0.1 |
 | **Linux PC** | Linux + Wi-Fi 网卡 | **已测试** — Linux LDN 修复 |
 
@@ -70,21 +71,22 @@ LDN 协议。
 |---|---|
 | 主机 | Switch 2，固件 **23.0.1** |
 | 游戏 | Civilization VII **1.0.0 实体卡带** |
-| 入口主机 | 一块 ESP32-S3（4 MB 以上 flash），**或** 一台已破解的 Switch 1，**或** 一台带 Wi-Fi 网卡的 Linux |
+| 入口主机 | 一块 ESP32-S3/C3/C6/C2/S2/ESP32 板（4 MB 以上 flash），**或** 一台已破解的 Switch 1，**或** 一台带 Wi-Fi 网卡的 Linux |
 | 密钥 | 你自己的 `prod.keys`（仅 ESP32 和 Linux 需要；NRO 不需要） |
 | SD 卡 | 推荐 **microSD Express**；普通 microSD 也可以用。固件支持的话用 exFAT，否则 FAT32。 |
 
 kaiHEN 需要 SD 卡（`hbmenu.nro`、`kaihen/`）。没有 SD 卡时 FS 阶段仍会完成，
 但 kaiHEN 准备阶段会停下，并在屏幕上提示缺少哪些文件。
 
-ESP32 固件使用紧凑分区布局，可以放进 **4 MB flash**，因此同一个固件镜像可运行在
-任何拥有 4 MB 或以上四线 SPI flash 的 ESP32-S3 模块上（例如 ESP32-S3-WROOM-1/1U
-的 N4、N8、N16，以及带 R2/R8 PSRAM 的版本）。PSRAM 关闭且未使用，所以 R2/R8
-模块和没有 PSRAM 的模块表现相同。板子需要引出 GPIO0 的 BOOT 按键和原生
-USB-Serial/JTAG 端口（`usb-reset` 刷写和 console 使用该端口）；只有 UART 桥接芯片的
-板子需要另外的 console 构建。八线 flash 的模块（如 ESP32-S3-WROOM-2）不在此构建
-覆盖范围内。**不支持 ESP32-S2**：固件目标是 S3，而且 S2 没有 USB Serial/JTAG
-console，只有单核。
+ESP32 固件使用紧凑分区布局，可以放进 **4 MB flash**，因此同一布局可运行在
+任何拥有 4 MB 或以上四线 SPI flash 的受支持模块上：ESP32-S3（例如
+ESP32-S3-WROOM-1/1U 的 N4、N8、N16，以及带 R2/R8 PSRAM 的版本）、ESP32-C3、
+ESP32-C6、ESP32-C2、ESP32-S2 和经典 ESP32。PSRAM 关闭且未使用，所以 R2/R8
+模块和没有 PSRAM 的模块表现相同。板子需要引出 GPIO0 的 BOOT 按键。
+S3/C3/C6 使用原生 USB-Serial/JTAG 作为 console 和刷写端口；ESP32/S2/C2 没有
+USB-Serial/JTAG，使用 UART0 + USB-UART 桥接（ESP32-S2 的原生 USB-OTG 口不能
+用于刷写），并通过 `sdkconfig.defaults.<chip>` 降低 Wi-Fi 缓冲区以留出 DRAM。
+八线 flash 的模块（如 ESP32-S3-WROOM-2）不在此构建覆盖范围内。
 
 ## 快速开始 — ESP32
 
@@ -112,9 +114,11 @@ Switch 2。
 
 ### 2. 刷写板子
 
-**推荐：预编译包。** 从 release 下载 `Civ-Autoloader-esp32-<version>.zip`，
-解压后在该目录运行刷写脚本。需要 **Python 3.10+** 和 **esptool 5.0+**
-（`python3 -m pip install --upgrade "esptool>=5"`）：
+**推荐：预编译包。** 从 release 下载与板子匹配的包（S3 用
+`Civ-Autoloader-esp32-<version>.zip`；其他芯片用 `esp32c3`、`esp32c6`、
+`esp32c2`、`esp32s2` 或 `esp32-classic`），解压后在该目录运行刷写脚本。需要
+**Python 3.9+** 和 **esptool 4.8+**（`python3 -m pip install --upgrade "esptool>=4.8"`；
+esptool 5.x 需要 Python 3.10+）：
 
 ```sh
 python3 flash_prebuilt.py --keys /path/to/prod.keys
@@ -123,8 +127,12 @@ python3 flash_prebuilt.py --keys /path/to/prod.keys
 脚本直接使用同目录下的镜像，不会联网下载。压缩包里不含 key。脚本会整片擦除、
 写入预编译固件，并把你的 key 写入独立的 `keys` 分区。这条路径不需要 ESP-IDF，
 也不需要 Node.js。串口会自动探测；只有探测失败或连接了多个串口时才需要加
-`--port PORT`（macOS 用 `ls /dev/cu.usbmodem*`，Linux 用 `ls /dev/ttyACM*`，
-Windows 在设备管理器中查看，类似 `COM5`）。可以先加 `--check` 只校验不刷写。
+`--port PORT`（可用 `--list-ports` 列出串口）。USB-Serial/JTAG 芯片（S3/C3/C6）
+通常用 `ls /dev/cu.usbmodem*`（macOS）或 `ls /dev/ttyACM*`（Linux）；UART0 芯片
+（ESP32/S2/C2）用 `/dev/cu.usbserial*` / `/dev/cu.SLAB_USBtoUART` /
+`/dev/cu.wchusbserial*`（macOS）、`/dev/ttyUSB*`，或设备管理器中的 `COM5`。
+可以先加 `--check` 只校验不刷写；`--merged full.bin` 会生成包含 key 的单一镜像，
+供 Espressif Flash Download Tool 或网页刷写工具使用。
 
 **从源码构建。** 把你的 `prod.keys` 放到
 `packages/installer/esp32/prod.keys`（已被 gitignore），然后：
@@ -134,6 +142,7 @@ source /path/to/esp-idf/export.sh
 cd packages/installer/esp32
 python3 tools/build_and_flash.py --keys prod.keys \
   --port /dev/cu.usbmodemXXXX --flash
+# 其他芯片加 --chip esp32c3 / esp32c6 / esp32c2 / esp32s2 / esp32
 ```
 
 `build_and_flash.py` 会一次完成所有事情：生成 `blobs/keys.bin`、组装 chat
@@ -283,9 +292,9 @@ Linux 入口可以构建并复用协议代码。贡献者已经在硬件上完�
 
 ### 前置条件
 
-- ESP32 固件需要 ESP-IDF **v6.1**（包含 `idf.py` 和 `esptool` 5.0+）
+- ESP32 固件需要 ESP-IDF **v6.1**（包含 `idf.py` 和 `esptool` 5.x）
 - Node.js 20+ 和 npm
-- Python 3.10+
+- 源码构建需要 Python 3.10+（预编译包刷新脚本支持 Python 3.9+ / esptool 4.8+）
 - Switch 1 NRO 需要 devkitPro + libnx
 - 一张用 `packages/sdcard/stage.py` 准备好的 microSD 卡
 
@@ -312,7 +321,13 @@ source /path/to/esp-idf/export.sh
 cd packages/installer/esp32
 cp /path/to/prod.keys prod.keys        # 已被 gitignore，永远不要提交
 python3 tools/build_and_flash.py --keys prod.keys
+# 其他芯片加 --chip esp32c3 / esp32c6 / esp32c2 / esp32s2 / esp32
 ```
+
+支持的芯片：`esp32s3`（默认）、`esp32c3`、`esp32c6`、`esp32c2`、`esp32s2`
+和经典 `esp32`。非 S3 目标构建到单独的 `build-<chip>/`，使用
+`build-<chip>/sdkconfig` 和 `-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.<chip>`，
+不会覆盖 S3 构建。
 
 输出：
 
@@ -320,14 +335,15 @@ python3 tools/build_and_flash.py --keys prod.keys
 blobs/blob_tpl.bin        存档模板（u32 长度 + base64）
 blobs/blob_apply.bin      存档安装器 + 压缩后的 CFS 阶段
 blobs/keys.bin            `keys` 分区的 LDN 密钥
-build/esp32-ldn-civ7.bin  固件镜像
+build/esp32-ldn-civ7.bin  固件镜像（或 build-<chip>/esp32-ldn-civ7.bin）
 ```
 
 只刷已有构建、不重新构建：
 
 ```sh
-python3 tools/flash.py            # app + installer
-python3 tools/flash.py --all      # 同时刷 bootloader、分区表、模板、keys
+python3 tools/flash.py                  # app + installer（默认 esp32s3）
+python3 tools/flash.py --chip esp32s2   # 刷 build-esp32s2/
+python3 tools/flash.py --all            # 同时刷 bootloader、分区表、模板、keys
 ```
 
 如果另一个进程（串口 reader）占着端口，`flash.py` 会拒绝运行，因为 reader 和
@@ -573,7 +589,7 @@ node packages/installer/list-engines.js
 
 ```text
 id         name                                   platforms              port  status   tested
-esp32-ldn  ESP32-S3 board over local wireless     esp32s3                9027  present  yes
+esp32-ldn       ESP32 board over local wireless        esp32s3,esp32c3,esp32c6,esp32c2,esp32s2,esp32  9027  present  yes
 linux-ldn  Linux PC over local wireless           linux-x64,linux-arm64  9027  present  no
 switch1-ldn    Switch 1 homebrew over local wireless  switch1-homebrew       9027  present  no
 ```
@@ -612,7 +628,7 @@ switch1-ldn    Switch 1 homebrew over local wireless  switch1-homebrew       902
 | [ftpd](https://github.com/kurumuz/ounceshell) | FTP 服务器（`switch2/third_party/ftpd`） | Unlicense |
 | [libnx](https://github.com/switchbrew/libnx) | Switch 运行时 | ISC |
 | [libounce](https://github.com/ouncebrew/ounce-devkit) | Switch 2 运行时、插件 API | ISC |
-| [ESP-IDF](https://github.com/espressif/esp-idf) | ESP32-S3 固件框架 | Apache-2.0 |
+| [ESP-IDF](https://github.com/espressif/esp-idf) | ESP32 固件框架 | Apache-2.0 |
 | [devkitPro](https://devkitpro.org/) | 工具链和 portlibs | 多种；见 `packages/sdcard/licenses/` |
 
 ### 研究参考

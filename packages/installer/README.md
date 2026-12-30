@@ -6,7 +6,7 @@ only the delivery host differs.
 
 | Directory | Host | Status |
 |---|---|---|
-| `esp32/` | ESP32-S3 board, fully offline LDN | tested (Switch 2, 23.0.1) |
+| `esp32/` | ESP32-S3/C3/C6/C2/S2/ESP32 board, fully offline LDN | S3 tested (Switch 2, 23.0.1); other targets build-supported |
 | `switch1/` | Switch 1 homebrew, native LDN | tested (Switch 2, 23.0.1) |
 | `switch2/` | Switch 2 homebrew, kaiHEN title override | graphical save updater |
 | `linux/` | Linux PC + Wi-Fi radio | tested on hardware (Linux LDN fixes) |

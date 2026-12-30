@@ -1,0 +1,4 @@
+# ESP32-C6 overrides, applied after sdkconfig.defaults by the build tools.
+# The C6 has USB-Serial/JTAG and enough internal SRAM for the shared radio
+# buffer defaults.
+CONFIG_IDF_TARGET="esp32c6"

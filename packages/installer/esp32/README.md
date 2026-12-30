@@ -1,6 +1,7 @@
 # ESP32 LDN installer
 
-An ESP32-S3 (or ESP32-C3) that joins the console's **Civ VII wireless lobby** and injects the
+An ESP32-family board (ESP32-S3, ESP32-C3, ESP32-C6, ESP32-C2, ESP32-S2, or
+classic ESP32) that joins the console's **Civ VII wireless lobby** and injects the
 CivSwitch payload over **local wireless** — no PC, no USB HID typing, no Wi-Fi
 or LAN access, and **no system-language or controller-layout changes**.
 
@@ -42,9 +43,10 @@ the local-wireless link.
 
 | Item | Value |
 |---|---|
-| Board | ESP32-S3 or ESP32-C3 with **4 MB or more flash** (compact layout; PSRAM optional and unused) |
-| Toolchain | ESP-IDF **v6.1** (with esptool 5.0+) |
-| Host tools | Node.js (for `terser`), Python 3.10+ (prebuilt flash helper also needs esptool 5.0+) |
+| Board | ESP32-S3, ESP32-C3, ESP32-C6, ESP32-C2, ESP32-S2 or ESP32 with **4 MB or more flash** (compact layout; PSRAM optional and unused) |
+| Console / flash port | USB-Serial/JTAG on S3/C3/C6; UART0 USB-UART bridge on ESP32/S2/C2 (the S2 USB-OTG port is not a flasher port) |
+| Toolchain | ESP-IDF **v6.1** (with `idf.py` and esptool 5.x) |
+| Host tools | Node.js (for `terser`), Python 3.10+ for source builds; prebuilt helper needs Python 3.9+ and esptool 4.8+ |
 | Console | Switch 2, Civ VII **1.0.0 physical cartridge** (Switch 1 edition) |
 | Keys | your own `prod.keys`, dumped from your Switch 1|
 | Game state | `MULTIPLAYER → WIRELESS → CREATE GAME → HOST LOBBY` |
@@ -55,29 +57,60 @@ lets a prebuilt package be shared without console keys.
 
 ## Prebuilt package (recommended)
 
-Release builds ship as `Civ-Autoloader-esp32-<version>.zip`. The user needs
-**Python 3.10+**, **esptool 5.0+** and their own `prod.keys`. Unzip the package
-and run the helper from that folder:
+Release builds ship one package per chip-built target:
+
+| Chip | Package name | Console / port |
+|---|---|---|
+| ESP32-S3 (default) | `Civ-Autoloader-esp32-<version>.zip` | USB-Serial/JTAG |
+| ESP32-C3 | `Civ-Autoloader-esp32c3-<version>.zip` | USB-Serial/JTAG |
+| ESP32-C6 | `Civ-Autoloader-esp32c6-<version>.zip` | USB-Serial/JTAG |
+| ESP32-C2 | `Civ-Autoloader-esp32c2-<version>.zip` | UART0 bridge |
+| ESP32-S2 | `Civ-Autoloader-esp32s2-<version>.zip` | UART0 bridge |
+| ESP32 (classic) | `Civ-Autoloader-esp32-classic-<version>.zip` | UART0 bridge |
+
+The user needs **Python 3.9+**, **esptool 4.8+** and their own `prod.keys`.
+esptool 5.x needs Python 3.10+; on Python 3.9 pip installs esptool 4.8.x. Unzip
+the package for their board and run the helper from that folder:
 
 ```sh
-python3 -m pip install --upgrade "esptool>=5"
+python3 -m pip install --upgrade "esptool>=4.8"
 python3 flash_prebuilt.py --keys /path/to/prod.keys
 ```
 
 The serial port is auto-detected; add `--port PORT` only if detection fails or
-several ports are present (`ls /dev/cu.usbmodem*` on macOS, `ls /dev/ttyACM*`
-on Linux, or Device Manager -> Ports on Windows, e.g. `COM5`). On macOS,
-`/usr/bin/python3` may be 3.9; use a newer Python from python.org or Homebrew.
+several ports are present (`--list-ports` prints detected ports). On
+USB-Serial/JTAG boards the port is usually `ls /dev/cu.usbmodem*` on macOS or
+`ls /dev/ttyACM*` on Linux; on UART0 boards look for `/dev/cu.usbserial*` /
+`/dev/cu.SLAB_USBtoUART` / `/dev/cu.wchusbserial*` (macOS), `/dev/ttyUSB*` or
+`/dev/ttyACM*` (Linux), or Device Manager -> Ports (COM & LPT) on Windows
+(e.g. `COM5`). On macOS, `/usr/bin/python3` is 3.9 and works with esptool 4.8;
+install Python 3.10+ from python.org or Homebrew if you want esptool 5.x.
 The script uses the images next to it; it does not download anything. It
 validates the package and keys, erases the chip, writes all images plus a
 CRC-checked `keys.bin` at `0x390000`, and resets the board. Use `--check` to
 validate without flashing and `--no-erase` only for an already-erased board.
+`--merged PATH` writes a single merged image (with your keys) for Espressif
+Flash Download Tool, web flashers, or other tools that flash one binary at
+address `0x0`; do not share that image because it contains your keys. The
+per-chip bootloader offset, flash settings and image offsets are also written
+to `flash_config.json` in the package.
+
+Manual offsets (same for all supported chips except the bootloader offset):
+
+| Image | Address | File |
+|---|---|---|
+| Bootloader | `0x0` (S3/C3/C6/C2) or `0x1000` (ESP32/S2) | `bootloader.bin` |
+| Partition table | `0x8000` | `partition-table.bin` |
+| Firmware app | `0x10000` | `Civ-Autoloader-<tag>.bin` |
+| Save template | `0x110000` | `blob_tpl.bin` |
+| Installer blob | `0x290000` | `blob_apply.bin` |
+| LDN keys | `0x390000` | `keys.bin` (generated from `prod.keys`) |
 
 To create the zip from a local build:
 
 ```sh
-python3 tools/make_package.py
-# <repo>/dist/Civ-Autoloader-esp32-<version>.zip
+python3 tools/make_package.py                 # S3: dist/Civ-Autoloader-esp32-<version>.zip
+python3 tools/make_package.py --chip esp32s2  # dist/Civ-Autoloader-esp32s2-<version>.zip
 ```
 
 ## One-click build + flash
@@ -89,7 +122,8 @@ python3 tools/build_and_flash.py \
     --keys prod.keys \
     --port /dev/cu.usbmodem1234 \
     --flash
-# add --chip esp32c3 to target an ESP32-C3 board
+# add --chip esp32c3 / esp32c6 / esp32c2 / esp32s2 / esp32 to target another chip
+# (--port can be omitted to let esptool auto-detect the board)
 ```
 
 `--cfs` defaults to `third_party/CivSwitchFS` and `--core` defaults to
@@ -120,9 +154,16 @@ script fixes it.
 Options: `--no-erase` (skip the full chip erase), `--no-build` (regenerate
 assets only), `--core path` (use a different `core.js`), `--port $ESPPORT`.
 
+`--chip` defaults to `esp32s3`; non-S3 chips build into `build-<chip>/` with
+their own `sdkconfig` and `sdkconfig.defaults.<chip>` (target, UART vs
+USB-Serial/JTAG console, and smaller Wi-Fi buffers on RAM-constrained chips) so
+an S3 build is never mixed with another target.
+
 After flashing with the source-build helpers, **press RESET** on the board if it
-does not reboot (their esptool `hard-reset` can leave the chip in ROM download
-mode). The prebuilt helper uses `watchdog-reset` and reboots automatically.
+does not reboot (a plain `hard-reset` can leave some USB-Serial/JTAG chips in
+ROM download mode; the esptool 5 path on USB-Serial/JTAG chips uses
+`watchdog-reset`). The prebuilt helper chooses version- and chip-appropriate
+reset flags and reboots automatically where supported.
 
 ## Run it
 
@@ -279,7 +320,8 @@ scan LDN advertisements (channels 1/6/11)
 packages/installer/esp32/
   CMakeLists.txt
   partitions.csv           app 1 MB + 2.5 MB storage + 256-byte keys (fits 4 MB)
-  sdkconfig.defaults
+  sdkconfig.defaults       shared defaults (S3 target/console)
+  sdkconfig.defaults.<chip> per-chip target, console and memory overrides
   main/
     main.c                 scan/associate/auth/IP, drives civ7 + installer; BOOT/run loop
     civ7.c/.h              Civ VII LDN protocol (transport, FireCONN, NetChat)
@@ -288,14 +330,15 @@ packages/installer/esp32/
     ldn_keys.c/.h          reads the LDN keys from the `keys` partition
     private_wifi.h         ESP-IDF v6.1 wpa_funcs ABI (no 4-way handshake)
   tools/
-    build_and_flash.py     one-click
+    build_and_flash.py     one-click (--chip selects the target, default esp32s3)
+    esp_chips.py           supported chip metadata (offsets, console, package names)
+    flash_prebuilt.py      user-facing: prebuilt zip + prod.keys -> board
+    make_package.py        build dist/Civ-Autoloader-<chip>-<version>.zip + flash_config.json
     make_keys_bin.py       prod.keys -> blobs/keys.bin (gitignored)
     make_payload.py        packages/userland/civswitch/core.js -> main/chat_payload.h (gitignored)
     make_persist_blobs.py  persistent save -> blobs/ (default)
     make_cfs_blob.py       legacy optional current-session CFS blob
                            (not used by the default build)
-    flash_prebuilt.py      user-facing: prebuilt zip + prod.keys -> board
-    make_package.py        build dist/Civ-Autoloader-esp32-<version>.zip
     udp_loader.js          the UDP channel spliced into core.js
   blobs/                   generated
 ```
@@ -303,7 +346,8 @@ packages/installer/esp32/
 ## Serial debug log
 
 The LDN board mirrors the console-side loader log back over the same LDN UDP
-channel. The board prints those lines on its USB-Serial/JTAG console as:
+channel. The board prints those lines on its serial console (USB-Serial/JTAG on
+S3/C3/C6, UART0 on ESP32/S2/C2) as:
 
 ```text
 console: Installing Autoloader save...
@@ -355,7 +399,8 @@ and the console payload logs share the same serial stream.
 | `N-Hole failed to start` | radio did not leave LDN cleanly; press BOOT once to retry |
 | Console shows nothing | the chat XSS did not render; check the lobby chat |
 | Board not detected by esptool | hold BOOT, tap RESET, release BOOT; if several ports exist, pass `--port PORT` |
-| `invalid choice: 'usb-reset'` | esptool is older than 5.0; use Python 3.10+ and `python3 -m pip install --upgrade "esptool>=5"` |
+| `esptool 4.8 or newer is required` | upgrade with `python3 -m pip install --upgrade "esptool>=4.8"` (esptool 5.x needs Python 3.10+) |
+| `flash_prebuilt.py` says package is for another chip | use the package matching the board (`esp32` = S3, `esp32c3`, `esp32c6`, `esp32c2`, `esp32s2`, `esp32-classic`) |
 | Board ignores BOOT after boot | BOOT is held at reset -> ROM download mode; tap RESET to boot the firmware |
 | Board did not react to BOOT | press for at least 50 ms; a shorter tap is ignored by design |
 

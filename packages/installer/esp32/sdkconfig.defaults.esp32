@@ -1,0 +1,8 @@
+# Classic ESP32 overrides, applied after sdkconfig.defaults by the build tools.
+# The original ESP32 has no USB-Serial/JTAG controller: use UART0.
+# Keep fewer Wi-Fi buffers so the binary leaves room in DRAM for lwIP/HTTP.
+CONFIG_IDF_TARGET="esp32"
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=10
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=32
+CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=32

@@ -12,6 +12,7 @@ esptool command:
 
     python3 tools/flash.py                 # app + persist bootstrap (default chip: esp32s3)
     python3 tools/flash.py --chip esp32c3  # flash from build-esp32c3/ for a C3 board
+    python3 tools/flash.py --chip esp32s2  # flash from build-esp32s2/ for an S2 board
     python3 tools/flash.py --all           # full erase + bootloader/table/app/blobs/keys
     python3 tools/flash.py --all --no-erase # full set, no chip erase
     python3 tools/flash.py --check         # only check the port, do not flash
@@ -25,6 +26,10 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import esp_chips
+
 ROOT = os.path.dirname(HERE)
 # Everything machine-specific comes from the environment. The defaults work
 # for a normal macOS USB-Serial/JTAG port and an ESP-IDF on PATH.
@@ -36,19 +41,30 @@ if not IDF_EXPORT and os.environ.get("IDF_PATH"):
     if os.path.exists(candidate):
         IDF_EXPORT = candidate
 
-# address, file. The save template only changes when the vendored template does,
-# so it is behind --all: rewriting 1.5 MB for an unchanged file is minutes of
-# flash wear and a chance to fail for nothing.
-TARGETS_BASE = [
-    ("0x10000", "build/esp32-ldn-civ7.bin"),
-    ("0x290000", "blobs/blob_apply.bin"),
-]
-TARGETS_ALL = [
-    ("0x0", "build/bootloader/bootloader.bin"),
-    ("0x8000", "build/partition_table/partition-table.bin"),
-    ("0x110000", "blobs/blob_tpl.bin"),
-    ("0x390000", "blobs/keys.bin"),
-]
+APP_OFF = "0x10000"
+TPL_OFF = "0x110000"
+APPLY_OFF = "0x290000"
+KEYS_OFF = "0x390000"
+
+
+def targets_for(chip: str, bdir: str, boot_offset: int) -> tuple[list, list]:
+    # address, file. The save template only changes when the vendored template
+    # does, so it is behind --all: rewriting 1.5 MB for an unchanged file is
+    # minutes of flash wear and a chance to fail for nothing.
+    def files(pattern: str) -> str:
+        return pattern.replace("build/", bdir + "/", 1)
+
+    base = [
+        (APP_OFF, files("build/esp32-ldn-civ7.bin")),
+        (APPLY_OFF, "blobs/blob_apply.bin"),
+    ]
+    full = [
+        (hex(boot_offset), files("build/bootloader/bootloader.bin")),
+        ("0x8000", files("build/partition_table/partition-table.bin")),
+        (TPL_OFF, "blobs/blob_tpl.bin"),
+        (KEYS_OFF, "blobs/keys.bin"),
+    ]
+    return base, full
 
 
 def port_holders() -> list[str]:
@@ -107,16 +123,21 @@ def esptool_command() -> list[str]:
     return ["python3", "-m", "esptool"]
 
 
-def flash(address: str, path: str, chip: str, attempts: int = 4) -> bool:
+def flash(address: str, path: str, chip: str, flash_cfg: dict,
+          attempts: int = 4) -> bool:
     full = os.path.join(ROOT, path)
     if not os.path.exists(full):
         print(f"E: {full} is missing (run the build first)", file=sys.stderr)
         return False
     command = esptool_command() + [
         "--chip", chip, "-p", PORT,
-        "-b", "115200", "--before", "default-reset", "--after", "hard-reset",
+        "-b", "115200", "--before", "default-reset",
+        "--after", "watchdog-reset" if esp_chips.has_usb_serial_jtag(chip)
+        else "hard-reset",
         "--connect-attempts", "3", "write-flash",
-        "--flash-mode", "dio", "--flash-freq", "80m", "--flash-size", "4MB",
+        "--flash-mode", flash_cfg["mode"],
+        "--flash-freq", flash_cfg["freq"],
+        "--flash-size", flash_cfg["size"],
         address, full,
     ]
     for attempt in range(1, attempts + 1):
@@ -150,7 +171,8 @@ def main() -> int:
                     help="skip the full chip erase that --all normally does")
     ap.add_argument("--check", action="store_true",
                     help="only check whether the port is free")
-    ap.add_argument("--chip", default="esp32s3", choices=("esp32s3", "esp32c3"),
+    ap.add_argument("--chip", default=esp_chips.DEFAULT_CHIP,
+                    choices=esp_chips.SUPPORTED_CHIPS,
                     help="chip type (default: esp32s3)")
     args = ap.parse_args()
 
@@ -172,12 +194,14 @@ def main() -> int:
             print("W: esptool not found through the IDF export; trying PATH",
                   file=sys.stderr)
 
-    bdir = "build" if args.chip == "esp32s3" else "build-" + args.chip
-    remap = lambda items: [(off, bdir + path[len("build"):] if path.startswith("build/") else path)
-                           for off, path in items]
-    targets = remap(TARGETS_BASE)
+    bdir = esp_chips.build_dir_for(args.chip)
+    flash_cfg = esp_chips.flash_config_for_build(
+        os.path.join(ROOT, bdir), args.chip)
+    targets_base, targets_all = targets_for(
+        args.chip, bdir, flash_cfg["bootloader_offset"])
+    targets = list(targets_base)
     if args.all:
-        targets = remap(TARGETS_ALL) + targets
+        targets = targets_all + targets
 
     # Validate every image before erasing anything. An interrupted or partial
     # set is the exact stale-flash case the UDP installer handles badly.
@@ -204,7 +228,7 @@ def main() -> int:
 
     print(f"flashing {len(targets)} partition(s) to {PORT}")
     for address, path in targets:
-        if not flash(address, path, args.chip):
+        if not flash(address, path, args.chip, flash_cfg):
             return 1
     print("done")
     return 0

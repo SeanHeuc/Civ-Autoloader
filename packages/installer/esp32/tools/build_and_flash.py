@@ -24,18 +24,20 @@ import sys
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import esp_chips
+
 ROOT = os.path.dirname(HERE)                       # packages/installer/esp32
 PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(ROOT)))
 CIV = os.path.join(PROJECT, "packages", "userland", "civswitch")
 CFS = os.path.join(PROJECT, "third_party", "CivSwitchFS")
-BUILD = os.path.join(ROOT, "build")
 BLOBS = os.path.join(ROOT, "blobs")
 
 APP_OFF = 0x10000
 TPL_OFF = 0x110000
 APPLY_OFF = 0x290000
 KEYS_OFF = 0x390000
-FLASH_SIZE = "4MB"
 
 
 def run(cmd, **kw):
@@ -52,7 +54,7 @@ def main() -> int:
     ap.add_argument("--cfs", default=CFS,
                     help="CivSwitchFS checkout; builds blobs/blob_cfs.bin")
     ap.add_argument("--port", default=os.environ.get("ESPPORT", ""),
-                    help="serial port for flashing, e.g. /dev/cu.usbmodemXXXX")
+                    help="serial port for flashing (default: let esptool auto-detect)")
     ap.add_argument("--flash", action="store_true", help="flash after building")
     ap.add_argument("--erase", action="store_true",
                     help="full chip erase (default with --flash; kept for compatibility)")
@@ -69,13 +71,15 @@ def main() -> int:
     ap.add_argument("--manual-payload", action="store_true",
                     help="install the manual-payload save: Load Game mounts the "
                          "panel and listens on TCP :9026 for tcp-payload.py")
-    ap.add_argument("--chip", default="esp32s3", choices=("esp32s3", "esp32c3"),
+    ap.add_argument("--chip", default=esp_chips.DEFAULT_CHIP,
+                    choices=esp_chips.SUPPORTED_CHIPS,
                     help="target chip (default: esp32s3)")
     args = ap.parse_args()
 
     py = sys.executable
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     print(f"build time (UTC): {stamp}", flush=True)
+    print(f"target chip: {args.chip} ({esp_chips.label(args.chip)})", flush=True)
     # Every payload reports this stamp: the chat payload and the persist
     # payload both read CIV_BUILD_UTC at assembly time.
     os.environ["CIV_BUILD_UTC"] = stamp
@@ -122,19 +126,25 @@ def main() -> int:
         persist_args.append("--manual-payload")
     run(persist_args)
 
-    build_dir = BUILD if args.chip == "esp32s3" else os.path.join(ROOT, "build-" + args.chip)
+    build_dir = os.path.join(ROOT, esp_chips.build_dir_for(args.chip))
     if not args.no_build:
         # Non-default chips get their own build directory and sdkconfig so an
         # existing S3 build/ and root sdkconfig are never clobbered or mixed.
+        # Shared options come from sdkconfig.defaults; per-chip console and
+        # memory overrides come from sdkconfig.defaults.<chip>.
         # --debug turns the lobby hold on at compile time: the board then stays
         # in the lobby after an install instead of dropping the LDN link, so
         # the console's log lines keep arriving. A normal build compiles it out.
         build = ["idf.py"]
-        if args.chip != "esp32s3":
+        if args.chip != esp_chips.DEFAULT_CHIP:
             os.makedirs(build_dir, exist_ok=True)
+            defaults = [os.path.join(ROOT, "sdkconfig.defaults")]
+            chip_defaults = os.path.join(ROOT, "sdkconfig.defaults." + args.chip)
+            if os.path.exists(chip_defaults):
+                defaults.append(chip_defaults)
             build += ["-B", build_dir, "-DIDF_TARGET=" + args.chip,
                       "-DSDKCONFIG=" + os.path.join(build_dir, "sdkconfig"),
-                      "-DSDKCONFIG_DEFAULTS=" + os.path.join(ROOT, "sdkconfig.defaults")]
+                      "-DSDKCONFIG_DEFAULTS=" + ";".join(defaults)]
         # Always set the option explicitly. CMake caches it, so a normal build
         # after a --debug build would otherwise keep HOLD_LOBBY=ON and the
         # board would stay in the lobby instead of returning to N-Hole.
@@ -147,15 +157,16 @@ def main() -> int:
         run(build, cwd=ROOT)
 
     if not args.flash:
-        print("build only; pass --flash --port PORT to flash")
+        print("build only; pass --flash to flash after building")
         return 0
 
-    if not args.port:
-        print("E: --port is required with --flash", file=sys.stderr)
-        return 1
-
-    esptool = [py, "-m", "esptool", "--chip", args.chip, "-p", args.port, "-b", "460800",
-               "--before", "default-reset", "--after", "hard-reset"]
+    flash_cfg = esp_chips.flash_config_for_build(build_dir, args.chip)
+    esptool = [py, "-m", "esptool", "--chip", args.chip, "-b", "460800",
+               "--before", "default-reset",
+               "--after", "watchdog-reset" if esp_chips.has_usb_serial_jtag(args.chip)
+               else "hard-reset"]
+    if args.port:
+        esptool += ["-p", args.port]
     images = [
         os.path.join(build_dir, "bootloader", "bootloader.bin"),
         os.path.join(build_dir, "partition_table", "partition-table.bin"),
@@ -177,15 +188,17 @@ def main() -> int:
     if not args.no_erase:
         print("full chip erase (use --no-erase to skip)")
         run(esptool + ["erase-flash"])
-    run(esptool + ["write-flash", "--flash-mode", "dio", "--flash-freq", "80m",
-                   "--flash-size", FLASH_SIZE,
-                   "0x0", images[0],
+    run(esptool + ["write-flash",
+                   "--flash-mode", flash_cfg["mode"],
+                   "--flash-freq", flash_cfg["freq"],
+                   "--flash-size", flash_cfg["size"],
+                   hex(flash_cfg["bootloader_offset"]), images[0],
                    "0x8000", images[1],
                    hex(APP_OFF), images[2],
                    hex(TPL_OFF), images[3],
                    hex(APPLY_OFF), images[4],
                    hex(KEYS_OFF), images[5]])
-    print("flashed. Press RESET on the board, then create the wireless lobby.")
+    print("flashed. Press RESET on the board if needed, then create the wireless lobby.")
     return 0
 
 

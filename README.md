@@ -26,7 +26,7 @@ Stage 2 — autoload (once per boot)
 
 | Entry | Host | Status |
 |---|---|---|
-| **ESP32-S3 / ESP32-C3** | ESP32-S3 or ESP32-C3 board (4 MB+ flash) | full auto, offline, with N-Hole support |
+| **ESP32 family** | ESP32-S3/C3/C6/C2, ESP32-S2 or classic ESP32 board (4 MB+ flash) | full auto, offline, with N-Hole support (S3 hardware-tested; other targets build with `--chip`) |
 | **Civ-Autoloader-S1** | second S1 console | Any Switch 1 runs homebrew |
 | **Civ-Autoloader-S2** | current S2 with kaiHEN booted | Easily updates autoloader |
 | **Linux PC** | Linux + Wi-Fi radio |  Linux LDN tested |
@@ -70,7 +70,8 @@ This is the recommended update path for 1.6.0 beta and later. The ESP32 and Swit
 From this release page:
 
 ```text
-Civ-Autoloader-esp32-<version>.zip   prebuilt ESP32 firmware + flash helper
+Civ-Autoloader-esp32-<version>.zip   prebuilt ESP32-S3 firmware + flash helper
+Civ-Autoloader-esp32c3-<version>.zip  (and esp32c6/esp32c2/esp32s2/esp32-classic) for other ESP32 chips
 Civ-Autoloader-S1.nro                installer for a Switch 1 host
 Civ-Autoloader-S2.nro                graphical save updater for Switch 2 (kaiHEN)
 SHA256SUMS.txt                       optional checksums
@@ -101,20 +102,21 @@ If you use the Switch 1 NRO host, also copy `Civ-Autoloader-S1.nro` to `/switch/
 
 ### 3. Flash the board
 
-Unzip the ESP32 package and run its flash helper from that folder. You need **Python 3.10+** and **esptool 5.0+** (`python3 --version` and `python3 -m esptool version` print the installed versions). On macOS, `/usr/bin/python3` may be 3.9; use a newer Python from python.org or Homebrew.
+Unzip the ESP32 package matching your board (ESP32-S3 uses `Civ-Autoloader-esp32-<version>.zip`; other targets use `esp32c3`, `esp32c6`, `esp32c2`, `esp32s2`, or `esp32-classic`) and run its flash helper from that folder. You need **Python 3.9+** and **esptool 4.8+** (`python3 --version` and `python3 -m esptool version` print the installed versions; esptool 5.x needs Python 3.10+ and on Python 3.9 pip installs esptool 4.8.x).
 
 ```sh
-python3 -m pip install --upgrade "esptool>=5"
+python3 -m pip install --upgrade "esptool>=4.8"
 python3 flash_prebuilt.py --keys /path/to/prod.keys
 ```
 
-The script uses the images next to it; it does not download anything. It does a **full chip erase**, writes the firmware, writes your keys into the separate `keys` partition, and resets the board.
+The script uses the images next to it; it does not download anything. It does a **full chip erase**, writes the firmware, writes your keys into the separate `keys` partition, and resets the board. The package contains `flash_config.json` with the correct bootloader offset and flash settings for that chip.
 
-- `--port` is optional: esptool auto-detects the board. Add `--port PORT` only if detection fails or several serial ports are present. Find the port with `ls /dev/cu.usbmodem*` (macOS), `ls /dev/ttyACM*` (Linux), or Device Manager -> Ports (COM & LPT) (Windows, e.g. `COM5`).
+- `--port` is optional: esptool auto-detects the board. Add `--port PORT` only if detection fails or several serial ports are present; `--list-ports` prints detected serial ports. On USB-Serial/JTAG boards (S3/C3/C6) use `ls /dev/cu.usbmodem*` (macOS) or `ls /dev/ttyACM*` (Linux); on UART0 boards (ESP32/S2/C2) use `/dev/cu.usbserial*` / `/dev/cu.SLAB_USBtoUART` / `/dev/cu.wchusbserial*` (macOS), `/dev/ttyUSB*`, or Device Manager -> Ports (COM & LPT) (Windows, e.g. `COM5`). The ESP32-S2 USB-OTG port is not a flasher port.
 - `--check` validates everything without touching the board.
-- On Windows use `py -3 flash_prebuilt.py ...` (and `py -3 -m pip install --upgrade "esptool>=5"`).
+- `--merged full.bin` writes one merged image (with your keys) for Espressif Flash Download Tool or web flashers; do not share it.
+- On Windows use `py -3 flash_prebuilt.py ...` (and `py -3 -m pip install --upgrade "esptool>=4.8"`).
 
-The helper uses the USB-JTAG reset sequence, so you should not need to press BOOT or RESET. If esptool still cannot connect, hold **BOOT**, tap **RESET**, release **BOOT**, and run the command again.
+The helper selects the right esptool command/flags and reset sequence for your esptool and chip, so you should not need to press BOOT or RESET. If esptool still cannot connect, hold **BOOT**, tap **RESET**, release **BOOT**, and run the command again; if writing fails at 460800 baud try `--baud 115200`.
 
 ### 4. Install the save
 
@@ -188,7 +190,8 @@ N-Hole is the ESP32's idle state: an open Wi-Fi access point at `192.168.4.1` wi
 | Symptom | What to do |
 |---|---|
 | `esptool` cannot connect | Hold **BOOT**, tap **RESET**, release **BOOT**, retry; if several serial ports exist, pass `--port PORT` |
-| `invalid choice: 'usb-reset'` | esptool is older than 5.0; use Python 3.10+ and `python3 -m pip install --upgrade "esptool>=5"` |
+| `esptool 4.8 or newer is required` | upgrade with `python3 -m pip install --upgrade "esptool>=4.8"` (esptool 5.x needs Python 3.10+) |
+| package is for a different chip | download the package matching the board (`esp32` = S3, `esp32c3`, `esp32c6`, `esp32c2`, `esp32s2`, `esp32-classic`) |
 | Serial port is busy | Stop the serial reader; only one process can use the port |
 | N-Hole does not appear | The board is in download mode; tap **RESET** once |
 | Install never starts | Check the lobby is open, then tap **BOOT** once |

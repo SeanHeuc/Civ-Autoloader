@@ -34,7 +34,9 @@ publish. Do not publish directly.
 
 ## Assets
 
-- `dist/Civ-Autoloader-esp32-<version>.zip`
+- `dist/Civ-Autoloader-esp32-<version>.zip` (ESP32-S3 default package)
+- optional per-chip packages when built: `dist/Civ-Autoloader-esp32c3-<version>.zip`,
+  `esp32c6`, `esp32c2`, `esp32s2`, `esp32-classic`
 - `packages/installer/switch1/Civ-Autoloader-S1.nro`
 - `packages/installer/switch2/Civ-Autoloader-S2.nro`
 - `dist/SHA256SUMS.txt`

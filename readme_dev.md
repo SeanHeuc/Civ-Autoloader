@@ -33,8 +33,9 @@ progress bar.
 
 ## Why Civ-Autoloader
 
-- **No PC at the save install or at runtime.** The ESP32-S3 board or a Switch 1
-  NRO installs the save over local wireless. After that, `Load Game` runs the
+- **No PC at the save install or at runtime.** An ESP32-family board (ESP32-S3
+  tested; C3/C6/C2/S2/classic ESP32 supported) or a Switch 1 NRO installs the
+  save over local wireless. After that, `Load Game` runs the
   whole chain on the console: no PC, no TCP listener, no 90DNS setup.
 - **Switch 1 and Switch 2 games.** The bundled HEN includes the Switch 1 title
   support: hold R while opening either a Switch 1 or a Switch 2 game and hbmenu
@@ -49,9 +50,9 @@ progress bar.
   reused on the next boot; no manual delay tuning.
 - **Semi-untethered.** The save and HEN survive until the console restarts; no
   dongle or PC stays attached.
-- **Four installers.** ESP32-S3 (fully offline), Switch 1 homebrew NRO (LDN),
-  Switch 2 NRO (S2, direct save update through kaiHEN's FS access), and a
-  Linux LDN entry.
+- **Four installers.** ESP32 family (fully offline), Switch 1 homebrew NRO
+  (LDN), Switch 2 NRO (S2, direct save update through kaiHEN's FS access), and
+  a Linux LDN entry.
 - **One-click build and flash.** `build_and_flash.py` assembles the payloads and
   blobs, builds the firmware, and flashes with a full chip erase by default.
 
@@ -60,6 +61,7 @@ progress bar.
 | Entry | Host | Status |
 |---|---|---|
 | **ESP32-S3** | fully offline board | **tested** — full auto, offline, Switch 2 23.0.1 |
+| **ESP32-C3/C6/C2/S2/ESP32** | same firmware, `--chip <chip>` | build-supported (flash offsets/console per chip) |
 | **Switch 1 NRO** | second console | **tested** — Switch 2 23.0.1 |
 | **Linux PC** | Linux + Wi-Fi radio | **tested** — Linux LDN fixes |
 
@@ -73,7 +75,7 @@ time. The Switch 1 NRO uses the same save and the same protocol over LDN.
 |---|---|
 | Console | Switch 2, firmware **23.0.1** |
 | Game | Civilization VII **1.0.0 physical cartridge** |
-| Host | an ESP32-S3 (4 MB or more flash), **or** a Switch 1 with homebrew, **or** Linux with a Wi-Fi radio |
+| Host | an ESP32-S3/C3/C6/C2/S2/ESP32 board (4 MB or more flash), **or** a Switch 1 with homebrew, **or** Linux with a Wi-Fi radio |
 | Keys | your own `prod.keys` (ESP32 and Linux only; the NRO does not need them) |
 | SD card | **microSD Express** recommended; microSD also works. Use exFAT if the firmware supports it, otherwise FAT32. |
 
@@ -82,14 +84,15 @@ FS stage still completes, but kaiHEN preparation stops with an on-screen
 message that names the missing files.
 
 The ESP32 firmware uses a compact partition layout that fits **4 MB flash**, so
-the same image runs on any ESP32-S3 module with 4 MB or more quad SPI flash
-(for example ESP32-S3-WROOM-1/1U N4, N8, N16, and their R2/R8 PSRAM variants).
-PSRAM is disabled and unused, so R2/R8 modules behave like PSRAM-less modules.
-The board needs the BOOT button on GPIO0 and the native USB-Serial/JTAG port
-(the console/port the `usb-reset` flasher uses); boards with only a UART bridge
-need a different console build. Octal-flash modules such as ESP32-S3-WROOM-2
-are not covered by this build. **ESP32-S2 is not supported**: the firmware
-targets the S3, and the S2 has no USB Serial/JTAG console and only one core.
+the same layout runs on any supported module with 4 MB or more quad SPI flash:
+ESP32-S3 (for example ESP32-S3-WROOM-1/1U N4, N8, N16, and R2/R8 PSRAM
+variants), ESP32-C3, ESP32-C6, ESP32-C2, ESP32-S2, and classic ESP32. PSRAM is
+disabled and unused, so R2/R8 modules behave like PSRAM-less modules. The board
+needs the BOOT button on GPIO0. S3/C3/C6 use the native USB-Serial/JTAG console
+and flashing port; ESP32/S2/C2 have no USB-Serial/JTAG and use UART0 with a
+USB-UART bridge (the ESP32-S2 native USB-OTG port is not a flasher port), with
+reduced Wi-Fi buffers in `sdkconfig.defaults.<chip>` for DRAM headroom.
+Octal-flash S3 modules such as ESP32-S3-WROOM-2 are not covered by this build.
 
 ## Quick start — ESP32
 
@@ -117,10 +120,12 @@ card, then insert it into the Switch 2. The files are:
 
 ### 2. Flash the board
 
-**Prebuilt package (recommended).** Download
-`Civ-Autoloader-esp32-<version>.zip` from the release, unzip it, and run the
-flash helper from that folder. You need **Python 3.10+** and **esptool 5.0+**
-(`python3 -m pip install --upgrade "esptool>=5"`):
+**Prebuilt package (recommended).** Download the package for your board
+(`Civ-Autoloader-esp32-<version>.zip` for S3; `esp32c3`, `esp32c6`, `esp32c2`,
+`esp32s2`, or `esp32-classic` for the other targets) from the release, unzip
+it, and run the flash helper from that folder. You need **Python 3.9+** and
+**esptool 4.8+** (`python3 -m pip install --upgrade "esptool>=4.8"`; esptool
+5.x needs Python 3.10+):
 
 ```sh
 python3 flash_prebuilt.py --keys /path/to/prod.keys
@@ -131,8 +136,13 @@ package contains no keys. The script erases the chip, writes the prebuilt
 firmware, and writes your keys into a separate `keys` partition. You do not
 need ESP-IDF or Node.js for this path. The serial port is auto-detected; add
 `--port PORT` only if detection fails or several serial ports are present
-(`ls /dev/cu.usbmodem*` on macOS, `ls /dev/ttyACM*` on Linux, or Device Manager
-on Windows, e.g. `COM5`). Use `--check` to validate without flashing.
+(`--list-ports` lists ports). On USB-Serial/JTAG boards (S3/C3/C6) use
+`ls /dev/cu.usbmodem*` (macOS) or `ls /dev/ttyACM*` (Linux); on UART0 boards
+(ESP32/S2/C2) use `/dev/cu.usbserial*` / `/dev/cu.SLAB_USBtoUART` /
+`/dev/cu.wchusbserial*` (macOS), `/dev/ttyUSB*`, or Device Manager on Windows
+(e.g. `COM5`). Use `--check` to validate without flashing. `--merged full.bin`
+creates a single image (including keys) for Espressif Flash Download Tool or
+web flashers.
 
 **From source.** Put your own `prod.keys` at
 `packages/installer/esp32/prod.keys` (gitignored), then:
@@ -142,6 +152,7 @@ source /path/to/esp-idf/export.sh
 cd packages/installer/esp32
 python3 tools/build_and_flash.py --keys prod.keys \
   --port /dev/cu.usbmodemXXXX --flash
+# add --chip esp32c3 / esp32c6 / esp32c2 / esp32s2 / esp32 for other chips
 ```
 
 `build_and_flash.py` does everything in one run: generates `blobs/keys.bin`,
@@ -367,9 +378,9 @@ an install on hardware with the LDN fixes merged on 2026-11-29.
 
 ### Prerequisites
 
-- ESP-IDF **v6.1** (with `idf.py` and `esptool` 5.0+) for the ESP32 firmware
+- ESP-IDF **v6.1** (with `idf.py` and `esptool` 5.x) for the ESP32 firmware
 - Node.js 20+ and npm
-- Python 3.10+
+- Python 3.10+ for source builds (prebuilt flash helper: Python 3.9+ / esptool 4.8+)
 - devkitPro + libnx for the Switch 1 NRO
 - A microSD card prepared with `packages/sdcard/stage.py`
 
@@ -398,7 +409,13 @@ source /path/to/esp-idf/export.sh
 cd packages/installer/esp32
 cp /path/to/prod.keys prod.keys        # gitignored, never commit it
 python3 tools/build_and_flash.py --keys prod.keys
+# other targets: add --chip esp32c3 / esp32c6 / esp32c2 / esp32s2 / esp32
 ```
+
+Supported chips are `esp32s3` (default), `esp32c3`, `esp32c6`, `esp32c2`,
+`esp32s2`, and classic `esp32`. Non-S3 targets build into `build-<chip>/` with
+`build-<chip>/sdkconfig` and `-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.<chip>`,
+so they never clobber the S3 build.
 
 Outputs:
 
@@ -406,14 +423,15 @@ Outputs:
 blobs/blob_tpl.bin        save template (u32 length + base64)
 blobs/blob_apply.bin      save installer + compressed CFS stage
 blobs/keys.bin            LDN keys for the `keys` partition
-build/esp32-ldn-civ7.bin  firmware image
+build/esp32-ldn-civ7.bin  firmware image (or build-<chip>/esp32-ldn-civ7.bin)
 ```
 
 To flash an existing build without rebuilding:
 
 ```sh
-python3 tools/flash.py            # app + installer
-python3 tools/flash.py --all      # also bootloader, partition table, template, keys
+python3 tools/flash.py                  # app + installer (default esp32s3)
+python3 tools/flash.py --chip esp32s2   # flash from build-esp32s2/
+python3 tools/flash.py --all            # also bootloader, partition table, template, keys
 ```
 
 `flash.py` refuses to run while another process (a serial reader) holds the
@@ -675,7 +693,7 @@ node packages/installer/list-engines.js
 
 ```text
 id         name                                   platforms              port  status   tested
-esp32-ldn  ESP32-S3 board over local wireless     esp32s3                9027  present  yes
+esp32-ldn       ESP32 board over local wireless        esp32s3,esp32c3,esp32c6,esp32c2,esp32s2,esp32  9027  present  yes
 linux-ldn  Linux PC over local wireless           linux-x64,linux-arm64  9027  present  no
 switch1-ldn    Switch 1 homebrew over local wireless  switch1-homebrew       9027  present  no
 ```

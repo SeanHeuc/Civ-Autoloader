@@ -26,7 +26,7 @@ Switch 2 上的 **Civilization VII** 自动加载器。一台主机加入游戏�
 
 | 入口 | 主机 | 状态 |
 |---|---|---|
-| **ESP32-S3** | ESP32-S3 板（4 MB 以上 flash） | 全自动、离线、支持 N-Hole |
+| **ESP32 系列** | ESP32-S3/C3/C6/C2、ESP32-S2 或经典 ESP32 板（4 MB 以上 flash） | 全自动、离线、支持 N-Hole（S3 已实机测试，其他芯片可用 `--chip` 构建） |
 | **Civ-Autoloader-S1** | 第二台 S1 主机 | 任何能跑自制软件的 Switch 1 |
 | **Civ-Autoloader-S2** | 当前已启动 kaiHEN 的 S2 | 轻松更新自动加载器 |
 | **Linux PC** | Linux + Wi-Fi 网卡 | Linux LDN 已测试 |
@@ -81,7 +81,8 @@ kaiHEN 已经在运行时，用这个自制软件就能替换存档。把`Civ-Au
 从本 release 页面下载：
 
 ```text
-Civ-Autoloader-esp32-<version>.zip   预编译 ESP32 固件 + 刷写脚本
+Civ-Autoloader-esp32-<version>.zip   预编译 ESP32-S3 固件 + 刷写脚本
+Civ-Autoloader-esp32c3-<version>.zip  （以及 esp32c6/esp32c2/esp32s2/esp32-classic）用于其他 ESP32 芯片
 Civ-Autoloader-S1.nro                Switch 1 安装器
 Civ-Autoloader-S2.nro                Switch 2 图形化存档更新器（kaiHEN）
 SHA256SUMS.txt                       可选校验
@@ -110,20 +111,21 @@ kaiHEN release 里的其他文件（`/hbmenu.nro`、`/kaihen/lib/...`、`/kaihen
 
 ### 3. 刷写板子
 
-解压 ESP32 包，在解压后的目录里运行刷写脚本。需要 **Python 3.10+** 和 **esptool 5.0+**（用 `python3 --version` 和 `python3 -m esptool version` 查看版本）。macOS 自带的 `/usr/bin/python3` 可能仍是 3.9；请改用 python.org 或 Homebrew 安装的 Python 3.10+。
+解压与板子匹配的 ESP32 包（ESP32-S3 用 `Civ-Autoloader-esp32-<version>.zip`；其他芯片用 `esp32c3`、`esp32c6`、`esp32c2`、`esp32s2` 或 `esp32-classic`），在解压后的目录里运行刷写脚本。需要 **Python 3.9+** 和 **esptool 4.8+**（用 `python3 --version` 和 `python3 -m esptool version` 查看版本；esptool 5.x 需要 Python 3.10+，Python 3.9 上 pip 会安装 esptool 4.8.x）。
 
 ```sh
-python3 -m pip install --upgrade "esptool>=5"
+python3 -m pip install --upgrade "esptool>=4.8"
 python3 flash_prebuilt.py --keys /path/to/prod.keys
 ```
 
-脚本直接使用同目录下的镜像，不会联网下载。它会做 **full chip erase**，写入固件，把你的 key 写进独立的 `keys` 分区，最后重启板子。
+脚本直接使用同目录下的镜像，不会联网下载。它会做 **full chip erase**，写入固件，把你的 key 写进独立的 `keys` 分区，最后重启板子。包里的 `flash_config.json` 记录了该芯片正确的 bootloader 偏移和 flash 参数。
 
-- `--port` 可以省略，esptool 会自动探测板子。只有自动探测失败或连接了多个串口时，才需要加 `--port PORT`。查看端口：macOS 用 `ls /dev/cu.usbmodem*`，Linux 用 `ls /dev/ttyACM*`，Windows 在设备管理器的“端口 (COM 和 LPT)”里查看（例如 `COM5`）。
+- `--port` 可以省略，esptool 会自动探测板子。只有自动探测失败或连接了多个串口时，才需要加 `--port PORT`；`--list-ports` 可以列出探测到的串口。USB-Serial/JTAG 芯片（S3/C3/C6）通常用 `ls /dev/cu.usbmodem*`（macOS）或 `ls /dev/ttyACM*`（Linux）；UART0 芯片（ESP32/S2/C2）用 `/dev/cu.usbserial*` / `/dev/cu.SLAB_USBtoUART` / `/dev/cu.wchusbserial*`（macOS）、`/dev/ttyUSB*`，或设备管理器“端口 (COM 和 LPT)”（例如 `COM5`）。ESP32-S2 的原生 USB-OTG 口不能用于刷写。
 - `--check` 只校验，不刷写。
-- Windows 用 `py -3 flash_prebuilt.py ...`（安装 esptool 用 `py -3 -m pip install --upgrade "esptool>=5"`）。
+- `--merged full.bin` 生成包含 key 的单一合并镜像，供 Espressif Flash Download Tool 或网页刷写工具使用；不要分享该镜像。
+- Windows 用 `py -3 flash_prebuilt.py ...`（安装 esptool 用 `py -3 -m pip install --upgrade "esptool>=4.8"`）。
 
-刷写脚本使用 USB-JTAG 复位序列，正常情况下不需要按 BOOT 或 RESET。如果 esptool 仍然连不上：按住 **BOOT**，点一下 **RESET**，松开 **BOOT**，再跑一次。
+刷写脚本会根据 esptool 版本和芯片选择正确的命令参数及复位序列，正常情况下不需要按 BOOT 或 RESET。如果 esptool 仍然连不上：按住 **BOOT**，点一下 **RESET**，松开 **BOOT**，再跑一次；如果 460800 波特率写入失败，可改用 `--baud 115200`。
 
 ### 4. 安装存档
 
@@ -197,7 +199,8 @@ N-Hole 是 ESP32 的空闲状态：一个开放 Wi-Fi 热点 `192.168.4.1`，带
 | 现象 | 处理 |
 |---|---|
 | `esptool` 连不上 | 按住 **BOOT**，点 **RESET**，松开 **BOOT**，重试；如果有多个串口，传 `--port PORT` |
-| `invalid choice: 'usb-reset'` | esptool 低于 5.0；请使用 Python 3.10+ 并运行 `python3 -m pip install --upgrade "esptool>=5"` |
+| `esptool 4.8 or newer is required` | 运行 `python3 -m pip install --upgrade "esptool>=4.8"`（esptool 5.x 需要 Python 3.10+） |
+| 提示 package 是其他芯片 | 下载与板子匹配的包（`esp32` 是 S3，其他为 `esp32c3`/`esp32c6`/`esp32c2`/`esp32s2`/`esp32-classic`） |
 | 串口被占用 | 关掉串口 reader；同一时间只能有一个进程用串口 |
 | 看不到 N-Hole | 板子还在下载模式；点一下 **RESET** |
 | 安装一直不开始 | 确认 lobby 已打开，再按一次 **BOOT** |

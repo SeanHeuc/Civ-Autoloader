@@ -11,7 +11,8 @@
 #   --no-s2        skip the Switch 2 NRO build
 #   --tests        also run the CivSwitchFS host test suite
 #   --package      build the ESP32 release zip after the firmware build
-#   --chip         target chip for the ESP32 build (default esp32s3; e.g. --chip esp32c3)
+#   --chip         target chip for the ESP32 build (default esp32s3; supported:
+#                  esp32s3, esp32c3, esp32c6, esp32c2, esp32s2, esp32)
 #   -h, --help     show this help
 #
 # Environment:
@@ -36,7 +37,7 @@ build_package=0
 chip=esp32s3
 
 usage() {
-    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 die() {
@@ -64,13 +65,13 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-case "$chip" in
-    esp32s3|esp32c3) ;;
-    *) die "unsupported --chip: $chip (expected esp32s3 or esp32c3)" ;;
-esac
-
 command -v node >/dev/null 2>&1 || die "node is required"
 command -v python3 >/dev/null 2>&1 || die "python3 is required"
+
+if ! python3 "$ESP32/tools/esp_chips.py" --validate "$chip" >/dev/null 2>&1; then
+    supported=$(python3 "$ESP32/tools/esp_chips.py" --list)
+    die "unsupported --chip: $chip (expected one of: $supported)"
+fi
 
 if [ "$build_s1" = 1 ] || [ "$build_s2" = 1 ]; then
     command -v make >/dev/null 2>&1 || die "make is required for the NRO builds"
@@ -196,7 +197,7 @@ if [ "$manual" = 1 ]; then
 fi
 
 printf '\n=== build summary ===\n'
-CHIP_BDIR="build"; [ "$chip" = "esp32s3" ] || CHIP_BDIR="build-$chip"
+CHIP_BDIR=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import esp_chips; print(esp_chips.build_dir_for(sys.argv[2]))' "$ESP32/tools" "$chip")
 for f in \
     "$ROOT/packages/installer/switch2/Civ-Autoloader-S2.nro" \
     "$ROOT/packages/installer/switch1/Civ-Autoloader-S1.nro" \

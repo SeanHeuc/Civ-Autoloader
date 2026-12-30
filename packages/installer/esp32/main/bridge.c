@@ -2,8 +2,9 @@
  * Serial <-> LDN debug bridge.
  *
  * The console keeps CivSwitchFS's elevated window open and listens on UDP
- * :9028.  This task reads lines from the ESP32 USB-Serial/JTAG console, sends
- * them as C<seq>:<line> to the console, and prints B<seq>:<result> replies.
+ * :9028.  This task reads lines from the ESP32 serial console (USB-Serial/JTAG
+ * on S3/C3/C6, UART0 on ESP32/ESP32-S2/ESP32-C2), sends them as C<seq>:<line>
+ * to the console, and prints B<seq>:<result> replies.
  */
 #include <stdio.h>
 #include <string.h>
@@ -14,7 +15,9 @@
 #include "esp_log.h"
 #include "esp_err.h"
 
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
 #include "driver/usb_serial_jtag.h"
+#endif
 
 #include "civ7.h"
 #include "bridge.h"
@@ -51,9 +54,19 @@ static void bridge_task(void *arg) {
     char line[BRIDGE_LINE_MAX];
     size_t used = 0;
     for (;;) {
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
         uint8_t ch;
         int n = usb_serial_jtag_read_bytes(&ch, 1, pdMS_TO_TICKS(100));
         if (n <= 0) continue;
+#else
+        /* UART0 console chips (ESP32/ESP32-S2/ESP32-C2) use VFS console stdin. */
+        int raw = getchar();
+        if (raw == EOF) {
+            vTaskDelay(pdMS_TO_TICKS(100));
+            continue;
+        }
+        uint8_t ch = (uint8_t)raw;
+#endif
         if (ch == '\r') continue;
         if (ch == '\n') {
             line[used] = 0;
@@ -91,6 +104,7 @@ static void bridge_task(void *arg) {
 }
 
 void bridge_start(void) {
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
     usb_serial_jtag_driver_config_t cfg = {
         .rx_buffer_size = 1024,
         .tx_buffer_size = 1024,
@@ -101,6 +115,9 @@ void bridge_start(void) {
                  esp_err_to_name(err));
         return;
     }
+#else
+    /* The UART0 console is already registered as VFS stdin/stdout. */
+#endif
     if (xTaskCreate(bridge_task, "bridge", 4096, NULL, 3, NULL) != pdPASS)
         ESP_LOGE(TAG, "task create failed");
 }

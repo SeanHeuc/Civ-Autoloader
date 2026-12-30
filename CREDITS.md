@@ -32,7 +32,7 @@ This project would not exist without the work below. Thank you.
 | [ftpd](https://github.com/mtheall/ftpd) | FTP server, vendored in OunceShell (`switch2/third_party/ftpd`) | Unlicense |
 | [libnx](https://github.com/switchbrew/libnx) | Switch runtime | ISC |
 | [libounce](https://github.com/ouncebrew/ounce-devkit) | Switch 2 runtime, plugin API | ISC |
-| [ESP-IDF](https://github.com/espressif/esp-idf) | ESP32-S3 firmware framework | Apache-2.0 |
+| [ESP-IDF](https://github.com/espressif/esp-idf) | ESP32 firmware framework | Apache-2.0 |
 | [devkitPro](https://devkitpro.org/) | toolchain and portlibs | various; see `packages/sdcard/licenses/` |
 
 ### Build tools

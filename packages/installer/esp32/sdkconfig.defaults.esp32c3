@@ -1,0 +1,4 @@
+# ESP32-C3 overrides, applied after sdkconfig.defaults by the build tools.
+# The C3 has USB-Serial/JTAG, so the shared USB console and buffer defaults
+# from sdkconfig.defaults apply unchanged.
+CONFIG_IDF_TARGET="esp32c3"
