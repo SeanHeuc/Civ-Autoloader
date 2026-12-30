@@ -23,7 +23,7 @@ SOURCES		:=	source
 DATA		:=	data assets
 INCLUDES	:=	third_party/stb
 APP_TITLE	:=	Civ-Autoloader-S2
-APP_AUTHOR	:=	civ-autoloader
+APP_AUTHOR	:=	Sean
 APP_VERSION	:=	$(shell python3 -c "import json;print(json.load(open('$(TOPDIR)/../../userland/version.json'))['version'])")
 ICON		:=	icon.jpg
 
