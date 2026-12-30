@@ -69,8 +69,8 @@ def main() -> int:
     ap.add_argument("--manual-payload", action="store_true",
                     help="install the manual-payload save: Load Game mounts the "
                          "panel and listens on TCP :9026 for tcp-payload.py")
-    ap.add_argument("--chip", default="esp32s3",
-                    help="target chip (default: esp32s3; e.g. --chip esp32c3)")
+    ap.add_argument("--chip", default="esp32s3", choices=("esp32s3", "esp32c3"),
+                    help="target chip (default: esp32s3)")
     args = ap.parse_args()
 
     py = sys.executable
@@ -122,11 +122,19 @@ def main() -> int:
         persist_args.append("--manual-payload")
     run(persist_args)
 
+    build_dir = BUILD if args.chip == "esp32s3" else os.path.join(ROOT, "build-" + args.chip)
     if not args.no_build:
+        # Non-default chips get their own build directory and sdkconfig so an
+        # existing S3 build/ and root sdkconfig are never clobbered or mixed.
         # --debug turns the lobby hold on at compile time: the board then stays
         # in the lobby after an install instead of dropping the LDN link, so
         # the console's log lines keep arriving. A normal build compiles it out.
         build = ["idf.py"]
+        if args.chip != "esp32s3":
+            os.makedirs(build_dir, exist_ok=True)
+            build += ["-B", build_dir, "-DIDF_TARGET=" + args.chip,
+                      "-DSDKCONFIG=" + os.path.join(build_dir, "sdkconfig"),
+                      "-DSDKCONFIG_DEFAULTS=" + os.path.join(ROOT, "sdkconfig.defaults")]
         # Always set the option explicitly. CMake caches it, so a normal build
         # after a --debug build would otherwise keep HOLD_LOBBY=ON and the
         # board would stay in the lobby instead of returning to N-Hole.
@@ -135,10 +143,6 @@ def main() -> int:
             print("debug build: HOLD_LOBBY on (BOOT leaves the lobby)")
         else:
             build += ["-DCIV7_HOLD_LOBBY=OFF"]
-        # sdkconfig.defaults pins CONFIG_IDF_TARGET="esp32s3"; a non-default
-        # chip overrides it via -DIDF_TARGET (verified working on esp32c3).
-        if args.chip != "esp32s3":
-            build += ["-DIDF_TARGET=" + args.chip]
         build.append("build")
         run(build, cwd=ROOT)
 
@@ -153,9 +157,9 @@ def main() -> int:
     esptool = [py, "-m", "esptool", "--chip", args.chip, "-p", args.port, "-b", "460800",
                "--before", "default-reset", "--after", "hard-reset"]
     images = [
-        os.path.join(BUILD, "bootloader", "bootloader.bin"),
-        os.path.join(BUILD, "partition_table", "partition-table.bin"),
-        os.path.join(BUILD, "esp32-ldn-civ7.bin"),
+        os.path.join(build_dir, "bootloader", "bootloader.bin"),
+        os.path.join(build_dir, "partition_table", "partition-table.bin"),
+        os.path.join(build_dir, "esp32-ldn-civ7.bin"),
         os.path.join(BLOBS, "blob_tpl.bin"),
         os.path.join(BLOBS, "blob_apply.bin"),
         keys_bin,

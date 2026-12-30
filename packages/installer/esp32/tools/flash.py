@@ -11,7 +11,7 @@ So this checks first and says exactly what to stop. Run it instead of a bare
 esptool command:
 
     python3 tools/flash.py                 # app + persist bootstrap (default chip: esp32s3)
-    python3 tools/flash.py --chip esp32c3  # same targets for a C3 board
+    python3 tools/flash.py --chip esp32c3  # flash from build-esp32c3/ for a C3 board
     python3 tools/flash.py --all           # full erase + bootloader/table/app/blobs/keys
     python3 tools/flash.py --all --no-erase # full set, no chip erase
     python3 tools/flash.py --check         # only check the port, do not flash
@@ -150,7 +150,7 @@ def main() -> int:
                     help="skip the full chip erase that --all normally does")
     ap.add_argument("--check", action="store_true",
                     help="only check whether the port is free")
-    ap.add_argument("--chip", default="esp32s3",
+    ap.add_argument("--chip", default="esp32s3", choices=("esp32s3", "esp32c3"),
                     help="chip type (default: esp32s3)")
     args = ap.parse_args()
 
@@ -172,9 +172,12 @@ def main() -> int:
             print("W: esptool not found through the IDF export; trying PATH",
                   file=sys.stderr)
 
-    targets = list(TARGETS_BASE)
+    bdir = "build" if args.chip == "esp32s3" else "build-" + args.chip
+    remap = lambda items: [(off, bdir + path[len("build"):] if path.startswith("build/") else path)
+                           for off, path in items]
+    targets = remap(TARGETS_BASE)
     if args.all:
-        targets = TARGETS_ALL + targets
+        targets = remap(TARGETS_ALL) + targets
 
     # Validate every image before erasing anything. An interrupted or partial
     # set is the exact stale-flash case the UDP installer handles badly.

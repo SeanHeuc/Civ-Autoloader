@@ -1,5 +1,6 @@
 # Firmware build output and generated headers
 packages/installer/esp32/build/
+packages/installer/esp32/build-*/
 packages/installer/esp32/blobs/
 packages/installer/esp32/dist/
 # Release packages (make_package.py)

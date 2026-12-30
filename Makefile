@@ -18,7 +18,7 @@ package: build
 	cd packages/installer/esp32 && python3 tools/make_package.py --chip $(CHIP)
 
 clean:
-	rm -rf packages/installer/esp32/build
+	rm -rf packages/installer/esp32/build packages/installer/esp32/build-esp32c3
 	rm -rf packages/installer/esp32/blobs
 	rm -rf packages/sdcard/contents
 

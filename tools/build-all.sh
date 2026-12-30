@@ -36,7 +36,7 @@ build_package=0
 chip=esp32s3
 
 usage() {
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 die() {
@@ -56,12 +56,18 @@ while [ $# -gt 0 ]; do
         --no-s2) build_s2=0 ;;
         --tests) run_tests=1 ;;
         --package) build_package=1 ;;
-        --chip) chip="$2"; shift 2 ;;
+        --chip) [ $# -ge 2 ] || die "--chip requires a chip name"; chip="$2"; shift ;;
+        --chip=*) chip="${1#*=}" ;;
         -h|--help) usage; exit 0 ;;
         *) die "unknown option: $1 (try --help)" ;;
     esac
     shift
 done
+
+case "$chip" in
+    esp32s3|esp32c3) ;;
+    *) die "unsupported --chip: $chip (expected esp32s3 or esp32c3)" ;;
+esac
 
 command -v node >/dev/null 2>&1 || die "node is required"
 command -v python3 >/dev/null 2>&1 || die "python3 is required"
@@ -190,12 +196,13 @@ if [ "$manual" = 1 ]; then
 fi
 
 printf '\n=== build summary ===\n'
+CHIP_BDIR="build"; [ "$chip" = "esp32s3" ] || CHIP_BDIR="build-$chip"
 for f in \
     "$ROOT/packages/installer/switch2/Civ-Autoloader-S2.nro" \
     "$ROOT/packages/installer/switch1/Civ-Autoloader-S1.nro" \
     "$ESP32/blobs/blob_tpl.bin" \
     "$ESP32/blobs/blob_apply.bin" \
-    "$ESP32/build/esp32-ldn-civ7.bin" \
+    "$ESP32/$CHIP_BDIR/esp32-ldn-civ7.bin" \
     "$CFS_DIST/persist/standalone.js" \
     "$CFS_DIST/persist/tcp-payload.js" \
     "$CFS_DIST/persist/persist-bootstrap.js"; do
